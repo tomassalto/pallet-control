@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\RejectsInvalidIntegerRouteBindings;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class OrderItem extends Model
 {
-    use HasFactory;
+    use HasFactory, RejectsInvalidIntegerRouteBindings;
 
     protected $fillable = [
         'order_id',
