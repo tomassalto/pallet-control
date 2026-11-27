@@ -2,9 +2,7 @@
 
 namespace Tests\Feature\Routing;
 
-use App\Models\Customer;
 use App\Models\Order;
-use App\Models\OrderItem;
 use App\Models\OrderTicket;
 use App\Models\OrderTicketPhoto;
 use App\Models\Pallet;
@@ -39,17 +37,16 @@ use Tests\TestCase;
  * `OrderPalletRouteBindingContractTest`), {ticket}/{photo} de tickets
  * (`TicketPhotoRouteBindingContractTest`), los 4 bindings implícitos
  * {base} de PalletBaseController
- * (`PalletBaseRouteBindingContractTest`) y las 5 resoluciones manuales
+ * (`PalletBaseRouteBindingContractTest`), las 5 resoluciones manuales
  * {base}/{photo} de fotos y anotaciones
- * (`ManualPhotoParameterContractTest`), todos gobernados por el trait
- * `RejectsInvalidIntegerRouteBindings` (D-033). {customer}, {item} y el
- * {id} int de Admin Storage siguen acá. Ver AUDITORIA.md H-050.
+ * (`ManualPhotoParameterContractTest`) y los 2 bindings implícitos
+ * {customer}/{item} (`CustomerItemRouteBindingContractTest`), todos
+ * gobernados por el trait `RejectsInvalidIntegerRouteBindings` (D-033).
+ * Sólo queda el {id} int de Admin Storage. Ver AUDITORIA.md H-050.
  */
 class BigintRouteBindingCharacterizationTest extends TestCase
 {
     use RefreshDatabase;
-
-    private const SEGMENTOS_INVALIDOS = ['abc', '12abc', '-1', '1.5', '99999999999999999999'];
 
     private function usuario(): User
     {
@@ -59,36 +56,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
     private function admin(): User
     {
         return User::factory()->admin()->create();
-    }
-
-    // ── Bindings implícitos desprotegidos (SQLite: 404) ────────────────────
-
-    #[Test]
-    public function bindings_implicitos_lectura_devuelven_404_en_sqlite(): void
-    {
-        Sanctum::actingAs($this->usuario());
-        Customer::factory()->create();
-
-        foreach (self::SEGMENTOS_INVALIDOS as $seg) {
-            $this->getJson("/api/v1/customers/{$seg}")->assertNotFound("GET customers/{$seg}");
-        }
-
-        $this->assertDatabaseCount('activity_logs', 0);
-    }
-
-    #[Test]
-    public function binding_implicito_escritura_devuelve_404_antes_del_form_request(): void
-    {
-        Sanctum::actingAs($this->usuario());
-
-        foreach (self::SEGMENTOS_INVALIDOS as $seg) {
-            // UpdateOrderItemRequest existe, pero el binding corre antes:
-            // nunca llega a la validación ni a OrderItemService.
-            $this->patchJson("/api/v1/order-items/{$seg}", ['qty' => 5])
-                ->assertNotFound("PATCH order-items/{$seg}");
-        }
-
-        $this->assertDatabaseCount('activity_logs', 0);
     }
 
     // ── Parámetro {id} con type-hint int: 500 por TypeError en AMBOS motores ─
@@ -144,39 +111,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         $this->postJson('/api/v1/auth/email/resend', ['email' => 'a@b.c'])->assertStatus(500);
     }
 
-    // ── Precedencia: auth → binding → user.active → rol/admin ──────────────
-
-    #[Test]
-    public function anonimo_recibe_401_antes_del_binding(): void
-    {
-        $this->getJson('/api/v1/customers/abc')
-            ->assertUnauthorized()
-            ->assertExactJson(['message' => 'Unauthenticated.']);
-    }
-
-    #[Test]
-    public function usuario_inactivo_recibe_el_resultado_del_binding_antes_del_401(): void
-    {
-        // SQLite: 404 (en PostgreSQL este mismo caso es 500 — el binding
-        // precede a user.active en ambos motores).
-        Sanctum::actingAs(User::factory()->inactive()->withRole()->create());
-        $customer = Customer::factory()->create();
-
-        $this->getJson('/api/v1/customers/abc')->assertNotFound();
-        $this->getJson("/api/v1/customers/{$customer->id}")->assertUnauthorized();
-    }
-
-    #[Test]
-    public function usuario_sin_rol_recibe_el_binding_antes_del_403_de_escritura(): void
-    {
-        Sanctum::actingAs(User::factory()->create());
-        $item = OrderItem::factory()->create();
-
-        // SQLite: 404 del binding antes que el 403 de has.role.
-        $this->patchJson('/api/v1/order-items/abc', ['qty' => 5])->assertNotFound();
-        $this->patchJson("/api/v1/order-items/{$item->id}", ['qty' => 5])->assertForbidden();
-    }
-
     // ── Pertenencia de hijos anidados (ownership) ──────────────────────────
 
     #[Test]
@@ -211,17 +145,5 @@ class BigintRouteBindingCharacterizationTest extends TestCase
             ->assertNotFound();
 
         $this->assertDatabaseCount('activity_logs', 0);
-    }
-
-    // ── Divergencia documentada: un GET sin middleware de escritura ────────
-
-    #[Test]
-    public function get_sin_rol_pasa_has_role_pero_el_binding_sigue_activo(): void
-    {
-        // GET no requiere rol (has.role deja pasar lecturas): el binding
-        // sigue siendo el único guardián del segmento.
-        Sanctum::actingAs(User::factory()->create());
-
-        $this->getJson('/api/v1/customers/abc')->assertNotFound();
     }
 }

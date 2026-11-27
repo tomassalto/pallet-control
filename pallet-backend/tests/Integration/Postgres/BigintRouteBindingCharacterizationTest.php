@@ -2,15 +2,12 @@
 
 namespace Tests\Integration\Postgres;
 
-use App\Models\Customer;
 use App\Models\Order;
 use App\Models\OrderTicket;
 use App\Models\OrderTicketPhoto;
 use App\Models\Pallet;
 use App\Models\PalletBase;
 use App\Models\User;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
@@ -24,36 +21,34 @@ use Throwable;
  * corrección por familias.
  *
  * ATENCIÓN: estos tests acreditan el comportamiento DEFECTUOSO vigente —
- * un segmento no numérico llega sin tipo a la comparación `id = '...'`
- * contra bigint, PostgreSQL responde SQLSTATE[22P02] (o 22003 en
- * overflow) y el handler global traduce la QueryException al 500 genérico.
- * El 500 NO es el contrato deseado: es temporal y queda acotado a las
- * familias aún no corregidas de la matriz de AUDITORIA.md H-050.
+ * el {id} con type-hint int de Admin Storage produce TypeError de
+ * coerción PHP → 500 genérico en AMBOS motores (no es QueryException ni
+ * depende del motor). Las rutas /auth/verify/{id} y /auth/email/resend
+ * apuntan a métodos inexistentes (Error → 500, hallazgo H-052).
  *
  * Familias ya corregidas con contrato propio (404, sin QueryException)
  * y fuera de esta caracterización: {pendingItem}
  * (`PendingItemRouteBindingTest`), la familia admin
  * {user}/{missingItemRequest}, el núcleo {order}/{pallet},
  * {ticket}/{photo} de tickets, los 4 bindings implícitos {base} de
- * PalletBaseController y las 5 resoluciones manuales {base}/{photo}
- * de fotos y anotaciones (`AdminRouteBindingContractTest`,
+ * PalletBaseController, las 5 resoluciones manuales {base}/{photo}
+ * de fotos y anotaciones y los 2 bindings implícitos {customer}/{item}
+ * (`AdminRouteBindingContractTest`,
  * `OrderPalletRouteBindingContractTest`,
  * `TicketPhotoRouteBindingContractTest`,
- * `PalletBaseRouteBindingContractTest` y
- * `ManualPhotoParameterContractTest`, trait
- * `RejectsInvalidIntegerRouteBindings`, D-033). {customer}, {item} y
- * el {id} int de Admin Storage siguen acá.
+ * `PalletBaseRouteBindingContractTest`,
+ * `ManualPhotoParameterContractTest` y
+ * `CustomerItemRouteBindingContractTest`, trait
+ * `RejectsInvalidIntegerRouteBindings`, D-033). Sólo queda el {id} int
+ * de Admin Storage como binding bigint desprotegido.
  *
  * La captura con withoutExceptionHandling prueba el origen real de cada
- * 500 (QueryException con SQLSTATE de clase 22, o TypeError para el
- * type-hint int): ningún 500 de otro origen queda oculto como 22P02.
+ * 500 (TypeError o Error): ningún 500 de otro origen queda oculto.
  * Divergencias con SQLite: ver tests/Feature/Routing.
  */
 #[Group('postgres')]
 class BigintRouteBindingCharacterizationTest extends TestCase
 {
-    private const SEGMENTOS_22P02 = ['abc', '12abc', '1.5', '99999999999999999999'];
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -67,11 +62,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         }
 
         Artisan::call('migrate:fresh', ['--force' => true]);
-    }
-
-    private function usuario(): User
-    {
-        return User::factory()->withRole()->create();
     }
 
     private function admin(): User
@@ -97,70 +87,12 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         }
     }
 
-    private function afirmarErrorDeTipo22(?Throwable $e, string $contexto): void
-    {
-        $this->assertInstanceOf(QueryException::class, $e, "{$contexto}: se esperaba QueryException");
-        $this->assertContains(
-            $e->errorInfo[0] ?? null,
-            ['22P02', '22003'],
-            "{$contexto}: SQLSTATE esperado 22P02 (sintaxis) o 22003 (overflow), vino " . ($e->errorInfo[0] ?? 'n/a'),
-        );
-    }
-
     private function afirmar500Generico($response, string $contexto): void
     {
         $response->assertStatus(500, $contexto)
             ->assertJsonPath('message', 'Ocurrió un error inesperado.')
             ->assertJsonStructure(['error_id'])
             ->assertHeader('X-Error-Id');
-    }
-
-    // ── Bindings implícitos desprotegidos ──────────────────────────────────
-
-    public function test_segmentos_no_numericos_producen_500_22p02_en_bindings_de_lectura(): void
-    {
-        Sanctum::actingAs($this->usuario());
-        Customer::factory()->create();
-
-        foreach (self::SEGMENTOS_22P02 as $seg) {
-            $this->afirmarErrorDeTipo22(
-                $this->excepcionDe(fn () => $this->getJson("/api/v1/customers/{$seg}")),
-                "GET customers/{$seg}",
-            );
-            $this->afirmar500Generico($this->getJson("/api/v1/customers/{$seg}"), "GET customers/{$seg}");
-        }
-
-        $this->assertSame(0, DB::table('activity_logs')->count());
-    }
-
-    public function test_enteros_fuera_de_rango_y_negativos(): void
-    {
-        Sanctum::actingAs($this->usuario());
-
-        // '-1' es un bigint válido: la consulta corre y no encuentra fila —
-        // ModelNotFoundException (404), no QueryException.
-        $e = $this->excepcionDe(fn () => $this->getJson('/api/v1/customers/-1'));
-        $this->assertInstanceOf(ModelNotFoundException::class, $e);
-        $this->getJson('/api/v1/customers/-1')->assertNotFound();
-
-        // Numérico inexistente dentro de rango: 404.
-        $this->getJson('/api/v1/customers/99999')->assertNotFound();
-    }
-
-    public function test_bindings_implicitos_en_escritura_y_anidados(): void
-    {
-        Sanctum::actingAs($this->usuario());
-
-        $casos = [
-            'PATCH order-items' => fn () => $this->patchJson('/api/v1/order-items/abc', ['qty' => 5]),
-        ];
-
-        foreach ($casos as $contexto => $request) {
-            $this->afirmarErrorDeTipo22($this->excepcionDe($request), $contexto);
-            $this->afirmar500Generico($request(), $contexto);
-        }
-
-        $this->assertSame(0, DB::table('activity_logs')->count());
     }
 
     // ── {id} con type-hint int: TypeError, no QueryException ───────────────
@@ -185,39 +117,11 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         $this->assertSame(0, DB::table('activity_logs')->count());
     }
 
-    // ── Precedencia en PostgreSQL ──────────────────────────────────────────
-
-    public function test_precedencia_anonimo_y_activos(): void
-    {
-        // Anónimo: auth:sanctum corta antes del binding — 401, no 500.
-        $this->getJson('/api/v1/customers/abc')->assertUnauthorized();
-
-        // Inactivo: el binding precede a user.active — 500 por 22P02, no 401.
-        // Divergencia respecto a SQLite (que devuelve 404 en este punto).
-        Sanctum::actingAs(User::factory()->inactive()->withRole()->create());
-        $this->afirmarErrorDeTipo22(
-            $this->excepcionDe(fn () => $this->getJson('/api/v1/customers/abc')),
-            'inactivo + customers/abc',
-        );
-        $this->afirmar500Generico($this->getJson('/api/v1/customers/abc'), 'inactivo + customers/abc');
-    }
-
-    public function test_precedencia_binding_antes_de_has_role(): void
-    {
-        // Sin rol en escritura: el binding precede a has.role — 500, no 403.
-        Sanctum::actingAs(User::factory()->create());
-        $this->afirmarErrorDeTipo22(
-            $this->excepcionDe(fn () => $this->patchJson('/api/v1/order-items/abc', ['qty' => 5])),
-            'sin-rol + order-items/abc',
-        );
-        $this->afirmar500Generico($this->patchJson('/api/v1/order-items/abc', ['qty' => 5]), 'sin-rol + order-items/abc');
-    }
-
     // ── Pertenencia de hijos anidados ──────────────────────────────────────
 
     public function test_hijo_ajeno_al_padre_no_se_resuelve_como_propio(): void
     {
-        Sanctum::actingAs($this->usuario());
+        Sanctum::actingAs(User::factory()->withRole()->create());
         $orderA = Order::factory()->create();
         $orderB = Order::factory()->create();
         $ticketAjeno = OrderTicket::create(['order_id' => $orderB->id, 'code' => 'AJENO']);
