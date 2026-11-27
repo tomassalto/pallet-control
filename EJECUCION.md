@@ -747,7 +747,7 @@ Rama `hardening/customer-item-bigint-bindings`, creada desde `origin/hardening/m
 5. Gates locales (PHP 8.4.27, Composer 2.10.2): `pint --test` verde, PHPStan 90 archivos sin errores ni baseline nuevo, suite SQLite completa 476 tests/2938 assertions (2 skips benchmark preexistentes), `composer audit` → 0 advisories. Grupo `postgres` no corre en esta estación (sin servidor PG); lo acredita CI.
 6. Deuda restante exacta: sólo el `{id}` int de admin storage (`TypeError` en ambos motores), para su propio bloque. H-050 sigue **parcial**; los 56 bindings implícitos sobre bigint quedan cubiertos por el trait.
 
-Commits: `3efcc99` (modelos), `81f8e44` (advisories Composer), `d67fe8f` (contratos y caracterización), `<docs>` (documentación) y el de evidencia CI. Actions run pendiente sobre el HEAD final.
+Commits: `3efcc99` (modelos), `81f8e44` (advisories Composer), `d67fe8f` (contratos y caracterización), `3ac1d06` (documentación) y el de evidencia CI. Actions run `45928392051` sobre `3ac1d06` con `ci`, `postgres-concurrency` y `container-security` verdes.
 
 Pendiente: `{id}` de admin storage con su propio bloque, resto de H-020 y H-049.
 
