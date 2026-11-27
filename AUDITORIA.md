@@ -443,6 +443,42 @@ baseline nuevo, suite SQLite 378 tests/1479 assertions (2 skips preexistentes).
 PostgreSQL y container-security quedan acreditados por el job `postgres-concurrency` y
 `container-security` de CI (sin servidor local en esta estación).
 
+**Actualización 2026-11-26 (rama `hardening/customer-item-bigint-bindings`, base
+`40bd304`):** una segunda ola dejó `composer audit` en rojo con 6 advisories en 4
+paquetes: uno publicado el 2026-11-13 contra `laravel/framework` (CVE-2026-128083,
+fix en 12.71.0) y cinco publicados el 2026-11-25 contra `symfony/http-kernel`,
+`symfony/mailer` y `symfony/routing` 7.4.x (fix en 7.4.24; los parches son
+5.4.56/6.4.50/7.4.24/8.1.12 según rama). El lockfile no había cambiado, así que la
+base `40bd304` fallaba igual; la corrección se absorbió en esta rama por decisión
+del usuario. Se aplicó `composer update` mínimo sin tocar `composer.json`, sin
+upgrades de major y sin ignores.
+
+| Advisory | Paquete | Antes | Después | Superficie vulnerable | Alcance en el proyecto |
+|---|---|---|---|---|---|
+| CVE-2026-128083 / PKSA-yxbx-3c9s-cjt9 (GHSA-63hm-g96r-2m2q) | laravel/framework | v12.70.2 | v12.74.0 | inyección en la salida de tareas de `Concurrency` (baja) | `Concurrency` no se usa en `app/` ni en `routes/`; corregido igual porque existe versión compatible |
+| CVE-2026-133743 / PKSA-k1tg-4k6j-w4xf | symfony/http-kernel | v7.4.23 | v7.4.24 | fragmentos inline + headers `Forwarded-*` no confiables cambian URLs de `asset()`/`absolute_url()` (fix incompleto de CVE-2026-123339) | Laravel no usa el fragment renderer ni ESI/HInclude; el host real lo fija el proxy de OnRender |
+| CVE-2026-133751 / PKSA-vqxj-j8fm-1q3k | symfony/mailer | v7.4.22 | v7.4.24 | `require_tls` bypasseable por MITM | `MAIL_MAILER=log` por defecto y no hay usos de `Mail::`/`Notification::` en `app/` ni `routes/`; superficie sin uso |
+| CVE-2026-133755 / PKSA-9r8k-3vgs-8f3v | symfony/mailer | v7.4.22 | v7.4.24 | respuestas inyectadas por MITM tras STARTTLS | idem: sin transporte SMTP activo ni llamadas a mailer |
+| CVE-2026-133746 / PKSA-pbtx-4qgh-mmkh | symfony/routing | v7.4.23 | v7.4.24 | `UrlGenerator` genera URLs a otro host (fix incompleto de CVE-2026-45065) | Laravel usa su propio router/generador; `symfony/routing` es transitivo declarado por `laravel/framework` pero no despacha ni genera requests |
+| CVE-2026-133754 / PKSA-2vy6-qchn-f13r | symfony/routing | v7.4.23 | v7.4.24 | `UrlGenerator` deja que placeholders de host manden URLs a otro host | idem: componente no alcanzable desde el dispatch de Laravel |
+
+`symfony/http-foundation` subió a v7.4.24 como transitivo del mismo update
+(5 updates, 0 installs, 0 removals). Evaluación de alcanzabilidad: ninguna de las
+seis superficies es alcanzable desde el código de la aplicación — el mailer está
+sin uso (`log` driver, sin `Mail::`/`Notification::`), `Concurrency` no se usa, y
+los componentes Symfony de kernel/routing no despachan requests en Laravel — pero
+se parchó todo porque existía versión compatible, como exige `DO-SUPPLY`.
+
+Comando: `composer update` → laravel/framework `v12.70.2 → v12.74.0` (la 12.74.0
+sólo tenía 2 días de publicada frente a la 12.73.0 con 9; se evaluó fijar la
+12.73.0 pero `composer.json` no admite constraint por versión y el advisory se
+resuelve con cualquier ≥12.71.0 — se tomó la resolución natural del update, dentro
+del mismo minor 12.x) y `symfony/http-foundation`, `symfony/http-kernel`,
+`symfony/mailer`, `symfony/routing` → `v7.4.24`. `composer.json` sin cambios,
+`composer audit` → 0 advisories, suite SQLite 476 tests/2938 assertions (2 skips
+preexistentes), Pint y PHPStan verdes. PostgreSQL y container-security quedan
+acreditados por CI.
+
 #### H-043 — Un `401` autenticado no invalidaba el usuario en memoria
 ```
 Severidad:   🟡 medio · Categoría: seguridad (sesión frontend)
@@ -592,8 +628,8 @@ otro origen se cuente como `22P02`.
 |---|---|---|---|---|---|
 | `{order}` | `Order` · orders · bigint | 18 (show, patch, attach/detach, activity-logs, can-finalize, finalize, reopen, tickets anidados, import, items) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
 | `{pallet}` | `Pallet` · pallets · bigint | 22 (show, patch, delete, activity-logs, can-finalize, finalize, reopen, attach-order, photos, bases anidadas, anotaciones, detach-pallet) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
-| `{customer}` | `Customer` · customers · bigint | 1 (GET show) | implícito | ninguna | 🔴 vulnerable |
-| `{item}` | `OrderItem` · order_items · bigint | 1 (PATCH order-items) | implícito | ninguna | 🔴 vulnerable |
+| `{customer}` | `Customer` · customers · bigint | 1 (GET show) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
+| `{item}` | `OrderItem` · order_items · bigint | 1 (PATCH order-items) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
 | `{ticket}` | `OrderTicket` · order_tickets · bigint | 6 (destroy, photos, ocr-status, highlights, trigger-ocr, destroyPhoto) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404; pertenencia al pedido verificada en controlador (404) | � protegido |
 | `{photo}` (tickets) | `OrderTicketPhoto` · bigint | 4 (ocr-status, highlights, trigger-ocr, destroyPhoto) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404; pertenencia verificada en controlador | � protegido |
 | `{base}` (PalletBaseController) | `PalletBase` · pallet_bases · bigint | 4 (update, adjust-item, destroy, migrate) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404; pertenencia pallet↔base verificada en controlador/servicio (404) | � protegido |
@@ -883,19 +919,63 @@ Los casos manuales de `BigintRouteBindingCharacterizationTest` (SQLite
 y `postgres`) pasaron a contrato 404 y la caracterización quedó sólo
 con las familias todavía vulnerables.
 
+**Corrección (`{customer}`/`{item}`, 2026-11-26, rama
+`hardening/customer-item-bigint-bindings`, base `40bd304`):** se aplicó
+el mismo trait `RejectsInvalidIntegerRouteBindings` (D-033) a `Customer`
+y `OrderItem`, sin copiar `resolveRouteBinding` ni tocar el trait,
+controladores ni servicios. Las 2 rutas afectadas — únicas restantes
+con binding implícito sobre bigint — son `GET /customers/{customer}`
+(`CustomerController@show`, lectura: `has.role` la deja pasar a todo
+autenticado activo) y `PATCH /order-items/{item}`
+(`OrderItemController@update`, escritura: exige rol). Un segmento que
+no es entero ≥ 0 dentro del rango devuelve `null` →
+`ModelNotFoundException` → `404` dentro de `SubstituteBindings`, antes
+de emitir la consulta por PK. Son rutas de binding simple (sin padre
+anidado): no hay pertenencia que verificar ni resolución manual.
+
+Contrato fijado en ambos motores
+(`tests/Feature/Routing/CustomerItemRouteBindingContractTest.php` — 14
+tests/110 assertions en SQLite — y su espejo
+`tests/Integration/Postgres/CustomerItemRouteBindingContractTest.php`,
+grupo `postgres` — 6 tests): segmentos inválidos (`abc`, `12abc`,
+`1.5`, `-1`, `01`, overflow `99999999999999999999`/
+`9223372036854775808`) → `404` **sin emitir la consulta por PK**
+(`DB::listen`: `customers`/`order_items` intactos); numérico
+inexistente (`0`, `99999`, `9223372036854775807`) → `404` **con** la
+consulta emitida; válido, `+id` y espacios exteriores → flujo normal
+según D-033; ceros a la izquierda → `404`. Precedencias acreditadas:
+anónimo `401`, inactivo `404`/`401`, sin-rol `404`/`200` en el GET
+(lectura libre) y `404`/`403` en el PATCH, binding antes del Form
+Request (`404` con payload inválido) y `409` de dominio sólo después
+de resolver el binding. Regresiones R-05 sobre el binding protegido:
+reducción por debajo de lo asignado → `409` con `assigned`/`requested`,
+`done_qty` > `qty` → `409`, pedido `done` → `409`, y ante id inválido
+cero cambios de cantidad, cero asignaciones tocadas y cero
+`activity_logs`. Un test estructural inventaría las rutas: exige
+exactamente 1 ruta `{customer}` → `Customer` y 1 `{item}` → `OrderItem`
+con el trait en ambos modelos — una ruta futura que escape del binding
+esperado lo rompe. En PostgreSQL `excepcionDe` acredita
+`ModelNotFoundException`: antes del trait, `GET customers/abc` y
+`PATCH order-items/abc` producían `QueryException` `22P02`/`22003` →
+`500` genérico (caracterización previa). Los casos `{customer}`/`{item}`
+de `BigintRouteBindingCharacterizationTest` (SQLite y `postgres`)
+pasaron a contrato 404 y la caracterización quedó sólo con el `{id}`
+int de admin storage y los hallazgos ajenos a bindings.
+
 **Estado:** 🟡 parcial. Cerradas: las reglas `exists` no tipadas de pendientes y
-solicitudes de faltantes (`bail` + `integer`) y los bindings de `{pendingItem}`,
-`{user}`, `{missingItemRequest}`, el núcleo `{order}`/`{pallet}`, la familia
+solicitudes de faltantes (`bail` + `integer`) y TODOS los bindings
+implícitos sobre bigint — `{pendingItem}`, `{user}`,
+`{missingItemRequest}`, el núcleo `{order}`/`{pallet}`, la familia
 `{ticket}`/`{photo}` de tickets, los 4 bindings implícitos `{base}` de
-PalletBaseController y las 5 resoluciones manuales `{base}`/`{photo}` de
+PalletBaseController, las 5 resoluciones manuales `{base}`/`{photo}` de
 fotos y anotaciones con la API pública del trait
 `RejectsInvalidIntegerRouteBindings` (`2f2a502`/`911a041` pendientes;
-familias admin, order/pallet, ticket/photo, pallet-base y
-manual-photo en `hardening/*-bigint-route-bindings` /
-`hardening/manual-photo-bigint-parameters`, D-033). Abiertas: 2 bindings
-implícitos sobre bigint sin protección — `{customer}` (1) y `{item}`
-(1) — y el `{id}` int de admin storage (`TypeError` en ambos
-motores); el trabajo por familias sigue bajo H-020.
+familias admin, order/pallet, ticket/photo, pallet-base,
+manual-photo y customer/item en `hardening/*-bigint-route-bindings` /
+`hardening/manual-photo-bigint-parameters` /
+`hardening/customer-item-bigint-bindings`, D-033). Abierta: sólo el
+`{id}` int de admin storage (`TypeError` en ambos motores); el trabajo
+por familias sigue bajo H-020.
 
 #### H-051 — El service worker persistía respuestas autenticadas y evidencia privada entre sesiones
 ```
