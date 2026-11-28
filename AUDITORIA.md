@@ -638,7 +638,7 @@ otro origen se cuente como `22P02`.
 | `{pendingItem}` | `PendingItem` · bigint | 2 (PATCH, DELETE) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
 | `{user}` | `User` · users · bigint | 2 (PATCH role, POST toggle-active) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
 | `{missingItemRequest}` | `MissingItemRequest` · bigint | 1 (PATCH review) | implícito + trait `RejectsInvalidIntegerRouteBindings` | ✅ entero ≥ 0 o `null` → 404 | 🟢 protegido |
-| `{id}` (admin storage) | `Pallet`/`Order` por `whereKey` | 2 (DELETE storage/pallets, storage/orders) | type-hint `int $id` | coerción PHP | 🟠 500 por `TypeError` en **ambos** motores |
+| `{id}` (admin storage) | `Pallet`/`Order` por `whereKey` | 2 (DELETE storage/pallets, storage/orders) | manual + `normalizeRouteId` del trait `RejectsInvalidIntegerRouteBindings` dentro de la acción | ✅ entero ≥ 0 o `null` → 404 sin consultar; mismo 404 que inexistente | 🟢 protegido |
 | `{id}` (`/auth/verify`) | — | 1 (GET verify) | método inexistente | — | ⚪ no aplica → H-052 |
 | `{token}` | `public_token` de Order | 2 (GET order público, POST missing-items) | escalar + `where('[A-Za-z0-9]{48}')` | ✅ regex de ruta | 🟢 protegido |
 | `{ean}` | `Product::where('ean')` | 1 (GET by-ean, público) | escalar saneado a dígitos | ✅ string, sin bigint | ⚪ no aplica |
@@ -670,6 +670,8 @@ otro origen se cuente como `22P02`.
   como autoridad común y las 5 rutas de fotos/anotaciones la adoptaron en su punto de
   resolución (`hardening/manual-photo-bigint-parameters`).
 - Familia 5 — `{id}` de admin storage (`int` → normalización explícita o restricción).
+  ✅ aplicada 2026-11-28: `normalizeRouteId` del trait dentro de la acción,
+  en el punto de la consulta (`hardening/admin-storage-id-validation`).
 - Alternativas evaluadas: (a) `resolveRouteBinding` tipado por modelo — conserva la
   precedencia y es el patrón ya probado en `PendingItem`, pero toca ~9 modelos;
   (b) `Route::bind` explícito en un provider — efecto equivalente, centralizado fuera
@@ -962,20 +964,69 @@ de `BigintRouteBindingCharacterizationTest` (SQLite y `postgres`)
 pasaron a contrato 404 y la caracterización quedó sólo con el `{id}`
 int de admin storage y los hallazgos ajenos a bindings.
 
-**Estado:** 🟡 parcial. Cerradas: las reglas `exists` no tipadas de pendientes y
-solicitudes de faltantes (`bail` + `integer`) y TODOS los bindings
-implícitos sobre bigint — `{pendingItem}`, `{user}`,
-`{missingItemRequest}`, el núcleo `{order}`/`{pallet}`, la familia
-`{ticket}`/`{photo}` de tickets, los 4 bindings implícitos `{base}` de
-PalletBaseController, las 5 resoluciones manuales `{base}`/`{photo}` de
-fotos y anotaciones con la API pública del trait
-`RejectsInvalidIntegerRouteBindings` (`2f2a502`/`911a041` pendientes;
-familias admin, order/pallet, ticket/photo, pallet-base,
-manual-photo y customer/item en `hardening/*-bigint-route-bindings` /
-`hardening/manual-photo-bigint-parameters` /
-`hardening/customer-item-bigint-bindings`, D-033). Abierta: sólo el
-`{id}` int de admin storage (`TypeError` en ambos motores); el trabajo
-por familias sigue bajo H-020.
+**Corrección (`{id}` de admin storage, 2026-11-28, rama
+`hardening/admin-storage-id-validation`, base `964252d`):** era la
+última forma de defecto de la matriz — los 2 DELETE de
+`/admin/storage/pallets/{id}` y `/admin/storage/orders/{id}`
+declaraban `int $id` y un segmento no numérico producía `TypeError`
+de coerción PHP → `500` genérico en **ambos** motores (variante PHP
+del defecto, no `QueryException`). La guarda se aplicó con la misma
+autoridad de D-033 sin cambiar de mecanismo:
+`Pallet::normalizeRouteId()`/`Order::normalizeRouteId()` normalizan
+el segmento dentro de la acción, en el punto exacto donde antes
+corría el `whereKey` — después de `auth:sanctum` → `user.active` →
+`admin`, por lo que anónimo (`401`), inactivo (`401`) y no-admin
+(`403`) nunca llegan al segmento, a diferencia del `404` que el
+binding implícito daría antes del rol. Un segmento inválido
+devuelve `null` y la acción responde el mismo `404`
+`{"message":"…no encontrado"}` que un id inexistente, sin consultar
+la tabla objetivo ni abrir efectos; los válidos conservan el
+contrato completo (inexistente → `404` con la consulta emitida,
+`done` → `409` de D-031, borrado → filas + `pending_file_deletions`
+durables + `activity_logs` con el filesystem post-commit por
+D-018/D-027). Las otras 3 rutas de admin storage (`stats`, listados
+de pallets y de orders) no tienen parámetros y quedan fuera.
+
+Contrato fijado en ambos motores
+(`tests/Feature/Admin/AdminStorageIdContractTest.php` — 8
+tests/160 assertions en SQLite — y su espejo
+`tests/Integration/Postgres/AdminStorageIdContractTest.php`,
+grupo `postgres` — 5 tests): segmentos inválidos (`abc`, `12abc`,
+`1.5`, `-1`, `01`, overflow `99999999999999999999`/
+`9223372036854775808`) → `404` **sin emitir la consulta por PK**
+(`DB::listen`: `pallets`/`orders` intactos) y sin tocar archivos,
+filas, `activity_logs`, jobs ni `pending_file_deletions`;
+numérico inexistente (`0`, `99999`, `9223372036854775807`) → `404`
+con la consulta emitida; `+id` y espacios exteriores → flujo
+normal según D-033; ceros a la izquierda → `404` (la coerción
+anterior los habría llevado a la entidad real). Precedencias
+acreditadas: anónimo `401`, inactivo `401`, no-admin `403` — todos
+antes del segmento—, guarda antes del `409` de dominio (segmento
+inválido sobre `done` → `404`), borrado válido con intención
+durable por objeto y auditoría. Un test estructural inventaría las
+rutas: exige exactamente las 5 de `admin/storage`, las 2 DELETE con
+`{id}` escalar (sin type-hint de modelo) y `normalizeRouteId` en
+cada acción — una ruta futura que escape del contrato lo rompe. En
+PostgreSQL `excepcionDe` acredita que la respuesta es un `404`
+limpio sin excepción: antes del cambio el mismo request producía
+`TypeError` → `500` genérico (caracterización previa). Los casos
+`{id}` de `BigintRouteBindingCharacterizationTest` (SQLite y
+`postgres`) pasaron a contrato 404 y la caracterización quedó sólo
+con los hallazgos ajenos a bindings (`{token}` con regex, `{ean}`
+escalar, pertenencia de hijos y las rutas muertas de H-052).
+
+**Estado:** ✅ resuelto (2026-11-28,
+`hardening/admin-storage-id-validation`). Cubierto el inventario
+completo de la matriz: las reglas `exists` no tipadas de pendientes
+y solicitudes de faltantes (`bail` + `integer`), los 56 bindings
+implícitos sobre bigint y las resoluciones de segmentos escalares
+— las 5 manuales `{base}`/`{photo}` de fotos y anotaciones y el
+`{id}` de admin storage — con la autoridad común
+`RejectsInvalidIntegerRouteBindings` (D-033). Quedan como
+hallazgos separados, fuera del alcance de bindings: H-052 (las
+rutas `/auth/verify/{id}` y `/auth/email/resend` apuntan a métodos
+inexistentes → `Error` → `500`) y la uniformación `bail`/`exists`
+restante de otras familias bajo H-020.
 
 #### H-051 — El service worker persistía respuestas autenticadas y evidencia privada entre sesiones
 ```
