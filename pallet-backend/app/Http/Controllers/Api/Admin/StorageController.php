@@ -96,11 +96,16 @@ class StorageController extends Controller
 
     // ── deletePallet() ────────────────────────────────────────────────────
 
-    public function deletePallet(Request $request, int $id): JsonResponse
+    public function deletePallet(Request $request, $id): JsonResponse
     {
         return DB::transaction(function () use ($id) {
+            // {id} llega como segmento escalar sin binding: la autoridad
+            // común de D-033 lo normaliza en el punto de la consulta —
+            // inválido → null → el mismo 404 que un id inexistente.
+            $id = Pallet::normalizeRouteId($id);
+
             // Un pallet finalizado es inmutable: el borrado exige reapertura.
-            $pallet = Pallet::query()->whereKey($id)->lockForUpdate()->first();
+            $pallet = $id === null ? null : Pallet::query()->whereKey($id)->lockForUpdate()->first();
             if (! $pallet) {
                 return response()->json(['message' => 'Pallet no encontrado'], 404);
             }
@@ -146,11 +151,16 @@ class StorageController extends Controller
 
     // ── deleteOrder() ─────────────────────────────────────────────────────
 
-    public function deleteOrder(Request $request, int $id): JsonResponse
+    public function deleteOrder(Request $request, $id): JsonResponse
     {
         return DB::transaction(function () use ($id) {
+            // {id} llega como segmento escalar sin binding: la autoridad
+            // común de D-033 lo normaliza en el punto de la consulta —
+            // inválido → null → el mismo 404 que un id inexistente.
+            $id = Order::normalizeRouteId($id);
+
             // Un pedido finalizado es inmutable: el borrado exige reapertura.
-            $order = Order::query()->whereKey($id)->lockForUpdate()->first();
+            $order = $id === null ? null : Order::query()->whereKey($id)->lockForUpdate()->first();
             if (! $order) {
                 return response()->json(['message' => 'Pedido no encontrado'], 404);
             }
