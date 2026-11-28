@@ -1076,18 +1076,20 @@ por diseño, así que hoy no hay flujo roto visible; la ruta nombrada
 **Resolución:** se retiraron ambas rutas y todo el andamiaje del flujo
 (`b1b9c17`, 2026-04-22, ya había eliminado los métodos y la pantalla de
 "revisá tu correo" por decisión de producto: herramienta interna donde el
-acceso lo gobierna el rol, no el email). Esta sesión completó el retiro:
-rutas fuera de `routes/api.php`, `VerifyEmailMail` y
-`emails/verify.blade.php` borrados, `MustVerifyEmail` quitado del modelo
-(la columna `email_verified_at`, su exposición admin y el badge se
-conservan), ramas muertas del frontend eliminadas (`AuthContext.register`
-sin `needsVerification`, handlers de `?verified`/`?error` en `Login`).
-Hallazgo adicional corregido: `email_verified_at` nunca estuvo en
-`$fillable`, así que el `=> now()` de `register()` se descartaba en
-silencio y todo usuario del API quedaba con NULL — se agregó al fillable
-para que el auto-verify declarado sea real. Contrato: ambas rutas → `404`
-en SQLite y PostgreSQL; `RegisterTest` nuevo cubre primer superadmin,
-usuario sin rol, registro deshabilitado y email duplicado.
+acceso lo gobierna el rol, no el email). El retiro se completó en
+`hardening/remove-dead-email-verification` (2026-11-28): rutas fuera de
+`routes/api.php`, `VerifyEmailMail` y `emails/verify.blade.php` borrados,
+`MustVerifyEmail` quitado del modelo, ramas muertas del frontend
+eliminadas (`AuthContext.register` sin `needsVerification`, handlers de
+`?verified`/`?error` en `Login`). Se conservaron la columna
+`email_verified_at`, sus valores, la exposición admin y el badge; el
+alta mantiene su comportamiento efectivo: `email_verified_at` queda NULL
+(el `=> now()` que `register()` declaraba nunca se aplicó porque el campo
+no era fillable, y la ampliación de `$fillable` propuesta en la primera
+pasada se revirtió en revisión para no cambiar ese contrato). Contrato:
+ambas rutas → `404` en SQLite y PostgreSQL; `RegisterTest` nuevo cubre
+primer superadmin, usuario sin rol, registro deshabilitado y email
+duplicado, acreditando `email_verified_at` NULL en ambos altas.
 **Estado:** ✅ resuelto en `hardening/remove-dead-email-verification`
 (2026-11-28). H-004 queda cerrado como duplicado histórico de este
 hallazgo.
