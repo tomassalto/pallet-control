@@ -85,7 +85,7 @@ Ubicación:   routes/api.php:53,57 — app/Http/Controllers/Api/AuthController.p
 Referencia:  —
 ```
 **Qué está pasando:** `GET /auth/verify/{id}` y `POST /auth/email/resend` apuntan a métodos que no existen en `AuthController` (dan 500 si se invocan). No es explotable — la verificación real está desactivada (auto-verifica en `register()`) — pero es dead code que confunde.
-**Estado:** 🔲 abierto
+**Estado:** ✅ resuelto como duplicado de H-052 (mismo defecto, re-registrado durante la caracterización bigint del 2026-11-05). Las rutas se retiraron en `hardening/remove-dead-email-verification` (2026-11-28); ver la entrada H-052 para la evidencia completa.
 
 ---
 
@@ -1069,11 +1069,28 @@ Origen:      inventario de bindings bigint (H-050, 2026-11-05)
 **Qué está pasando:** ambas rutas están registradas pero `AuthController` no define
 `verifyEmail` ni `resendVerification`: cualquier request llega al dispatcher y produce
 `Error` ("undefined method") → `500` genérico en ambos motores, independiente del
-segmento. El frontend no consume estos endpoints (sin referencias en `src/`) y el
-primer usuario salta la verificación por diseño, así que hoy no hay flujo roto visible;
-la ruta nombrada `verification.verify` existe por si se habilita `MustVerifyEmail`.
-**Estado:** 🔲 abierto. Opciones: implementar los métodos (con el contrato de
-verificación de Laravel) o retirar ambas rutas junto con su `name()`.
+segmento. El frontend no consume estos endpoints (sin referencias en `src/`, y
+`git log -S` confirma que nunca los llamó) y el primer usuario salta la verificación
+por diseño, así que hoy no hay flujo roto visible; la ruta nombrada
+`verification.verify` existe por si se habilita `MustVerifyEmail`.
+**Resolución:** se retiraron ambas rutas y todo el andamiaje del flujo
+(`b1b9c17`, 2026-04-22, ya había eliminado los métodos y la pantalla de
+"revisá tu correo" por decisión de producto: herramienta interna donde el
+acceso lo gobierna el rol, no el email). Esta sesión completó el retiro:
+rutas fuera de `routes/api.php`, `VerifyEmailMail` y
+`emails/verify.blade.php` borrados, `MustVerifyEmail` quitado del modelo
+(la columna `email_verified_at`, su exposición admin y el badge se
+conservan), ramas muertas del frontend eliminadas (`AuthContext.register`
+sin `needsVerification`, handlers de `?verified`/`?error` en `Login`).
+Hallazgo adicional corregido: `email_verified_at` nunca estuvo en
+`$fillable`, así que el `=> now()` de `register()` se descartaba en
+silencio y todo usuario del API quedaba con NULL — se agregó al fillable
+para que el auto-verify declarado sea real. Contrato: ambas rutas → `404`
+en SQLite y PostgreSQL; `RegisterTest` nuevo cubre primer superadmin,
+usuario sin rol, registro deshabilitado y email duplicado.
+**Estado:** ✅ resuelto en `hardening/remove-dead-email-verification`
+(2026-11-28). H-004 queda cerrado como duplicado histórico de este
+hallazgo.
 
 #### H-028 — `RESET_ON_STARTUP=true` borra toda la DB operativa
 ```

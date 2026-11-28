@@ -766,9 +766,23 @@ Commits: pendiente de evidencia CI. Actions run por informar.
 
 Pendiente: resto de H-020 y H-049; H-052 (implementar o retirar las rutas de verificación de email) como bloque propio.
 
+## Última sesión cerrada — retiro de rutas muertas de verificación de email (H-052)
+
+Rama `hardening/remove-dead-email-verification`, creada desde `origin/hardening/admin-storage-id-validation` (`ced12d6`, verificado como HEAD de la base con working tree limpio tras `git fetch`). Se aplicaron `BE-AUTH`, `BE-API`, `BE-ERR`, `SEC-IDENTITY`, `QA-SEC`, `QA-CONTRACT`, `FE-SESSION`, `FE-DATA`, `DOMINIO.md`, `PRODUCTO.md`, `DECISIONES.md` (D-007, D-030), `AUDITORIA.md` (H-004, H-050, H-052) y `b1b9c17` como evidencia de la decisión histórica que eliminó la verificación de email ("for an internal tool, email verification adds friction without security benefit since access is controlled by the role system"). Alcance: retiro de `GET /auth/verify/{id}` y `POST /auth/email/resend` y su andamiaje; frontend, README y ROADMAP; sin merge ni PR.
+
+1. Inventario de consumidores: el frontend nunca llamó ninguno de los dos endpoints (`git log -S` vacío sobre todo `pallet-frontend/`); el único consumidor histórico de `verify` era el link firmado del email (expiración 48 h, `b1b9c17` lo eliminó hace ~7 meses). `VerifyEmailMail`, `emails/verify.blade.php`, `MustVerifyEmail` y las ramas `needsVerification`/`?verified`/`?error` del frontend eran dead code confirmado. Se conservaron la columna `email_verified_at`, sus valores, la exposición en `GET /admin/users` y el badge "Email no verificado" de `AdminUsers`.
+2. Backend: rutas fuera de `routes/api.php` (incluido el `name('verification.verify')`); `app/Mail/VerifyEmailMail.php` y `resources/views/emails/verify.blade.php` borrados; `app/Mail/` eliminado por quedar vacío; `User` ya no implementa `MustVerifyEmail`. Alta, login, roles y activación sin cambios de contrato.
+3. Hallazgo adicional: `email_verified_at` nunca estuvo en `User::$fillable`, por lo que el `'email_verified_at' => now()` de `register()` se descartaba en masa y **todo usuario creado por API quedaba con NULL** (el badge se mostraba para el 100% de las cuentas). Se agregó el campo al fillable para que el auto-verify declarado en `b1b9c17` sea real; el array de `User::create` es explícito y no admite inyección desde el request.
+4. Frontend: `AuthContext.register` ya no tiene la rama inalcanzable `needsVerification` (siempre devuelve `{ autoLogin: true, user }`, forma que `sessionBootstrap.test.jsx` ya esperaba); `Login` perdió el `useEffect` de query params `verified`/`error` y el import de `useLocation`, que ningún emisor genera desde `b1b9c17`.
+5. Tests: `BigintRouteBindingCharacterizationTest` (SQLite y espejo `postgres`) migró el caso de rutas muertas de "500 por `Error`" a contrato `404` (sin ruta registrada, antes de middlewares); se eliminó el helper `excepcionDe` que quedó sin uso. Nuevo `tests/Feature/Auth/RegisterTest` (4 tests): primer registro → `superadmin` + token + `email_verified_at`; registro posterior → `role=null` + token; `REGISTRATION_ENABLED=false` rechaza con usuarios existentes (`403`) pero permite el primero; email duplicado → `422` sin crear fila.
+6. Documentación: README y ROADMAP corregidos (ya no afirman que los usuarios deben verificar email); H-052 cerrado con evidencia y H-004 marcado como duplicado histórico en `AUDITORIA.md`; `PLAN.md` actualizado (H-004, H-052 y "Trabajo actual").
+7. Gates locales (PHP 8.4.27): suite SQLite de auth/routing verde (`RegisterTest` 4, `AuthSecurityTest` 8 — login 401 no enumerables, revocación de tokens y rollback de auditoría — y caracterización 4, 16 tests/80 assertions en el filtro); Pint, PHPStan, suite completa, grupo `postgres` y `composer audit` por correr; frontend lint/tests/build por correr por el cambio en `AuthContext`/`Login`.
+
+Commits: pendiente de evidencia CI. Actions run por informar.
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. Candidatos: perfilado de `GET /api/v1/orders` (hot path del baseline 2026-11-02), `GAP-RETENTION` (requiere decisión de negocio), retiro de los overrides de `D-029` cuando upstream fije rangos parcheados, resto de H-020, H-052 (implementar o retirar las rutas de verificación), H-049 y política H-009.
+Sin bloque autónomo asignado. Candidatos: perfilado de `GET /api/v1/orders` (hot path del baseline 2026-11-02), `GAP-RETENTION` (requiere decisión de negocio), retiro de los overrides de `D-029` cuando upstream fije rangos parcheados, resto de H-020, H-049 y política H-009.
 
 ## Sesiones R-02 a R-07
 

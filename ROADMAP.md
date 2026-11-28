@@ -268,6 +268,6 @@ Estados: [ ] pendiente | [~] en progreso | [x] hecho | [!] bloqueado
 
 [x] ~~Bot de WhatsApp para subir fotos desde el grupo~~ — legado descartado; Telegram es el canal activo
 
-[x] Auth con roles (user / admin / superadmin) + verificación de email
+[x] Auth con roles (user / admin / superadmin) — la verificación de email se retiró: el alta auto-verifica y el acceso lo gobierna el rol (`H-052`)
 
 [x] Importación de pedidos desde texto tabulado (factura del sistema)

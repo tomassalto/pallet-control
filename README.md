@@ -279,8 +279,7 @@ npm start
 | `admin` | Everything above + user management and storage cleanup. |
 | `superadmin` | Everything above. Automatically assigned to the first registered user. |
 
-The first registered user becomes `superadmin` and skips email verification.
-All subsequent users must verify their email before logging in.
+The first registered user becomes `superadmin`. All users are auto-verified on registration (`email_verified_at` is set at signup); email verification is not a gate — access is controlled by the role system (`role = null` means read-only) and `is_active`.
 
 Once your team is set up, set `REGISTRATION_ENABLED=false` in the backend `.env` to close public sign-ups.
 
