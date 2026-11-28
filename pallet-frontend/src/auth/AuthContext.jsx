@@ -62,9 +62,8 @@ export function AuthProvider({ children }) {
   }
 
   /**
-   * register() returns:
-   *   { needsVerification: true }   → user must check email
-   *   { token, user }               → first user (superadmin), auto-logged in
+   * register() devuelve siempre { autoLogin: true, user }: el backend
+   * auto-verifica el email y devuelve token en todos los registros.
    */
   async function register(name, email, password, password_confirmation) {
     const data = await apiPost("/auth/register", {
@@ -74,16 +73,12 @@ export function AuthProvider({ children }) {
       password_confirmation,
     });
 
-    if (data.token) {
-      // Primer usuario (superadmin) — misma barrera que login (H-051)
-      await clearPrivateCaches().catch(() => {});
-      localStorage.setItem("token", data.token);
-      setUser(data.user);
-      return { autoLogin: true, user: data.user };
-    }
-
-    // Usuarios siguientes — necesitan verificar email
-    return { autoLogin: false };
+    // Misma barrera que login (H-051): la identidad nueva no se publica
+    // hasta que termine la purga privada.
+    await clearPrivateCaches().catch(() => {});
+    localStorage.setItem("token", data.token);
+    setUser(data.user);
+    return { autoLogin: true, user: data.user };
   }
 
   async function logout() {

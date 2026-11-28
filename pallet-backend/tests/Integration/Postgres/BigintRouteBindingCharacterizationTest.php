@@ -13,16 +13,18 @@ use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Group;
 use Tests\TestCase;
-use Throwable;
 
 /**
  * H-050 — CARACTERIZACIÓN (PostgreSQL) de los route bindings y
  * parámetros escalares sobre PKs bigint que SIGUEN vulnerables tras la
  * corrección por familias.
  *
- * ATENCIÓN: lo que queda acá son hallazgos ajenos a bindings — las
- * rutas /auth/verify/{id} y /auth/email/resend apuntan a métodos
- * inexistentes (Error → 500, hallazgo H-052).
+ * ATENCIÓN: lo que queda acá son hallazgos ajenos a bindings
+ * ({token} con regex, {ean} escalar y pertenencia de hijos). Las rutas
+ * /auth/verify/{id} y /auth/email/resend (H-052) fueron retiradas y
+ * responden 404 — el contrato 404 se acredita en SQLite
+ * (`tests/Feature/Routing/BigintRouteBindingCharacterizationTest`) y
+ * acá se repite el assert como regresión del motor.
  *
  * Familias ya corregidas con contrato propio (404, sin QueryException)
  * y fuera de esta caracterización: {pendingItem}
@@ -42,8 +44,6 @@ use Throwable;
  * `RejectsInvalidIntegerRouteBindings`, D-033). El inventario bigint
  * de H-050 queda cubierto.
  *
- * La captura con withoutExceptionHandling prueba el origen real de cada
- * 500 (Error): ningún 500 de otro origen queda oculto.
  * Divergencias con SQLite: ver tests/Feature/Routing.
  */
 #[Group('postgres')]
@@ -62,24 +62,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         }
 
         Artisan::call('migrate:fresh', ['--force' => true]);
-    }
-
-    /**
-     * Ejecuta el request sin el handler global para observar la excepción
-     * real que originaría la respuesta, y restaura el handler al salir.
-     */
-    private function excepcionDe(callable $request): ?Throwable
-    {
-        $this->withoutExceptionHandling();
-        try {
-            $request();
-
-            return null;
-        } catch (Throwable $e) {
-            return $e;
-        } finally {
-            $this->withExceptionHandling();
-        }
     }
 
     // ── Pertenencia de hijos anidados ──────────────────────────────────────
@@ -117,19 +99,20 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         $this->assertSame(0, DB::table('activity_logs')->count());
     }
 
-    // ── Escalares, restricciones y ruta muerta ─────────────────────────────
+    // ── Escalares, restricciones y rutas retiradas ─────────────────────────
 
-    public function test_token_ean_y_ruta_muerta(): void
+    public function test_token_ean_y_rutas_retiradas(): void
     {
         // {token} tiene regex: el 404 sale del matching, antes del throttle.
         $this->getJson('/api/v1/public/orders/abc')->assertNotFound();
         // {ean} escalar saneado a dígitos: sin comparación bigint.
         $this->getJson('/api/v1/products/by-ean/abc')->assertNotFound();
 
-        // Ruta registrada hacia método inexistente (hallazgo separado):
-        // Error de "undefined method", no QueryException — 500 en ambos motores.
-        $e = $this->excepcionDe(fn () => $this->getJson('/api/v1/auth/verify/abc'));
-        $this->assertInstanceOf(\Error::class, $e);
-        $this->getJson('/api/v1/auth/verify/abc')->assertStatus(500);
+        // H-052: las rutas de verificación de email fueron retiradas —
+        // sin ruta registrada el framework responde 404 (antes: 500 por
+        // Error de método inexistente, en ambos motores).
+        $this->getJson('/api/v1/auth/verify/abc')->assertNotFound();
+        $this->getJson('/api/v1/auth/verify/1')->assertNotFound();
+        $this->postJson('/api/v1/auth/email/resend', ['email' => 'a@b.c'])->assertNotFound();
     }
 }

@@ -53,11 +53,6 @@ Route::prefix('v1')->group(function () {
     // Login: máximo 10 intentos por minuto por IP
     Route::post('/auth/login', [AuthController::class, 'login'])
         ->middleware('throttle:10,1');
-    Route::get('/auth/verify/{id}', [AuthController::class, 'verifyEmail'])
-        ->name('verification.verify');
-
-    // Reenvío de verificación: no requiere auth (el usuario no puede estar logueado aún)
-    Route::post('/auth/email/resend', [AuthController::class, 'resendVerification']);
 
     Route::middleware(['auth:sanctum', 'user.active'])->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);

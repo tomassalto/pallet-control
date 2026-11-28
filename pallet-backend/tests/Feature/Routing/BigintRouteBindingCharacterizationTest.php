@@ -47,7 +47,8 @@ use Tests\TestCase;
  * gobernados por el trait `RejectsInvalidIntegerRouteBindings` (D-033).
  * Con esto el inventario bigint de H-050 queda cubierto; lo que resta
  * acá son hallazgos ajenos a bindings ({token} con regex, {ean}
- * escalar, pertenencia de hijos y las rutas muertas de H-052).
+ * escalar y pertenencia de hijos). Las rutas muertas de verificación
+ * de email (H-052) fueron retiradas: responden 404.
  * Ver AUDITORIA.md H-050.
  */
 class BigintRouteBindingCharacterizationTest extends TestCase
@@ -82,13 +83,15 @@ class BigintRouteBindingCharacterizationTest extends TestCase
     }
 
     #[Test]
-    public function auth_verify_apunta_a_metodo_inexistente(): void
+    public function rutas_de_verificacion_de_email_retiradas_responden_404(): void
     {
-        // Hallazgo separado: AuthController::verifyEmail y
-        // ::resendVerification no existen — la ruta responde 500 en ambos
-        // motores independientemente del segmento.
-        $this->getJson('/api/v1/auth/verify/abc')->assertStatus(500);
-        $this->postJson('/api/v1/auth/email/resend', ['email' => 'a@b.c'])->assertStatus(500);
+        // H-052: las rutas /auth/verify/{id} y /auth/email/resend se
+        // retiraron junto con el flujo de verificación (auto-verificación
+        // en register desde b1b9c17). Sin ruta registrada el framework
+        // responde 404 antes de cualquier middleware.
+        $this->getJson('/api/v1/auth/verify/abc')->assertNotFound();
+        $this->getJson('/api/v1/auth/verify/1')->assertNotFound();
+        $this->postJson('/api/v1/auth/email/resend', ['email' => 'a@b.c'])->assertNotFound();
     }
 
     // ── Pertenencia de hijos anidados (ownership) ──────────────────────────

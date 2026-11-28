@@ -3,13 +3,12 @@
 namespace App\Models;
 
 use App\Models\Concerns\RejectsInvalidIntegerRouteBindings;
-use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements MustVerifyEmail
+class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, RejectsInvalidIntegerRouteBindings;
 
@@ -20,6 +19,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'role',
         'is_active',
         'whatsapp_jid',
+        'email_verified_at',
     ];
 
     protected $hidden = [

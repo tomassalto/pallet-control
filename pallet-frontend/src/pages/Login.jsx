@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useNavigate, Link, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { toastSuccess, toastError } from "../ui/toast";
 import AuthLayout from "../ui/AuthLayout";
@@ -7,26 +7,11 @@ import Spinner from "../ui/Spinner";
 
 export default function Login() {
   const nav = useNavigate();
-  const { search } = useLocation();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
-  useEffect(() => {
-    const params = new URLSearchParams(search);
-    if (params.get("verified") === "1") {
-      toastSuccess("✅ Cuenta verificada. Ya podés iniciar sesión.");
-    } else if (params.get("error") === "link-expirado") {
-      toastError("El link de verificación expiró. Solicitá uno nuevo.");
-    } else if (params.get("error") === "link-invalido") {
-      toastError("El link de verificación es inválido.");
-    }
-    if (params.has("verified") || params.has("error")) {
-      window.history.replaceState({}, "", "/login");
-    }
-  }, [search]);
 
   async function onSubmit(e) {
     e.preventDefault();
