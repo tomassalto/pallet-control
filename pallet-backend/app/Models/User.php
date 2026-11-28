@@ -19,7 +19,6 @@ class User extends Authenticatable
         'role',
         'is_active',
         'whatsapp_jid',
-        'email_verified_at',
     ];
 
     protected $hidden = [

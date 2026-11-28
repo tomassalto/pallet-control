@@ -27,14 +27,13 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        // Todos los usuarios se auto-verifican al registrarse.
-        // El control de acceso real es el sistema de roles (role = null = solo lectura).
+        // Sin verificación de email: el control de acceso real es el rol
+        // (role = null = solo lectura). email_verified_at queda en NULL.
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
             'password' => Hash::make($data['password']),
             'role' => $isFirst ? 'superadmin' : null,
-            'email_verified_at' => now(),
         ]);
 
         $token = $user->createToken('pallet-pwa')->plainTextToken;

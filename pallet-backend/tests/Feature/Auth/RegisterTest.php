@@ -21,7 +21,7 @@ class RegisterTest extends TestCase
         ], $overrides);
     }
 
-    public function test_primer_registro_crea_superadmin_verificado_y_devuelve_token(): void
+    public function test_primer_registro_crea_superadmin_con_token(): void
     {
         $this->postJson('/api/v1/auth/register', $this->payload())
             ->assertCreated()
@@ -32,7 +32,9 @@ class RegisterTest extends TestCase
         $user = User::where('email', 'nuevo@example.com')->sole();
         $this->assertTrue($user->isSuperAdmin());
         $this->assertTrue($user->is_active);
-        $this->assertNotNull($user->email_verified_at);
+        // Sin verificación de email (H-052): el campo queda NULL, como
+        // siempre fue el comportamiento efectivo del alta.
+        $this->assertNull($user->email_verified_at);
         $this->assertTrue(Hash::check('secreto123', $user->password));
     }
 
@@ -49,7 +51,7 @@ class RegisterTest extends TestCase
         $this->assertNull($user->role);
         $this->assertFalse($user->hasRole());
         $this->assertTrue($user->is_active);
-        $this->assertNotNull($user->email_verified_at);
+        $this->assertNull($user->email_verified_at);
     }
 
     public function test_registro_deshabilitado_rechaza_altas_pero_permite_el_primero(): void
