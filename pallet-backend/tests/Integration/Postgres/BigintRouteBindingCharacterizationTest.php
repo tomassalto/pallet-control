@@ -20,11 +20,9 @@ use Throwable;
  * parámetros escalares sobre PKs bigint que SIGUEN vulnerables tras la
  * corrección por familias.
  *
- * ATENCIÓN: estos tests acreditan el comportamiento DEFECTUOSO vigente —
- * el {id} con type-hint int de Admin Storage produce TypeError de
- * coerción PHP → 500 genérico en AMBOS motores (no es QueryException ni
- * depende del motor). Las rutas /auth/verify/{id} y /auth/email/resend
- * apuntan a métodos inexistentes (Error → 500, hallazgo H-052).
+ * ATENCIÓN: lo que queda acá son hallazgos ajenos a bindings — las
+ * rutas /auth/verify/{id} y /auth/email/resend apuntan a métodos
+ * inexistentes (Error → 500, hallazgo H-052).
  *
  * Familias ya corregidas con contrato propio (404, sin QueryException)
  * y fuera de esta caracterización: {pendingItem}
@@ -32,18 +30,20 @@ use Throwable;
  * {user}/{missingItemRequest}, el núcleo {order}/{pallet},
  * {ticket}/{photo} de tickets, los 4 bindings implícitos {base} de
  * PalletBaseController, las 5 resoluciones manuales {base}/{photo}
- * de fotos y anotaciones y los 2 bindings implícitos {customer}/{item}
+ * de fotos y anotaciones, los 2 bindings implícitos {customer}/{item}
+ * y el {id} escalar de Admin Storage
  * (`AdminRouteBindingContractTest`,
  * `OrderPalletRouteBindingContractTest`,
  * `TicketPhotoRouteBindingContractTest`,
  * `PalletBaseRouteBindingContractTest`,
- * `ManualPhotoParameterContractTest` y
- * `CustomerItemRouteBindingContractTest`, trait
- * `RejectsInvalidIntegerRouteBindings`, D-033). Sólo queda el {id} int
- * de Admin Storage como binding bigint desprotegido.
+ * `ManualPhotoParameterContractTest`,
+ * `CustomerItemRouteBindingContractTest` y
+ * `AdminStorageIdContractTest`, trait
+ * `RejectsInvalidIntegerRouteBindings`, D-033). El inventario bigint
+ * de H-050 queda cubierto.
  *
  * La captura con withoutExceptionHandling prueba el origen real de cada
- * 500 (TypeError o Error): ningún 500 de otro origen queda oculto.
+ * 500 (Error): ningún 500 de otro origen queda oculto.
  * Divergencias con SQLite: ver tests/Feature/Routing.
  */
 #[Group('postgres')]
@@ -64,11 +64,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         Artisan::call('migrate:fresh', ['--force' => true]);
     }
 
-    private function admin(): User
-    {
-        return User::factory()->admin()->create();
-    }
-
     /**
      * Ejecuta el request sin el handler global para observar la excepción
      * real que originaría la respuesta, y restaura el handler al salir.
@@ -85,36 +80,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
         } finally {
             $this->withExceptionHandling();
         }
-    }
-
-    private function afirmar500Generico($response, string $contexto): void
-    {
-        $response->assertStatus(500, $contexto)
-            ->assertJsonPath('message', 'Ocurrió un error inesperado.')
-            ->assertJsonStructure(['error_id'])
-            ->assertHeader('X-Error-Id');
-    }
-
-    // ── {id} con type-hint int: TypeError, no QueryException ───────────────
-
-    public function test_storage_delete_con_type_hint_int_falla_por_type_error(): void
-    {
-        Sanctum::actingAs($this->admin());
-
-        // No es un QueryException: PHP rechaza el segmento al coaccionar
-        // `int $id`. El 500 es independiente del motor (SQLite igual).
-        $e = $this->excepcionDe(fn () => $this->deleteJson('/api/v1/admin/storage/pallets/abc'));
-        $this->assertInstanceOf(\TypeError::class, $e);
-        $this->afirmar500Generico($this->deleteJson('/api/v1/admin/storage/pallets/abc'), 'DELETE storage/pallets/abc');
-
-        $e = $this->excepcionDe(fn () => $this->deleteJson('/api/v1/admin/storage/orders/abc'));
-        $this->assertInstanceOf(\TypeError::class, $e);
-        $this->afirmar500Generico($this->deleteJson('/api/v1/admin/storage/orders/abc'), 'DELETE storage/orders/abc');
-
-        // '-1' sí coacciona a int y llega al whereKey: 404 limpio.
-        $this->deleteJson('/api/v1/admin/storage/pallets/-1')->assertNotFound();
-
-        $this->assertSame(0, DB::table('activity_logs')->count());
     }
 
     // ── Pertenencia de hijos anidados ──────────────────────────────────────

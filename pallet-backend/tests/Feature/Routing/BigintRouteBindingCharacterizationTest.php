@@ -27,8 +27,10 @@ use Tests\TestCase;
  *   `tests/Integration/Postgres/BigintRouteBindingCharacterizationTest.php`,
  *   grupo `postgres`). El 500 acreditado allí es el DEFECTO vigente, no el
  *   contrato deseado — temporal hasta que cada familia se corrija.
- * - `StorageController::{deletePallet,deleteOrder}(int $id)` es la
- *   excepción: el TypeError de coerción PHP produce 500 en AMBOS motores.
+ * - `StorageController::{deletePallet,deleteOrder}` recibía el {id}
+ *   como `int $id`: el TypeError de coerción PHP producía 500 en AMBOS
+ *   motores. Corregido con la autoridad común de D-033 — contrato en
+ *   `tests/Feature/Admin/AdminStorageIdContractTest`.
  *
  * Familias ya corregidas con contrato propio y fuera de esta
  * caracterización: {pendingItem} (`PendingItemRouteBindingContractTest`),
@@ -39,10 +41,14 @@ use Tests\TestCase;
  * {base} de PalletBaseController
  * (`PalletBaseRouteBindingContractTest`), las 5 resoluciones manuales
  * {base}/{photo} de fotos y anotaciones
- * (`ManualPhotoParameterContractTest`) y los 2 bindings implícitos
- * {customer}/{item} (`CustomerItemRouteBindingContractTest`), todos
+ * (`ManualPhotoParameterContractTest`), los 2 bindings implícitos
+ * {customer}/{item} (`CustomerItemRouteBindingContractTest`) y el {id}
+ * escalar de Admin Storage (`AdminStorageIdContractTest`), todos
  * gobernados por el trait `RejectsInvalidIntegerRouteBindings` (D-033).
- * Sólo queda el {id} int de Admin Storage. Ver AUDITORIA.md H-050.
+ * Con esto el inventario bigint de H-050 queda cubierto; lo que resta
+ * acá son hallazgos ajenos a bindings ({token} con regex, {ean}
+ * escalar, pertenencia de hijos y las rutas muertas de H-052).
+ * Ver AUDITORIA.md H-050.
  */
 class BigintRouteBindingCharacterizationTest extends TestCase
 {
@@ -51,32 +57,6 @@ class BigintRouteBindingCharacterizationTest extends TestCase
     private function usuario(): User
     {
         return User::factory()->withRole()->create();
-    }
-
-    private function admin(): User
-    {
-        return User::factory()->admin()->create();
-    }
-
-    // ── Parámetro {id} con type-hint int: 500 por TypeError en AMBOS motores ─
-
-    #[Test]
-    public function storage_delete_con_type_hint_int_devuelve_500_por_type_error(): void
-    {
-        Sanctum::actingAs($this->admin());
-
-        // 'abc' y '12abc' no son strings numéricos: PHP lanza TypeError al
-        // coaccionar el parámetro int — 500 independiente del motor.
-        foreach (['abc', '12abc'] as $seg) {
-            $this->deleteJson("/api/v1/admin/storage/pallets/{$seg}")
-                ->assertStatus(500, "DELETE storage/pallets/{$seg}")
-                ->assertJsonPath('message', 'Ocurrió un error inesperado.');
-
-            $this->deleteJson("/api/v1/admin/storage/orders/{$seg}")
-                ->assertStatus(500, "DELETE storage/orders/{$seg}");
-        }
-
-        $this->assertDatabaseCount('activity_logs', 0);
     }
 
     // ── Restricciones de ruta y escalares ──────────────────────────────────
