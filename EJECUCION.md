@@ -1,6 +1,6 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-10-31
+**Última actualización:** 2026-12-03
 **Entrada obligatoria:** `ROUTER.md`
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -780,9 +780,46 @@ Rama `hardening/remove-dead-email-verification`, creada desde `origin/hardening/
 
 Commits: `f085567` (retiro y tests), `612701c` (documentación), `666ea67` (reversión del cambio de `$fillable`/asignación tras revisión focalizada, tests NULL), `68b5d30` (corrección documental del contrato NULL) y este commit (registro de evidencia). Evidencia CI remoto: Actions run `46120311108` sobre `b760c55` con `ci`, `postgres-concurrency` y `container-security` verdes — el grupo `postgres` acreditó el contrato `404` de ambas rutas retiradas sobre PostgreSQL 17; run `46121107524` sobre `68b5d30` también verde en los tres jobs.
 
+## Sesión documental — consolidación de evidencia staging/DR (2026-12-03)
+
+Rama `codex/staging-operational-evidence`, creada desde `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9`. Sólo se actualizaron `AGENTS.md`, `PLAN.md`, `AUDITORIA.md` y `EJECUCION.md`; no hubo cambios de aplicación, commits fuera de esta rama, push, merge ni deploy.
+
+### Evidencia revisada
+
+Los informes Markdown y los archivos de texto/estado citados fueron inspeccionados directamente. Los JSON estructurados y el backup cifrado se registran por existencia y SHA-256 como artefactos del ensayo; sus resultados detallados provienen del informe original. Los backups, claves, dumps, `.env` y payloads sensibles no se copiaron al repositorio.
+
+| Ensayo | Ruta / identificador | Fecha | Entorno | SHA | Hash SHA-256 principal |
+|---|---|---|---|---|---|
+| Migración `e9af8ab`→`9a1dbd9`, casos A/B/C | `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence/` — sin informe Markdown consolidado; evidencia por archivos | 2026-12-03 UTC (archivos locales 2026-12-02 -03) | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | viejo `e9af8abc32e1c78c312978101d903c0209d78cd1`; candidato `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9` | `environment.txt` `fefcaaf138c60c85af9aa0e9235091742843840d9671b2368fc3e016b472a7c5`; `migration-inventory.txt` `89454c2620f270acd2943777466a05befe0493722128c57590aa233f53a98300` |
+| Backup/restauración PostgreSQL | `C:/Users/tomis/AppData/Local/Temp/pallet-dr-backup-lab/evidence/INFORME-DR-POSTGRESQL-2026-12-02.md` | 2026-12-02 22:36–22:41 UTC | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | candidato `9a1dbd9`; antecedente `e9af8ab` | informe `6381a967818b34bbffe84981caf149d743060406f6fea0b90f7115c8a0716e9c`; manifiesto `1f22f009f3d1071ff59f444a34bbf906ca11d0848d2b78f3ca4abd7dc1aeed36` |
+| Recuperación de migración parcial, caso C | `C:/Users/tomis/AppData/Local/Temp/pallet-recovery-lab/evidence/INFORME-RECUPERACION-MIGRACION-PARCIAL-CASO-C.md` | 2026-12-02 | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | candidato `9a1dbd9`; esquema anterior `e9af8ab` | informe `5955465c704218f93d6cfded82f1a430944da7a8a0199303bd0698869da87b4a`; manifiesto `d468d694fea85957947fe1d9607242428f6d80bcc6064f0f828c56f320984c4b` |
+| Recuperación de objetos R2 | `C:/Users/tomis/Documents/pallet-dr-lab/20261203T004931Z-ed48088e/INFORME-DR-LAB.md` | 2026-12-03 UTC | bucket `pallet-control-staging`, PHP 8.4.27, Laravel 12.74.0, AWS SDK 3.393.5 | `9a1dbd9` | informe `a3a9c3ed9f329ef9720db451a1d4f495533d04fcb64712d93d189944dfea3e9c`; `execution-results.json` `25b3dadb02d9df8a5d6bf3cb4c06fed72617da5f69ef68dee091841da2a67a0e`; `backup.encrypted.json` `7e78dea4e23827a58071db1876f7f9a4c1390f7a8a71c1ed6e86509f2c5cd7f5` |
+| Recuperación conjunta autoritativa PostgreSQL+R2 | `C:/Users/tomis/Documents/pallet-dr-lab/20261203T015349Z-fe9ccbf7/INFORME-DR-JOINT-LAB.md` | 2026-12-03 UTC | PostgreSQL 17.11 local `127.0.0.1:55432`, bucket `pallet-control-staging`, PHP 8.4.27, Laravel 12.74.0 | `9a1dbd9` | informe `46752bbe7192f78a6be64621303899de446f1c699092b7ffbb9d68ee8a6f4ff7`; `execution-results.json` `305440e52c1cd236526f17b88c2e10db018e96c277e5bf9d0bc88d081c4127b0`; `laravel-verification.json` `d9f46dc277c22dca34b79d4ce083c10a479f0a504c150f060dc0b789d57cfed7` |
+| Worker/barrido real en staging | `C:/Users/tomis/pallet-control-staging-evidence/2026-12-03-worker-barrido-externaldb-k7m2/INFORME.md`; run `wbswp-20261203T1724Z-k7m2` | 2026-12-03 | Render `pallet-control-staging`, PostgreSQL 18.7/TLS 1.3, bucket `pallet-control-staging`, PHP local sólo para fixtures/observación | `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9` | informe `844aaf89154e6cc78aa61491f729d79760136451026d4a0e95e7cffcf1cdd9b3`; `verify.json` `548403168ce3a505589f465774ae075be77fba090f21d1b7fc96ffd47c15358e`; `observe-final.json` `6bec1dfdf69147f0ba14a4984206b38e856b141c905ed5dc283083e578214638`; `cleanup-status-final.txt` `62df4dd465856ac72b51becd26aa644621010abb8ddcd1d9a4b52a4a98b22fc1` |
+
+### Resultado consolidado por bloque
+
+- **Migración `e9af8ab`→`9a1dbd9`:** caso A completó las 8 migraciones nuevas sobre fixture válido; caso B falló en el preflight de unicidad `order_id/EAN` sin registrar migraciones nuevas; caso C falló en la guarda agregada de asignaciones después de aplicar las 5 primeras migraciones nuevas. La evidencia no incluye un informe Markdown consolidado; los resultados se verificaron en `case-*-migrate-output.txt`, estados de esquema y diffs.
+- **Backup/restauración PostgreSQL:** dump custom cifrado restaurado en base vacía del laboratorio PostgreSQL 17.12; datos, secuencias, tokens ficticios, constraints y triggers verificados sin diferencias funcionales. Cinco CHECK de status cambiaron sólo de representación textual equivalente. No es una restauración realizada en PostgreSQL 18.7.
+- **Recuperación de migración parcial:** dos rutas ensayadas. Restaurar el backup previo recuperó el esquema viejo sin corregir la sobreasignación `11/10`; completar hacia adelante requirió una corrección ficticia explícita `6→5` y dejó 39 migraciones, token estable y guardas activas. Tampoco es una restauración en PostgreSQL 18.7.
+- **Objetos R2:** dos WebP ficticios se respaldaron localmente con AES-256-GCM, se restauraron a claves `restored/` ausentes y se verificaron por bytes/SHA256/metadatos y `Storage::disk('r2')`. No fue recuperación conjunta DB+storage.
+- **Recuperación conjunta autoritativa `20261203T015349Z-fe9ccbf7`:** con escrituras congeladas y una sola sesión orquestada, PostgreSQL y los dos objetos referenciados por `pallet_photos` se restauraron desde backups protegidos; el remapeo transaccional `source/`→`restored/` quedó auditado y Laravel/Storage/URL TLS verificaron ambos objetos. Es la evidencia más fuerte disponible, pero sigue limitada a laboratorio PostgreSQL 17.11 y fixture mínimo.
+- **Worker/barrido staging `wbswp-20261203T1724Z-k7m2`:** caso A acreditó worker sobre intención 2/job 6 con `available_at` todavía futuro; caso B acreditó barrido supervisado sobre intención 3 sin job. `storage:cleanup-status` se ejecutó localmente contra la DB externa de staging y terminó exit 0 sin pendientes, agotadas, leases activos/vencidos ni failed jobs del ensayo.
+
+### Separación de entornos
+
+Los ensayos de migración, backup PostgreSQL, migración parcial, objetos R2 y recuperación conjunta se hicieron en laboratorios locales con PostgreSQL 17.x. El ensayo worker/barrido se hizo contra staging real con PostgreSQL 18.7, TLS 1.3 y SHA `9a1dbd9`. Ningún resultado 17.x debe presentarse como restauración ejecutada en 18.7; staging aporta evidencia operativa del runtime, no una restauración productiva.
+
+### Seguimiento resultante
+
+- `H-029`: evidencia favorable en staging (`FILESYSTEM_DISK=r2`, `R2_BUCKET=pallet-control-staging`, worker/barrido reales sobre el bucket); producción y ciclo completo de fotos por endpoint siguen pendientes.
+- `H-038`: permanece abierto; staging mostró runtime Docker y logs de `supervisord`, pero falta resolver formalmente la vigencia de `nixpacks.toml`.
+- Recuperación productiva integral, RPO/RTO, backups automatizados fuera del fallo principal, claves y coordinación de tráfico/cola/limpieza siguen pendientes.
+- `PLAN.md` deja como próximo paso preparar preflights de migración sobre datos reales con alcance y autorización separados.
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. Candidatos: perfilado de `GET /api/v1/orders` (hot path del baseline 2026-11-02), `GAP-RETENTION` (requiere decisión de negocio), retiro de los overrides de `D-029` cuando upstream fije rangos parcheados, resto de H-020, H-049 y política H-009.
+Sin bloque autónomo asignado. Candidato inmediato: preparar, sin ejecutar, los preflights de migración sobre datos reales y su ventana de autorización; también siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
 
 ## Sesiones R-02 a R-07
 
