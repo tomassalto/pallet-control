@@ -61,6 +61,9 @@ Laravel backend scripts (`composer.json` scripts section) are the source of trut
 
 - Code comments & variable names: **Spanish** (existing codebase style)
 - Commit messages: **English**, imperative mood
+- Never add promotional signatures, co-authorship or equivalent attributions to Devin
+  in commits, PRs or other deliverables. Preserve the repository's legitimate Git
+  identity and history; do not rewrite history or impersonate another author.
 - Never commit unrelated `*.md` files. Modernization work must update the tracking
   documents required by `ROUTER.md` when their state changes.
 - Every significant action logs via `App\Helpers\ActivityLogger::log(...)`
