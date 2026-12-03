@@ -840,9 +840,27 @@ La evidencia cruda quedó fuera del repositorio en `C:/Users/tomis/pallet-contro
 
 Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre `591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con Node 22.23.5/npm 10.9.9. Ese verde acredita el pipeline sobre la versión de Node que `setup-node` resuelve para `22` —que sí satisface los engines citados—, no una repetición de los gates locales en un entorno equivalente.
 
+## Sesión preflight de migración — paquete de diagnóstico (2026-12-03)
+
+Rama `codex/migration-preflight-plan`, creada desde `e06dda60da5feb01d5d8d719f42587c0aff2e6bd`. Alcance: paquete nuevo `pallet-backend/database/preflight/` (`preflight.sql`, `GUIA.md`, `fixtures/`), `PLAN.md` y `EJECUCION.md`. Sin cambios de aplicación, dependencias, Docker ni workflows; sin conexión a staging, producción, DB externa ni R2; sin merge ni deploy.
+
+### Qué se entregó
+
+- `preflight.sql`: diagnóstico psql de sólo lectura dentro de una transacción `REPEATABLE READ READ ONLY` con `statement_timeout`/`lock_timeout` acotados. Secciones: identidad (base, usuario, host, puerto, versión), tablas base esperadas, estado de migraciones (las 8 candidatas más deriva contra el inventario conocido de 39), estado de los 31 objetos que el candidato crea (catálogo vs. registro en `migrations`, con `pendiente`/`aplicada`/`parcial_o_inconsistente`) y 11 chequeos de datos `B01`–`B11` con `ocurrencias` y `muestra` de IDs mínimos. Sólo lee objetos del esquema histórico y catálogos: no falla por ausencia de los objetos nuevos.
+- `GUIA.md`: cobertura regla→migración, ejecución futura autorizada (entorno e identidad a comprobar, SHAs a revalidar, credenciales por canal seguro sin valores, permisos, comandos exactos, interpretación, puntos de parada, evidencia mínima del operador y distinción entre snapshot diagnóstico y preflight final en ventana) y separación explícita entre consultar y promover (`DO-RELEASE`/`DO-DR`/`D-006` quedan pendientes, no resueltos).
+- `fixtures/`: cuatro datasets ficticios (válido, EAN duplicado, sobreasignación 11/10, violaciones múltiples), `alterar-estado-parcial.sql` para simular deriva y `snapshot-verificacion.sql` para demostrar no-escritura.
+
+Los chequeos no inventan reglas: cada uno espeja literalmente el preflight o la constraint de las 8 migraciones entre `e9af8ab` y `9a1dbd9`.
+
+### Validación local
+
+PostgreSQL 17.12 desechable (referencia observada de staging: 18.7; la acreditación en la versión objetivo queda pendiente y los fixtures no son preflights sobre datos reales). Bases `preflight_*`: fixture válido → los 11 checks en 0 y `artisan migrate` del candidato exit 0; EAN duplicado → B01=1 y migrate exit 1 en `2026_10_29_000001`; sobreasignación → B02=1 y migrate exit 1 en `2026_10_30_000004`; violaciones → B03–B11 detectadas y migrate exit 1 en `2026_10_30_000001`; estado parcial → 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`; esquema vacío → parada limpia con exit 0. Los snapshots antes/después del preflight fueron idénticos: sin escrituras de filas, esquema ni secuencias.
+
+Evidencia cruda fuera del repositorio en `C:/Users/tomis/pallet-control-migration-preflight-evidence/` (incluye `environment.txt` y las salidas completas por escenario).
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. Candidato inmediato: preparar, sin ejecutar, los preflights de migración sobre datos reales y su ventana de autorización; también siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
+Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
 
 ## Sesiones R-02 a R-07
 

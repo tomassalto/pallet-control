@@ -42,7 +42,7 @@ _(Estos 3 primero, antes que cualquier rebanada. Los dos primeros no son código
 
 ## 🎯 PRÓXIMO PASO OPERATIVO
 
-**Preparar preflights de migración sobre datos reales** (`e9af8ab` → `9a1dbd9` o al SHA vigente al momento del ensayo), con alcance y autorización separados. Este bloque sólo preparó la evidencia documental: no ejecutó preflights productivos ni migraciones sobre datos reales. Antes de cualquier ejecución productiva deben quedar definidos y autorizados por separado:
+**Ejecutar los preflights de migración preparados** (`e9af8ab` → SHA vigente al momento de la ventana) sobre la base que se autorice, con alcance y autorización separados. El paquete de diagnóstico `pallet-backend/database/preflight/` (`preflight.sql` + `GUIA.md` + fixtures) quedó entregado y validado sólo con datos ficticios en PostgreSQL local descartable 17.12 —la referencia observada de staging es 18.7 y su acreditación sigue pendiente—; no se ejecutó sobre staging, producción ni datos reales. Antes de cualquier ejecución productiva deben quedar definidos y autorizados por separado:
 
 - versión objetivo de PostgreSQL y recuperación representativa;
 - backups automatizados fuera del fallo principal y custodia/rotación de claves;
