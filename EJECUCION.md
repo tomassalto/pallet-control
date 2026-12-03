@@ -893,6 +893,28 @@ Validación focalizada repetida en el mismo clúster desechable **PostgreSQL 17.
 
 La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
 
+### Acreditación del paquete en PostgreSQL 18.7 (misma rama, commit documental)
+
+Sobre el paquete del SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712`, se repitió la batería completa de fixtures en un clúster PostgreSQL **18.7** desechable propio (directorio `pgdata18/data`, puerto 55433, autenticación `trust` local), con binarios oficiales EDB `postgresql-18.7-1-windows-x64-binaries.zip`. Sin tocar el clúster 17.12 del laboratorio anterior ni ningún servicio externo; datos 100% ficticios; sin staging, producción, bases externas ni R2.
+
+- **16 escenarios**, todos coincidentes con lo esperado, ejecutados a través de `run-preflight.sh` + `psql -X` sobre bases `pf18_*`:
+  - `pf18_valido`: `datos/esquema/global=LIMPIO`, exit 0; las 8 candidatas `pendiente`.
+  - `pf18_ean` / `pf18_over`: B01 / B02 `bloquea=t` → `global=HALLAZGOS`.
+  - `pf18_viol`: B03–B11 `bloquea=t` (9 checks) → `global=HALLAZGOS`.
+  - `pf18_parcial`: 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente` → `esquema=HALLAZGOS`, `global=HALLAZGOS`.
+  - `pf18_trigger`: `trg_pboi_assigned_le_ordered` `activo=f` → `2026_10_30_000004` `parcial_o_inconsistente` → `global=HALLAZGOS`.
+  - `pf18_faltante` / `pf18_duplicada`: `historica_faltante` / `duplicada` → `NO EVALUABLE`, exit 3.
+  - `pf18_sinorders` / `pf18_sintickets` / `pf18_vacio`: tabla(s) `presente=f` → `NO EVALUABLE`, exit 3.
+  - Identidad incorrecta (`esperado_base=pf18_otro`) y parámetros ausentes: `DETENIDO` antes de negocio, exit 3.
+  - Permisos insuficientes (`pf_sin_lectura`): `ERROR: permission denied for table order_items`, exit 3.
+  - Fallo al escribir el log (directorio inexistente): `psql`=0 pero `tee`=1 → envoltorio exit 1.
+- **Snapshots** `snapshot-verificacion.sql` — conteos de filas, catálogo de objetos y `last_value` de secuencias — antes/después **sólo** de la ejecución de `preflight.sql`, medidos por separado de la preparación de fixtures: idénticos en las tres bases medidas (`pf18_valido`, `pf18_migrada`, `pf18_parcial`).
+- **Base válida migrada** `pf18_migrada` (`e9af8ab` + `fixture-valido` + migrate candidato 8/8): `migrations`=39 registros, las 8 candidatas `aplicada`; el preflight posterior informa `datos/esquema/global=LIMPIO`.
+- **Informe consolidado**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/INFORME-PG18.md`, SHA256 `31a9081217cdb625867bbecbc118ba23232f698759fc11d9af3ae58c2930c590` (evidencia cruda y `COMANDOS.md` sin secretos en el mismo directorio).
+- **Clúster detenido al finalizar**: `pgdata18` (puerto 55433); el clúster PG 17.12 del laboratorio anterior (55432) quedó intacto.
+
+Esto acredita el diagnóstico en la versión observada en staging; **no** acredita recuperación integral en 18.7, no hubo diagnóstico sobre datos reales y `LIMPIO`/`HALLAZGOS` no autorizan migrar. `H-029`/`H-038` y los pendientes productivos conservan su alcance.
+
 ## Próxima sesión
 
 Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.

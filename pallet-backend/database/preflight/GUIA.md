@@ -4,8 +4,9 @@ Estado: **preparado para revisión, no autorizado para ejecución sobre datos
 reales**. Este paquete entrega consultas y un procedimiento reproducible de
 diagnóstico previo a la migración del esquema histórico `e9af8ab` al candidato.
 La validación se hizo únicamente en PostgreSQL local descartable con datos
-ficticios; ningún resultado de fixture equivale a un preflight sobre datos
-reales.
+ficticios — PostgreSQL 17.12 y, desde el 2026-12-03, también PostgreSQL
+18.7, la versión observada en staging (§5, cuarta pasada); ningún resultado
+de fixture equivale a un preflight sobre datos reales.
 
 ## 1. Contenido del paquete
 
@@ -131,8 +132,10 @@ sobre staging, producción ni ninguna base real.
   En conjunto demuestran **a qué** se conectó la sesión: el destino exacto
 del diagnóstico. No demuestran nada sobre corrección de los datos — eso lo
 cubren las secciones 2–5. La referencia observada de staging es
-**PostgreSQL 18.7**: si el servidor difiere, la acreditación en la versión
-objetivo queda pendiente aunque el diagnóstico sea correcto (ver §6).
+**PostgreSQL 18.7**, versión ya acreditada con este paquete el 2026-12-03
+en laboratorio desechable con datos ficticios (§5, cuarta pasada). Si el
+servidor difiere de una versión acreditada, la acreditación en esa versión
+queda pendiente aunque el diagnóstico sea correcto (ver §6).
 - **Esquema**: se espera `public` (o el que se declare en `esperado_esquema`).
   El script fija `SET LOCAL search_path` a ese esquema: todas las tablas e
   índices consultados resuelven ahí y sólo ahí, sin mezclas por un
@@ -310,8 +313,9 @@ Entorno de validación (descartable, fuera del repositorio):
 
 - Motor: **PostgreSQL 17.12** local (`tools/pgsql17` del laboratorio temporal).
   La referencia observada de staging es **PostgreSQL 18.7**: la versión local
-  difiere, por lo que **la acreditación en la versión objetivo queda
-  pendiente**; los fixtures no son preflights sobre datos reales.
+  difiere, por lo que esa ronda quedó pendiente de revalidación en la versión
+  objetivo — resuelta en la cuarta pasada (§5, más abajo). Los fixtures no
+  son preflights sobre datos reales.
 - PHP 8.4.27 + Laravel del worktree histórico `e9af8ab` (12.42.0) para crear
   el esquema base, y del candidato `9a1dbd9` (12.74.0) para el escenario de
   estado parcial.
@@ -391,6 +395,54 @@ ni secuencias. La variante de shell **efectivamente validada** es bash
 (Git Bash) + `run-preflight.sh` + `psql -X` sobre PostgreSQL 17.12;
 PowerShell queda como nota conceptual no validada.
 
+Cuarta pasada de validación — **PostgreSQL 18.7** (2026-12-03, paquete del
+SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712`, la versión observada en
+staging). Datos 100% ficticios; clúster desechable propio con directorio y
+puerto exclusivos (`pgdata18`, puerto 55433, `trust` local) sin tocar el
+clúster 17.12 del laboratorio anterior ni ningún servicio externo. Binarios
+oficiales EDB `postgresql-18.7-1-windows-x64-binaries.zip`; la sección 0 de
+cada informe registra `version_postgres = 18.7`. Bases `pf18_*` (esquema
+`e9af8ab` migrado una vez en `pf18_tpl_schema` y clonado con
+`createdb -T`; `pf18_vacio` sin migrar). Los 16 escenarios, todos a través
+de `run-preflight.sh`, coincidieron con lo esperado:
+
+| Escenario | Base / variante | Resultado |
+|---|---|---|
+| Fixture válido | `pf18_valido` | `datos/esquema/global=LIMPIO`, exit 0; 8 candidatas `pendiente` |
+| EAN duplicado | `pf18_ean` | B01 `bloquea=t` → `global=HALLAZGOS`, exit 0 |
+| Sobreasignación | `pf18_over` | B02 `bloquea=t` (`qty 10 asignado 11`) → `HALLAZGOS`, exit 0 |
+| Violaciones B03–B11 | `pf18_viol` | los 9 checks `bloquea=t` con su `muestra`; B01/B02 en `f` → `HALLAZGOS`, exit 0 |
+| Estado parcial | `pf18_parcial` (+ migrate candidato + `alterar-estado-parcial`) | 4 `aplicada`, 1 `pendiente`, 3 `parcial_o_inconsistente`; `datos=LIMPIO`, `esquema=HALLAZGOS`, `global=HALLAZGOS` |
+| Trigger deshabilitado | `pf18_trigger` (+ migrate candidato + `fixture-trigger-deshabilitado`) | `trg_pboi_assigned_le_ordered` `activo=f` → `2026_10_30_000004` `parcial_o_inconsistente`; `global=HALLAZGOS` |
+| Historial faltante | `pf18_faltante` | `historica_faltante = 0003_create_orders_table` → `NO EVALUABLE`, exit 3 |
+| Historial duplicado | `pf18_duplicada` | `duplicada = 0003_create_orders_table veces=2 batches={1,1}` → `NO EVALUABLE`, exit 3 |
+| `orders` ausente | `pf18_sinorders` | `orders presente=f` → `NO EVALUABLE`, exit 3 |
+| `order_tickets` ausente | `pf18_sintickets` | `order_tickets presente=f` → `NO EVALUABLE`, exit 3 |
+| Esquema vacío | `pf18_vacio` | 11 tablas `f` + `migrations` ausente → `NO EVALUABLE`, exit 3 |
+| Identidad incorrecta | `pf18_valido` con `esperado_base=pf18_otro` | `base FALLA` → `DETENIDO` antes de negocio, exit 3 |
+| Parámetros ausentes | `pf18_valido` sin `-v esperado_*` | seis líneas `FALTA` → `DETENIDO`, exit 3 |
+| Permisos insuficientes | `pf18_valido` como `pf_sin_lectura` | `ERROR: permission denied for table order_items`, `exit_cmd=3` |
+| Fallo al escribir el log | ruta en directorio inexistente | `psql`=0 pero `tee`=1 → envoltorio exit **1** |
+| Base válida migrada | `pf18_migrada` (+ migrate candidato 8/8) | `migrations`=39 registros, las 8 candidatas `aplicada`; `datos/esquema/global=LIMPIO`, exit 0 |
+
+Los snapshots `snapshot-verificacion.sql` (conteos de filas, catálogo de
+índices/constraints/triggers/funciones y `last_value` de secuencias),
+comparados antes/después **sólo** de la ejecución de `preflight.sql` —
+separados de la preparación de fixtures—, fueron idénticos en las tres
+bases medidas (`pf18_valido`, `pf18_migrada`, `pf18_parcial`): el paquete
+no escribe filas, esquema ni secuencias en 18.7.
+
+Informe consolidado y evidencia cruda fuera del repositorio en
+`C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/`
+(`INFORME-PG18.md`, SHA256
+`31a9081217cdb625867bbecbc118ba23232f698759fc11d9af3ae58c2930c590`;
+`COMANDOS.md` con los comandos sin secretos). El clúster propio
+`pgdata18` (puerto 55433) se detuvo al finalizar; el clúster 17.12 del
+laboratorio anterior quedó intacto. Esta ronda acredita el diagnóstico en
+la versión observada en staging; **no** acredita recuperación integral en
+18.7, no hubo diagnóstico sobre datos reales y ningún resultado autoriza
+migrar.
+
 ## 6. Limitaciones
 
 - No ejecuta `migrate`, no corrige datos y no propone normalizaciones.
@@ -399,10 +451,11 @@ PowerShell queda como nota conceptual no validada.
   en producción — evaluar por separado en la ventana.
 - Los fixtures son sintéticos y pequeños: demuestran detección, no
   rendimiento ni cobertura de datos reales.
-- La versión local (17.12) difiere de la referencia de staging (18.7):
-  revalidar en la versión objetivo antes de confiar en el preflight final.
-  La acreditación en 18.7 queda explícitamente pendiente mientras la
-  validación continúe en 17.12.
+- La acreditación en PostgreSQL 18.7 (versión observada en staging) quedó
+  cubierta el 2026-12-03 con datos ficticios en laboratorio desechable
+  (§5, cuarta pasada). Sigue sin haber diagnóstico sobre datos reales ni
+  acreditación de recuperación integral en 18.7: si el servidor difiere de
+  una versión acreditada, revalidar antes de confiar en el preflight final.
 - La comprobación de identidad demuestra el destino de la sesión (base,
   rol, host, puerto, esquema, versión); no autentica al operador ni prueba
   que la base sea "la correcta" más allá de esos campos declarados.
