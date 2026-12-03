@@ -873,6 +873,26 @@ Validación focalizada repetida en el mismo clúster desechable 17.12 con bases 
 
 Evidencia CI: Actions run `47216333283` (evento `pull_request`, PR #3) sobre `d5ee909326e6775b4007c7defeb727056ad8db9e` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`).
 
+### Segunda revisión del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `361aedd9e0b4e6f90410a8f52608fbc96aef15e6`, se aplicaron las correcciones pedidas en la segunda revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Veredicto realmente global**: nueva sección 6 que separa explícitamente `resultado_datos` (B01–B11 de la sección 5), `resultado_esquema` (estados de migración de la sección 4) y `resultado_global` (el peor de ambos). El global nunca es `LIMPIO` si hay migraciones `parcial_o_inconsistente` —lo que incluye triggers esperados inactivos (`activo=f` en `tgenabled` distinto de `'O'`/`'A'`)— ni chequeos de datos con `ocurrencias > 0`. Antes, `pf2_parcial` terminaba `LIMPIO` porque la ventana `MAX()` sólo agregaba B01–B11. Las secciones 4 y 5 duplican su cadena de evaluación en una segunda consulta agregada de una fila (`\gset`) porque la transacción `READ ONLY` no admite tablas temporales (verificado: `CREATE TEMP TABLE` → `cannot execute CREATE TABLE in a read-only transaction`) y `\gset` exige una sola fila; la GUIA documenta que ambas copias deben mantenerse sincronizadas. `DETENIDO`/`NO EVALUABLE` conservan exit ≠ 0 y ningún resultado autoriza migrar.
+- **Propagación del código de salida**: nuevo `run-preflight.sh` en el paquete. Captura `PIPESTATUS` inmediatamente después del pipeline (antes de cualquier otro comando, porque hasta una asignación lo reinicia — verificado en bash), anota `exit_cmd=`/`exit_tee=` al final del log y devuelve al invocador el primer código ≠ 0 entre `psql`, `tee` y la propia anotación: un fallo de `psql` o de la captura del log ya no puede quedar oculto por un `echo|tee` posterior. La GUIA §3.4 documenta esta variante de shell como la validada.
+- **Fixture nuevo**: `fixtures/fixture-trigger-deshabilitado.sql` (deshabilita `trg_pboi_assigned_le_ordered`; requiere las 8 migraciones candidatas aplicadas).
+
+Validación focalizada repetida en el mismo clúster desechable **PostgreSQL 17.12** (evidencia cruda en `pallet-control-migration-preflight-evidence/r3/`, fuera del repo), todo a través de `run-preflight.sh`:
+
+- `pf2_valido`: `datos=LIMPIO`, `esquema=LIMPIO`, `global=LIMPIO`, envoltorio exit 0; snapshots antes/después idénticos.
+- `pf2_viol`: `datos=HALLAZGOS` (9 checks: B03–B11), `esquema=LIMPIO`, `global=HALLAZGOS`, exit 0.
+- `pf2_parcial` (datos válidos + deriva de esquema): `datos=LIMPIO`, `esquema=HALLAZGOS` (4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`), **`global=HALLAZGOS`** — el caso que antes informaba `LIMPIO`.
+- `pf2_trigger` (nuevo: `e9af8ab` + `fixture-valido` + migrate candidato 8/8 + trigger deshabilitado): `2026_10_30_000004` `parcial_o_inconsistente` con `activo=f`, `datos=LIMPIO`, `global=HALLAZGOS`.
+- Identidad incorrecta (`esperado_base=pf2_otro`) y permisos insuficientes (`pf_sin_lectura`): envoltorio exit 3 con `DETENIDO` / `ERROR: permission denied for table order_items` conservados en el log (`exit_cmd=3`).
+- Fallo de captura del log (ruta inexistente): envoltorio exit 1 aunque `psql` terminó en 0 — evidencia incompleta cuenta como fallo.
+- Parámetros ausentes y `pf2_faltante`: envoltorio exit 3 con `DETENIDO`/`NO EVALUABLE` y `exit_cmd=3` en el log.
+
+La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
 ## Próxima sesión
 
 Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.

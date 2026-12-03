@@ -57,10 +57,14 @@
 --     historial incompletos): exit ≠ 0, la salida contiene 'DETENIDO' o
 --     'NO EVALUABLE' y un ERROR 'preflight: ...' deliberado. Ningún
 --     chequeo de datos llegó a ejecutarse.
---   - Diagnóstico completo: exit 0. La sección 5 informa `bloquea` por
---     chequeo (ocurrencias > 0) y `veredicto` global: LIMPIO (ninguna
---     violación) o HALLAZGOS (al menos una). Ningún resultado autoriza
---     migrar: es sólo el insumo del diagnóstico previo a la ventana.
+--   - Diagnóstico completo: exit 0. La sección 6 emite TRES resultados
+--     separados — resultado_datos (sección 5, B01–B11), resultado_esquema
+--     (sección 4, estados de migración; parcial_o_inconsistente incluye
+--     triggers esperados inactivos) y resultado_global (el peor de
+--     ambos) — cada uno LIMPIO o HALLAZGOS. El global nunca es LIMPIO si
+--     hay migraciones parciales/inconsistentes o datos en infracción.
+--     Ningún resultado autoriza migrar: es sólo el insumo del
+--     diagnóstico previo a la ventana.
 -- ============================================================================
 
 \set ON_ERROR_STOP on
@@ -546,10 +550,137 @@ JOIN estado_migracion m ON m.migracion = e.migracion
 ORDER BY e.migracion, e.tipo, e.objeto;
 
 \echo ''
+\echo '-- Resumen por estado de migración (insumo del resultado de'
+\echo '-- esquema de la sección 6). MISMA evaluación que el detalle'
+\echo '-- anterior: duplicada porque la transacción READ ONLY no admite'
+\echo '-- tablas temporales y el comando gset exige una sola fila. Si se'
+\echo '-- corrige una, corregir la otra.'
+WITH expected(tipo, objeto, tabla, migracion) AS (VALUES
+  ('indice',     'order_items_order_id_ean_unique',                NULL,                     '2026_10_29_000001_add_order_ean_unique_to_order_items'),
+  ('columna',    'public_token',                                   'orders',                 '2026_10_29_000002_add_public_token_to_orders'),
+  ('indice',     'orders_public_token_unique',                     NULL,                     '2026_10_29_000002_add_public_token_to_orders'),
+  ('indice',     'orders_customer_id_index',                       NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'order_tickets_order_id_index',                   NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'order_ticket_photos_ticket_id_index',            NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'pending_items_order_id_index',                   NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'pending_items_order_item_id_index',              NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'pending_items_resolved_by_index',                NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'pending_items_created_by_index',                 NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'missing_item_requests_order_item_id_index',      NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('indice',     'missing_item_requests_reviewed_by_index',        NULL,                     '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('constraint', 'activity_logs_pallet_id_foreign',                'activity_logs',          '2026_10_30_000001_add_missing_foreign_indexes_and_activity_pallet_fk'),
+  ('constraint', 'order_items_qty_positive_check',                 'order_items',            '2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'order_items_done_qty_range_check',               'order_items',            '2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'pallet_base_order_items_qty_positive_check',      'pallet_base_order_items','2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'pending_items_qty_missing_positive_check',       'pending_items',          '2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'pending_items_status_check',                     'pending_items',          '2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'missing_item_requests_qty_missing_positive_check','missing_item_requests', '2026_10_30_000002_add_row_integrity_constraints'),
+  ('constraint', 'missing_item_requests_status_check',             'missing_item_requests',  '2026_10_30_000002_add_row_integrity_constraints'),
+  ('tabla',      'pending_file_deletions',                         NULL,                     '2026_10_30_000003_create_pending_file_deletions_table'),
+  ('indice',     'pending_file_deletions_disk_path_unique',        NULL,                     '2026_10_30_000003_create_pending_file_deletions_table'),
+  ('indice',     'pending_file_deletions_completed_at_available_at_index', NULL,             '2026_10_30_000003_create_pending_file_deletions_table'),
+  ('funcion',    'pallet_guard_assigned_not_exceeding_ordered',     NULL,                     '2026_10_30_000004_add_aggregate_allocation_guard'),
+  ('funcion',    'pallet_guard_order_qty_not_below_assigned',      NULL,                     '2026_10_30_000004_add_aggregate_allocation_guard'),
+  ('trigger',    'trg_pboi_assigned_le_ordered',                   'pallet_base_order_items','2026_10_30_000004_add_aggregate_allocation_guard'),
+  ('trigger',    'trg_order_items_qty_ge_assigned',                'order_items',            '2026_10_30_000004_add_aggregate_allocation_guard'),
+  ('indice',     'pallets_created_by_index',                       NULL,                     '2026_10_30_000005_add_created_by_foreign_to_pallets'),
+  ('constraint', 'pallets_created_by_foreign',                     'pallets',                '2026_10_30_000005_add_created_by_foreign_to_pallets'),
+  ('columna',    'claim_token',                                    'pending_file_deletions','2026_10_31_000001_add_claim_lease_to_pending_file_deletions'),
+  ('columna',    'claimed_until',                                  'pending_file_deletions','2026_10_31_000001_add_claim_lease_to_pending_file_deletions')
+),
+con_estado AS (
+  SELECT e.migracion, e.tipo, e.objeto, e.tabla,
+         EXISTS (SELECT 1 FROM migrations m WHERE m.migration = e.migracion) AS registrada,
+         CASE e.tipo
+           WHEN 'tabla' THEN to_regclass(e.objeto) IS NOT NULL
+           WHEN 'columna' THEN EXISTS (
+             SELECT 1 FROM information_schema.columns c
+             WHERE c.table_schema = ANY (current_schemas(false))
+               AND c.table_name   = e.tabla
+               AND c.column_name  = e.objeto)
+           WHEN 'indice' THEN EXISTS (
+             SELECT 1 FROM pg_indexes i
+             WHERE i.schemaname = ANY (current_schemas(false))
+               AND i.indexname  = e.objeto)
+           WHEN 'constraint' THEN EXISTS (
+             SELECT 1 FROM pg_constraint co
+             JOIN pg_class t      ON t.oid = co.conrelid
+             JOIN pg_namespace n  ON n.oid = t.relnamespace
+             WHERE co.conname = e.objeto
+               AND n.nspname  = ANY (current_schemas(false))
+               AND t.relname  = e.tabla)
+           WHEN 'funcion' THEN EXISTS (
+             SELECT 1 FROM pg_proc p
+             JOIN pg_namespace n ON n.oid = p.pronamespace
+             WHERE p.proname = e.objeto
+               AND n.nspname = ANY (current_schemas(false)))
+           WHEN 'trigger' THEN EXISTS (
+             SELECT 1 FROM pg_trigger g
+             JOIN pg_class t      ON t.oid = g.tgrelid
+             JOIN pg_namespace n  ON n.oid = t.relnamespace
+             WHERE g.tgname = e.objeto
+               AND NOT g.tgisinternal
+               AND n.nspname = ANY (current_schemas(false))
+               AND t.relname = e.tabla)
+         END AS existe,
+         CASE WHEN e.tipo = 'trigger' THEN EXISTS (
+             SELECT 1 FROM pg_trigger g
+             JOIN pg_class t      ON t.oid = g.tgrelid
+             JOIN pg_namespace n  ON n.oid = t.relnamespace
+             WHERE g.tgname = e.objeto
+               AND NOT g.tgisinternal
+               AND n.nspname = ANY (current_schemas(false))
+               AND t.relname = e.tabla
+               AND g.tgenabled IN ('O', 'A'))
+         END AS activo
+  FROM expected e
+),
+por_migracion AS (
+  SELECT migracion,
+         COUNT(*)                                          AS objetos_esperados,
+         COUNT(*) FILTER (WHERE existe)                    AS objetos_presentes,
+         COUNT(*) FILTER (WHERE existe AND COALESCE(activo, true)) AS objetos_activos,
+         MAX(CASE WHEN registrada THEN 1 ELSE 0 END)       AS registrada
+  FROM con_estado
+  GROUP BY migracion
+),
+estado_migracion AS (
+  SELECT migracion, registrada, objetos_esperados, objetos_presentes, objetos_activos,
+         CASE
+           WHEN registrada = 1 AND objetos_presentes = objetos_esperados
+                AND objetos_activos = objetos_esperados
+             THEN 'aplicada'
+           WHEN registrada = 0 AND objetos_presentes = 0
+             THEN 'pendiente'
+           ELSE 'parcial_o_inconsistente'
+         END AS estado_migracion
+  FROM por_migracion
+)
+SELECT COUNT(*) AS total,
+       COUNT(*) FILTER (WHERE estado_migracion = 'aplicada')                AS aplicadas,
+       COUNT(*) FILTER (WHERE estado_migracion = 'pendiente')               AS pendientes,
+       COUNT(*) FILTER (WHERE estado_migracion = 'parcial_o_inconsistente') AS parciales,
+       COALESCE(string_agg(migracion, ', ' ORDER BY migracion)
+                FILTER (WHERE estado_migracion = 'parcial_o_inconsistente'),
+                '-') AS parciales_detalle
+FROM estado_migracion
+\gset pf_esq_
+
+SELECT * FROM (VALUES
+  ('aplicada',                :'pf_esq_aplicadas'::int,  '-'),
+  ('pendiente',               :'pf_esq_pendientes'::int, '-'),
+  ('parcial_o_inconsistente', :'pf_esq_parciales'::int,  :'pf_esq_parciales_detalle')
+) AS s(estado_migracion, migraciones, detalle)
+ORDER BY CASE estado_migracion
+           WHEN 'aplicada' THEN 1 WHEN 'pendiente' THEN 2 ELSE 3 END;
+
+\echo ''
 \echo '==================== 5. CHEQUEOS DE DATOS ==============='
 \echo '-- ocurrencias = 0 ⇒ la regla no está violada.'
 \echo '-- bloquea = t     ⇒ ocurrencias > 0: BLOQUEA la migración'
 \echo '--                   indicada (la migración abortaría).'
+\echo '-- resultado_datos  ⇒ LIMPIO/HALLAZGOS de ESTE bloque (B01-B11);'
+\echo '--                   el resultado global se emite en la sección 6.'
 WITH dup_ean AS (
   -- Espejo del preflight de 2026_10_29_000001_add_order_ean_unique_to_order_items
   SELECT order_id, ean, COUNT(*) AS n
@@ -662,9 +793,94 @@ resumen AS (
 SELECT check_id, regla, migracion, ocurrencias, muestra,
        (ocurrencias > 0) AS bloquea,
        CASE WHEN MAX(CASE WHEN ocurrencias > 0 THEN 1 ELSE 0 END) OVER () = 1
-            THEN 'HALLAZGOS' ELSE 'LIMPIO' END AS veredicto
+            THEN 'HALLAZGOS' ELSE 'LIMPIO' END AS resultado_datos
 FROM resumen
 ORDER BY check_id;
+
+\echo ''
+\echo '-- Resumen de datos (insumo del resultado de datos de la'
+\echo '-- sección 6). MISMA evaluación que el detalle anterior;'
+\echo '-- duplicada por la misma razón que en la sección 4.'
+WITH dup_ean AS (
+  SELECT order_id, ean, COUNT(*) AS n
+  FROM order_items
+  GROUP BY order_id, ean
+  HAVING COUNT(*) > 1
+),
+over_alloc AS (
+  SELECT oi.id AS order_item_id
+  FROM order_items oi
+  LEFT JOIN pallet_base_order_items a ON a.order_item_id = oi.id
+  GROUP BY oi.id, oi.qty
+  HAVING COALESCE(SUM(a.qty), 0) > oi.qty
+),
+act_huerf AS (
+  SELECT al.pallet_id, COUNT(*) AS filas
+  FROM activity_logs al
+  WHERE al.pallet_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM pallets p WHERE p.id = al.pallet_id)
+  GROUP BY al.pallet_id
+),
+pal_huerf AS (
+  SELECT pa.created_by, COUNT(*) AS filas
+  FROM pallets pa
+  WHERE pa.created_by IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = pa.created_by)
+  GROUP BY pa.created_by
+),
+v_oi_qty AS (SELECT id FROM order_items WHERE NOT (qty > 0)),
+v_oi_done AS (SELECT id FROM order_items WHERE NOT (done_qty >= 0 AND done_qty <= qty)),
+v_pboi_qty AS (SELECT id FROM pallet_base_order_items WHERE NOT (qty > 0)),
+v_pi_qty AS (SELECT id FROM pending_items WHERE NOT (qty_missing > 0)),
+v_pi_st AS (SELECT id FROM pending_items WHERE NOT (status IN ('pending','resolved'))),
+v_mir_qty AS (SELECT id FROM missing_item_requests WHERE NOT (qty_missing > 0)),
+v_mir_st AS (SELECT id FROM missing_item_requests WHERE NOT (status IN ('pending_review','approved','rejected'))),
+ocurr AS (
+  SELECT 'B01' AS check_id, (SELECT COUNT(*) FROM dup_ean) AS n
+  UNION ALL SELECT 'B02', (SELECT COUNT(*) FROM over_alloc)
+  UNION ALL SELECT 'B03', (SELECT COALESCE(SUM(filas), 0) FROM act_huerf)
+  UNION ALL SELECT 'B04', (SELECT COALESCE(SUM(filas), 0) FROM pal_huerf)
+  UNION ALL SELECT 'B05', (SELECT COUNT(*) FROM v_oi_qty)
+  UNION ALL SELECT 'B06', (SELECT COUNT(*) FROM v_oi_done)
+  UNION ALL SELECT 'B07', (SELECT COUNT(*) FROM v_pboi_qty)
+  UNION ALL SELECT 'B08', (SELECT COUNT(*) FROM v_pi_qty)
+  UNION ALL SELECT 'B09', (SELECT COUNT(*) FROM v_pi_st)
+  UNION ALL SELECT 'B10', (SELECT COUNT(*) FROM v_mir_qty)
+  UNION ALL SELECT 'B11', (SELECT COUNT(*) FROM v_mir_st)
+)
+SELECT COUNT(*) FILTER (WHERE n > 0) AS hallazgos,
+       COUNT(*) AS total_checks,
+       COALESCE(string_agg(check_id, ', ' ORDER BY check_id)
+                FILTER (WHERE n > 0), 'ninguno') AS hallazgos_lista
+FROM ocurr
+\gset pf_dat_
+
+\echo ''
+\echo '==================== 6. RESULTADO GLOBAL ==============='
+\echo '-- Resultado de datos  : sección 5 (B01-B11).'
+\echo '-- Resultado de esquema: sección 4 (estados de migración;'
+\echo '--   parcial_o_inconsistente incluye triggers inactivos).'
+\echo '-- Resultado global    : el peor de ambos. NUNCA es LIMPIO'
+\echo '--   si hay migraciones parciales/inconsistentes o datos'
+\echo '--   en infracción. Ningún resultado autoriza migrar.'
+SELECT * FROM (VALUES
+  ('datos',
+   CASE WHEN :'pf_dat_hallazgos'::bigint > 0 THEN 'HALLAZGOS' ELSE 'LIMPIO' END,
+   format('%s de %s checks con ocurrencias>0 (%s)',
+          :'pf_dat_hallazgos', :'pf_dat_total_checks', :'pf_dat_hallazgos_lista')),
+  ('esquema',
+   CASE WHEN :'pf_esq_parciales'::bigint > 0 THEN 'HALLAZGOS' ELSE 'LIMPIO' END,
+   format('%s migracion(es): %s aplicada(s), %s pendiente(s), %s parcial_o_inconsistente(s)%s',
+          :'pf_esq_total', :'pf_esq_aplicadas', :'pf_esq_pendientes',
+          :'pf_esq_parciales',
+          CASE WHEN :'pf_esq_parciales'::bigint > 0
+               THEN ' -> ' || :'pf_esq_parciales_detalle' ELSE '' END)),
+  ('global',
+   CASE WHEN :'pf_dat_hallazgos'::bigint > 0 OR :'pf_esq_parciales'::bigint > 0
+        THEN 'HALLAZGOS' ELSE 'LIMPIO' END,
+   'peor resultado entre datos y esquema; no autoriza migrar')
+) AS r(ambito, resultado, detalle)
+ORDER BY CASE ambito WHEN 'datos' THEN 1 WHEN 'esquema' THEN 2 ELSE 3 END;
 
 \echo ''
 \echo '==================== FIN (sólo lectura) =============='

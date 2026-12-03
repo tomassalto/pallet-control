@@ -11,7 +11,8 @@ reales.
 
 | Archivo | Rol |
 |---|---|
-| `preflight.sql` | Diagnóstico de sólo lectura: identidad verificada, completitud de esquema e historial, estado de migraciones/objetos y 11 chequeos de datos bloqueantes. |
+| `preflight.sql` | Diagnóstico de sólo lectura: identidad verificada, completitud de esquema e historial, estado de migraciones/objetos y 11 chequeos de datos bloqueantes, con resultado global separado (datos/esquema/global) en la sección 6. |
+| `run-preflight.sh` | Envoltorio bash reproducible: conserva stdout+stderr en el log y propaga el código de salida real de `psql`, de `tee` y de la anotación final. |
 | `fixtures/fixture-valido.sql` | Datos ficticios que no violan ninguna regla (control negativo). |
 | `fixtures/fixture-ean-duplicado.sql` | EAN repetido dentro de un mismo pedido (control positivo B01). |
 | `fixtures/fixture-sobreasignacion.sql` | Asignado agregado 11 > qty 10 (control positivo B02, guarda D-020). |
@@ -23,6 +24,7 @@ reales.
 | `fixtures/fixture-sin-orders.sql` | Renombra `orders` (tabla requerida ausente → NO_EVALUABLE; reversible). |
 | `fixtures/fixture-sin-order-tickets.sql` | Renombra `order_tickets` (ídem para la tabla adicional que exige `2026_10_30_000001`). |
 | `fixtures/fixture-rol-acotado.sql` | Crea el rol `pf_sin_lectura` con permisos insuficientes (fallo técnico de ejecución). |
+| `fixtures/fixture-trigger-deshabilitado.sql` | Deshabilita `trg_pboi_assigned_le_ordered` tras migrar el candidato (trigger inactivo → migración `parcial_o_inconsistente` → global no limpio). |
 
 ## 2. Cobertura: de dónde sale cada chequeo
 
@@ -75,6 +77,17 @@ trigger esté habilitado) no demuestra igualdad completa de su definición:
 columnas de índices, expresiones de constraints y funciones, acciones
 `ON DELETE`, estado `convalidated` de los CHECK, etc. quedan fuera del
 alcance del diagnóstico.
+
+**Resultado global (sección 6)**: el diagnóstico completo emite tres
+resultados separados y explícitos — `datos` (B01–B11 de la sección 5),
+`esquema` (estados de migración de la sección 4) y `global` (el peor de
+ambos). Cada uno vale `LIMPIO` o `HALLAZGOS`; el `global` **nunca** es
+`LIMPIO` si hay migraciones `parcial_o_inconsistente` (lo que incluye
+triggers esperados inactivos) o chequeos de datos con `ocurrencias > 0`.
+Las secciones 4 y 5 duplican deliberadamente su cadena de evaluación en
+una segunda consulta agregada de una fila porque la transacción `READ
+ONLY` no admite tablas temporales y `\gset` exige una sola fila: si se
+corrige una copia, hay que corregir la otra.
 
 ### Comprobaciones previas vs. posteriores
 
@@ -167,26 +180,29 @@ Reglas que el comando debe cumplir siempre:
   **termina en el primer error** (técnico o deliberado de detención).
 - stdout **y** stderr se conservan juntos (`2>&1`) en el archivo de
   evidencia vía `tee`, para no perder ni el informe ni el `ERROR:`.
-- El código de salida real de `psql` se captura con `${PIPESTATUS[0]}`
-  (no `$?`, que con `tee` reflejaría el pipeline) y se anota en la
-  evidencia. `set -o pipefail` además hace fallar al pipeline si `psql`
-  falla.
+- El código de salida real se propaga con `run-preflight.sh` (envoltorio
+  incluido en el paquete): captura `PIPESTATUS` **inmediatamente**
+  después del pipeline — antes de cualquier otro comando, porque un
+  comando intermedio (incluso una asignación o un `echo|tee`) pisa
+  `PIPESTATUS` — anota `exit_cmd=`/`exit_tee=` al final del log y
+  **devuelve al invocador el primer código ≠ 0** encontrado entre `psql`,
+  `tee` y la propia anotación. Así un fallo de `psql` o de la captura
+  del log nunca queda oculto por comandos posteriores de logging.
 
 ```bash
-# Diagnóstico (sólo lectura). Bash:
-set -o pipefail
+# Diagnóstico (sólo lectura). Bash — variante validada: run-preflight.sh
 EV="preflight-$(date +%Y%m%d-%H%M%S)-<base>.log"
-psql -X -v ON_ERROR_STOP=1 \
-  -v esperado_base=<base> \
-  -v esperado_usuario=<rol> \
-  -v esperado_host=<ip> \
-  -v esperado_puerto=<puerto> \
-  -v esperado_esquema=<esquema> \
-  -v esperado_version=<mayor.menor> \
-  "host=<host> port=<puerto> dbname=<base> user=<usuario> sslmode=require" \
-  -f pallet-backend/database/preflight/preflight.sql \
-  2>&1 | tee "$EV"
-echo "psql_exit=${PIPESTATUS[0]}" | tee -a "$EV"
+./pallet-backend/database/preflight/run-preflight.sh "$EV" -- \
+  psql -X -v ON_ERROR_STOP=1 \
+    -v esperado_base=<base> \
+    -v esperado_usuario=<rol> \
+    -v esperado_host=<ip> \
+    -v esperado_puerto=<puerto> \
+    -v esperado_esquema=<esquema> \
+    -v esperado_version=<mayor.menor> \
+    "host=<host> port=<puerto> dbname=<base> user=<usuario> sslmode=require" \
+    -f pallet-backend/database/preflight/preflight.sql
+# $? = código real del primer fallo (psql, tee o anotación); 0 = éxito.
 ```
 
 Notas de reproducción:
@@ -194,8 +210,10 @@ Notas de reproducción:
 - Los seis `-v esperado_*` son **obligatorios**: sin ellos el script lista
   cada `FALTA parámetro obligatorio` y se detiene (`DETENIDO`, exit ≠ 0).
   Deben corresponder al entorno autorizado (§3.1).
-- En PowerShell el equivalente es `Tee-Object` + `$LASTEXITCODE`:
-  `psql -X ... 2>&1 | Tee-Object $EV; "psql_exit=$LASTEXITCODE" | Out-File -Append $EV`.
+- La variante **validada** es bash (Git Bash) con `run-preflight.sh`
+  (resultados en §5). En PowerShell el equivalente conceptual es
+  `Tee-Object` + `$LASTEXITCODE`, pero este paquete no lo ha validado:
+  `psql -X ... 2>&1 | Tee-Object $EV; "exit=$LASTEXITCODE" | Out-File -Append $EV`.
 - Opcional, para demostrar no-escritura en una réplica:
 
 ```bash
@@ -223,7 +241,7 @@ exit code y por las marcas del informe:
    datos se ejecutó** y no hay conclusión favorable posible: verificar
    parámetros `-v`, identidad del destino y completitud del historial
    antes de reintentar.
-3. **Diagnóstico completo** — exit 0 y las 5 secciones impresas:
+3. **Diagnóstico completo** — exit 0 y las 6 secciones impresas:
    - Sección 0: los seis campos en `ok`.
    - Sección 1: `solo_lectura = on`, `aislamiento = repeatable read`,
      `esquema_fijado` = esquema esperado.
@@ -234,21 +252,27 @@ exit code y por las marcas del informe:
      es un reintento documentado). `parcial_o_inconsistente` frena:
      la migración fallaría o quedaría a medias; resolver manualmente antes.
    - Sección 5: `bloquea = t` exactamente en los chequeos con
-     `ocurrencias > 0`; la columna `veredicto` resume `LIMPIO` (ninguna
-     violación) o `HALLAZGOS` (al menos una). Los `muestra` dan los IDs
-     mínimos para localizar los datos a corregir (esa corrección es otro
-     bloque de trabajo, no parte de este paquete).
+     `ocurrencias > 0`; la columna `resultado_datos` resume `LIMPIO`
+     (ninguna violación) o `HALLAZGOS` (al menos una). Los `muestra` dan
+     los IDs mínimos para localizar los datos a corregir (esa corrección
+     es otro bloque de trabajo, no parte de este paquete).
+   - Sección 6: **tres resultados separados** — `datos` (sección 5),
+     `esquema` (estados de la sección 4) y `global` (el peor de ambos).
+     Cada uno `LIMPIO` o `HALLAZGOS`; el `global` **nunca** es `LIMPIO`
+     si hay migraciones `parcial_o_inconsistente` —lo que incluye
+     triggers esperados inactivos— o datos en infracción.
 
-**Dónde detenerse**: en el primer hallazgo bloqueante o en cualquier
-resultado que no sea el diagnóstico completo limpio. El preflight no
-corrige datos ni esquema; **ningún resultado —ni siquiera `LIMPIO`—
-autoriza migrar**: su salida es el insumo del diagnóstico previo a la
-ventana.
+**Dónde detenerse**: en el primer `HALLAZGOS` (datos o esquema), en
+cualquier migración `parcial_o_inconsistente` o en cualquier resultado
+que no sea el diagnóstico completo. El preflight no corrige datos ni
+esquema; **ningún resultado —ni siquiera `global LIMPIO`— autoriza
+migrar**: su salida es el insumo del diagnóstico previo a la ventana.
 
 ### 3.6 Evidencia mínima que devolverá el operador
 
 - Log completo de la ejecución documentada en §3.4 (stdout+stderr juntos)
-  con la línea `psql_exit=<código real>` al final.
+  con las líneas `exit_cmd=<código real>` y `exit_tee=<código de tee>` al
+  final, más el código devuelto por `run-preflight.sh` al invocador.
 - Identidad de la sección 0 (base, usuario, host, puerto, versión, fecha).
 - `git rev-parse HEAD` del candidato validado y confirmación de que las
   listas `VALUES` del script corresponden a ese SHA.
@@ -305,12 +329,15 @@ DB_DATABASE=<base> php -c ../tools/php-lab.ini artisan migrate --force
 psql -X -h 127.0.0.1 -p 55432 -U postgres -d <base> \
   -v ON_ERROR_STOP=1 -f <repo>/pallet-backend/database/preflight/fixtures/<fixture>.sql
 
-# Diagnóstico con identidad declarada (parámetros del entorno local):
-psql -X -h 127.0.0.1 -p 55432 -U postgres -d <base> -v ON_ERROR_STOP=1 \
-  -v esperado_base=<base> -v esperado_usuario=postgres \
-  -v esperado_host=127.0.0.1 -v esperado_puerto=55432 \
-  -v esperado_esquema=public -v esperado_version=17.12 \
-  -f <repo>/pallet-backend/database/preflight/preflight.sql
+# Diagnóstico con identidad declarada (parámetros del entorno local),
+# a través del envoltorio validado (stdout+stderr al log, exit real):
+<repo>/pallet-backend/database/preflight/run-preflight.sh diag.log -- \
+  psql -X -h 127.0.0.1 -p 55432 -U postgres -d <base> -v ON_ERROR_STOP=1 \
+    -v esperado_base=<base> -v esperado_usuario=postgres \
+    -v esperado_host=127.0.0.1 -v esperado_puerto=55432 \
+    -v esperado_esquema=public -v esperado_version=17.12 \
+    -f <repo>/pallet-backend/database/preflight/preflight.sql
+# exit del envoltorio = código real del primer fallo (0 = éxito).
 ```
 
 Resultados observados en la ronda `pf2_*` (salidas completas en
@@ -341,6 +368,28 @@ Distinción de resultados verificada: `LIMPIO`/`HALLAZGOS` (exit 0),
 `NO EVALUABLE`/`DETENIDO` (exit 3 con marca deliberada) y fallo técnico
 (exit 3 con `ERROR:` de permisos/servidor) son distinguibles en la
 evidencia.
+
+Tercera pasada de validación (misma base `pf2_*` del laboratorio
+desechable, evidencia en `pallet-control-migration-preflight-evidence/r3/`,
+fuera del repo) — resultado global separado y propagación de exit por
+`run-preflight.sh`:
+
+| Escenario | Base / variante | Resultado |
+|---|---|---|
+| Fixture válido | `pf2_valido` | envoltorio exit 0; `datos=LIMPIO`, `esquema=LIMPIO`, `global=LIMPIO`; snapshots antes/después idénticos |
+| Fixture inválido | `pf2_viol` | exit 0; `datos=HALLAZGOS` (9 checks: B03–B11), `esquema=LIMPIO`, `global=HALLAZGOS` |
+| Estado parcial con datos válidos | `pf2_parcial` | exit 0; `datos=LIMPIO`, `esquema=HALLAZGOS` (4 `aplicada`, 1 `pendiente`, 3 `parcial_o_inconsistente`), **`global=HALLAZGOS`** — el veredicto global ya no lo decide sólo la ventana de datos |
+| Trigger esperado deshabilitado | `pf2_trigger` (esquema `e9af8ab` + `fixture-valido` + migrate candidato 8/8 + `fixture-trigger-deshabilitado.sql`) | `trg_pboi_assigned_le_ordered` `activo=f` → `2026_10_30_000004` `parcial_o_inconsistente`; `datos=LIMPIO`, `esquema=HALLAZGOS`, `global=HALLAZGOS` |
+| Identidad incorrecta | `pf2_valido` con `-v esperado_base=pf2_otro` | envoltorio exit 3; `DETENIDO` antes de negocio; `exit_cmd=3` en el log |
+| Permisos insuficientes | `pf2_valido` como `pf_sin_lectura` | envoltorio exit 3; `ERROR: permission denied for table order_items` conservado en el log; `exit_cmd=3` |
+| Fallo de captura del log | ruta de log en directorio inexistente | envoltorio exit 1 aunque `psql` terminó en 0: evidencia incompleta cuenta como fallo |
+| Parámetros ausentes / historial incompleto | `pf2_valido` sin `-v esperado_*`; `pf2_faltante` | envoltorio exit 3; `DETENIDO` / `NO EVALUABLE` con `exit_cmd=3` en el log |
+
+El snapshot antes/después en `pf2_valido` volvió a ser idéntico con la
+versión de seis secciones: el paquete sigue sin escribir filas, esquema
+ni secuencias. La variante de shell **efectivamente validada** es bash
+(Git Bash) + `run-preflight.sh` + `psql -X` sobre PostgreSQL 17.12;
+PowerShell queda como nota conceptual no validada.
 
 ## 6. Limitaciones
 
