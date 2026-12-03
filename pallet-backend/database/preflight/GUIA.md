@@ -11,13 +11,18 @@ reales.
 
 | Archivo | Rol |
 |---|---|
-| `preflight.sql` | Diagnóstico de sólo lectura: identidad, estado de migraciones, objetos de esquema esperados y 11 chequeos de datos bloqueantes. |
+| `preflight.sql` | Diagnóstico de sólo lectura: identidad verificada, completitud de esquema e historial, estado de migraciones/objetos y 11 chequeos de datos bloqueantes. |
 | `fixtures/fixture-valido.sql` | Datos ficticios que no violan ninguna regla (control negativo). |
 | `fixtures/fixture-ean-duplicado.sql` | EAN repetido dentro de un mismo pedido (control positivo B01). |
 | `fixtures/fixture-sobreasignacion.sql` | Asignado agregado 11 > qty 10 (control positivo B02, guarda D-020). |
 | `fixtures/fixture-violaciones.sql` | Una fila por regla violada: huérfanos y cantidades/estados inválidos (B03–B11). |
 | `fixtures/alterar-estado-parcial.sql` | Simula deriva de esquema: objetos borrados con registro vivo y viceversa. |
 | `fixtures/snapshot-verificacion.sql` | Conteos de filas, catálogo y secuencias para demostrar que el preflight no modifica nada. |
+| `fixtures/fixture-faltante-migracion.sql` | Borra el registro de una migración histórica (historial incompleto → NO_EVALUABLE). |
+| `fixtures/fixture-migracion-duplicada.sql` | Duplica un registro en `migrations` (duplicada → NO_EVALUABLE). |
+| `fixtures/fixture-sin-orders.sql` | Renombra `orders` (tabla requerida ausente → NO_EVALUABLE; reversible). |
+| `fixtures/fixture-sin-order-tickets.sql` | Renombra `order_tickets` (ídem para la tabla adicional que exige `2026_10_30_000001`). |
+| `fixtures/fixture-rol-acotado.sql` | Crea el rol `pf_sin_lectura` con permisos insuficientes (fallo técnico de ejecución). |
 
 ## 2. Cobertura: de dónde sale cada chequeo
 
@@ -39,11 +44,37 @@ restricción de una de las 8 migraciones nuevas del candidato
 | B10 | `missing_item_requests.qty_missing > 0` | ídem | CHECK `missing_item_requests_qty_missing_positive_check` |
 | B11 | `missing_item_requests.status IN ('pending_review','approved','rejected')` | ídem | CHECK `missing_item_requests_status_check` |
 
-Además, la sección 4 del script verifica el **estado de esquema**: los 31
-objetos que las 8 migraciones crearían (índices, constraints, tabla, funciones,
-triggers, columnas) contra el registro en `migrations`, detectando estados
-parciales o deriva. La sección 3 lista las migraciones registradas que no
-pertenecen al inventario conocido (31 históricas + 8 candidatas = 39).
+Además, el script verifica tres compuertas antes de los datos:
+
+- **Identidad (sección 0)**: los seis parámetros `-v esperado_*` se comparan
+  campo por campo contra la sesión real. Si falta alguno o difiere, el
+  script se detiene con `DETENIDO` + `ERROR: preflight: ...` y exit ≠ 0,
+  sin abrir la transacción ni consultar tablas de negocio.
+- **Esquema e historial (sección 2)**: las **11 tablas** que las 8
+  migraciones candidatas consultan o crean sobre —incluidas `orders`,
+  `order_tickets` y `order_ticket_photos`, además de `order_items`,
+  `pallet_base_order_items`, `activity_logs`, `pallets`, `users`,
+  `pending_items`, `missing_item_requests` y `migrations`— deben existir;
+  las **31 migraciones históricas** de `e9af8ab` deben estar registradas;
+  no puede haber **registros duplicados** ni **migraciones desconocidas**
+  en `migrations`. Cualquier desvío produce `NO EVALUABLE` + exit ≠ 0 y
+  los chequeos B01–B11 no se ejecutan: "sin migraciones desconocidas" **no**
+  equivale a historial completo, y un esquema incompleto nunca produce una
+  conclusión favorable de los chequeos de datos.
+- **Estado de objetos (sección 4)**: los 31 objetos que las 8 migraciones
+  crearían (índices, constraints, tabla, funciones, triggers, columnas)
+  contra el registro en `migrations`, detectando estados parciales o
+  deriva (`pendiente`/`aplicada`/`parcial_o_inconsistente`). Los triggers
+  además informan `activo` (`tgenabled` en `'O'`/`'A'`): un trigger
+  deshabilitado cuenta como no activo y deja la migración en
+  `parcial_o_inconsistente`.
+
+**Limitación documentada de la sección 4**: `existe`/`activo` son
+comprobaciones **nominales** de catálogo. Que un objeto exista (o un
+trigger esté habilitado) no demuestra igualdad completa de su definición:
+columnas de índices, expresiones de constraints y funciones, acciones
+`ON DELETE`, estado `convalidated` de los CHECK, etc. quedan fuera del
+alcance del diagnóstico.
 
 ### Comprobaciones previas vs. posteriores
 
@@ -66,88 +97,164 @@ Este procedimiento describe lo que un operador autorizado debería hacer.
 **Nada de esto está autorizado todavía**: este bloque no ejecuta el paquete
 sobre staging, producción ni ninguna base real.
 
-### 3.1 Entorno y base a autorizar
+### 3.1 Entorno, identidad y esquema a autorizar
 
 - Base objetivo: la que aloje el esquema histórico `e9af8ab` y esté candidata
   a recibir la migración (staging o réplica autorizada; nunca producción sin
   ventana explícita).
-- Identidad a comprobar en la sección 0 del informe: `base`, `usuario`,
-  `host`, `puerto`, `esquema_activo` y `version_servidor`. La referencia
-  observada de staging es **PostgreSQL 18.7**: si el servidor difiere, la
-  acreditación en la versión objetivo queda pendiente aunque el diagnóstico
-  sea correcto (ver §6).
-- Sección 2: las 8 tablas base deben figurar `presente = t`. Si alguna falta,
-  la base no es la esperada: detenerse.
+- **Identidad**: la sección 0 no imprime y sigue de largo: **compara** los
+  seis parámetros `-v esperado_*` contra la sesión real y se detiene si
+  falta alguno o difiere. Campos comparados:
+
+  | Parámetro `-v` | Valor real comparado | Qué demuestra |
+  |---|---|---|
+  | `esperado_base` | `current_database()` | que la conexión apunta a la base autorizada, no a otra |
+  | `esperado_usuario` | `current_user` | que el rol efectivo es el autorizado (privilegios y atribución) |
+  | `esperado_host` | `host(inet_server_addr())` | que el endpoint del servidor es el autorizado (sólo la IP, sin máscara `/32`; en sockets UNIX es NULL y la comparación falla — conectar por TCP) |
+  | `esperado_puerto` | `inet_server_port()` | que el puerto del servidor es el autorizado |
+  | `esperado_esquema` | existencia en `pg_namespace` | que el esquema donde deben vivir los objetos existe; el script fija `search_path` a ese esquema dentro de la transacción, por lo que ninguna referencia sin calificar puede resolver en otro esquema |
+  | `esperado_version` | `current_setting('server_version')` | que la versión del motor es exactamente la autorizada, formato `mayor.menor` (p.ej. `17.12`, `18.7`) |
+
+  En conjunto demuestran **a qué** se conectó la sesión: el destino exacto
+del diagnóstico. No demuestran nada sobre corrección de los datos — eso lo
+cubren las secciones 2–5. La referencia observada de staging es
+**PostgreSQL 18.7**: si el servidor difiere, la acreditación en la versión
+objetivo queda pendiente aunque el diagnóstico sea correcto (ver §6).
+- **Esquema**: se espera `public` (o el que se declare en `esperado_esquema`).
+  El script fija `SET LOCAL search_path` a ese esquema: todas las tablas e
+  índices consultados resuelven ahí y sólo ahí, sin mezclas por un
+  `search_path` de sesión ajeno.
+- Sección 2: las 11 tablas base deben figurar `presente = t`, las 31
+  migraciones históricas registradas, sin duplicados ni desconocidas. Si
+  algo falta, el script imprime `NO EVALUABLE` y termina con exit ≠ 0:
+  los chequeos de datos no se ejecutan.
 
 ### 3.2 SHAs a revalidar
 
 - Origen (esquema aplicado en la base): `e9af8abc32e1c78c312978101d903c0209d78cd1`.
 - Candidato (código que se promoverá): el HEAD de la rama de release vigente
   al momento de la ventana. Este paquete congeló sus listas `VALUES` al SHA
-  `e06dda60da5feb01d5d8d719f42587c0aff2e6bd` (31 históricas + 8 candidatas).
-  **Si el candidato cambia, regenerar `preflight.sql`** (secciones 3 y 4) y
-  repetir la validación con fixtures antes de usarlo.
+  `e06dda60da5feb01d5d8d719f42587c0aff2e6bd` (31 históricas + 8 candidatas);
+  las migraciones no cambiaron desde entonces, por lo que la revisión del
+  paquete no altera el inventario.
+  **Si el candidato cambia, regenerar `preflight.sql`** (secciones 2, 3 y 4)
+  y repetir la validación con fixtures antes de usarlo.
 
 ### 3.3 Credenciales y permisos
 
 - Credenciales por canal seguro (gestor de secretos / `.pgpass` / variable de
   entorno). Nunca en el repositorio, tickets, chats ni línea de comandos
   visibles en historial compartido.
-- Permisos necesarios: `SELECT` sobre `order_items`,
-  `pallet_base_order_items`, `activity_logs`, `pallets`, `users`,
-  `pending_items`, `missing_item_requests`, `migrations` y lectura de
-  catálogos (`pg_indexes`, `pg_constraint`, `pg_trigger`, `pg_proc`,
-  `pg_class`, `pg_namespace`, `information_schema.columns`, `pg_sequences`).
+- Permisos necesarios: `SELECT` sobre `order_items`, `orders`,
+  `order_tickets`, `order_ticket_photos`, `pallet_base_order_items`,
+  `activity_logs`, `pallets`, `users`, `pending_items`,
+  `missing_item_requests`, `migrations` y lectura de catálogos
+  (`pg_indexes`, `pg_constraint`, `pg_trigger`, `pg_proc`, `pg_class`,
+  `pg_namespace`, `information_schema.columns`, `pg_sequences`).
   Idealmente un rol de sólo lectura; el script no necesita ningún permiso de
   escritura porque la transacción es `READ ONLY`.
 - Límites ya incorporados: `statement_timeout = 60s`,
   `lock_timeout = 5s`, transacción `REPEATABLE READ READ ONLY` (snapshot
   coherente; no escribe filas, esquema ni secuencias).
 
-### 3.4 Comandos exactos
+### 3.4 Comandos exactos (reproducibles)
+
+Reglas que el comando debe cumplir siempre:
+
+- `psql -X`: ignora `~/.psqlrc`, así ninguna configuración implícita del
+  puesto de trabajo altera la ejecución.
+- `-v ON_ERROR_STOP=1` y el `\set ON_ERROR_STOP on` interno: el script
+  **termina en el primer error** (técnico o deliberado de detención).
+- stdout **y** stderr se conservan juntos (`2>&1`) en el archivo de
+  evidencia vía `tee`, para no perder ni el informe ni el `ERROR:`.
+- El código de salida real de `psql` se captura con `${PIPESTATUS[0]}`
+  (no `$?`, que con `tee` reflejaría el pipeline) y se anota en la
+  evidencia. `set -o pipefail` además hace fallar al pipeline si `psql`
+  falla.
 
 ```bash
-# Diagnóstico (sólo lectura):
-psql "host=<host> port=<puerto> dbname=<base> user=<usuario> sslmode=require" \
-  -v ON_ERROR_STOP=1 -f pallet-backend/database/preflight/preflight.sql \
-  | tee preflight-<fecha>-<base>.txt
+# Diagnóstico (sólo lectura). Bash:
+set -o pipefail
+EV="preflight-$(date +%Y%m%d-%H%M%S)-<base>.log"
+psql -X -v ON_ERROR_STOP=1 \
+  -v esperado_base=<base> \
+  -v esperado_usuario=<rol> \
+  -v esperado_host=<ip> \
+  -v esperado_puerto=<puerto> \
+  -v esperado_esquema=<esquema> \
+  -v esperado_version=<mayor.menor> \
+  "host=<host> port=<puerto> dbname=<base> user=<usuario> sslmode=require" \
+  -f pallet-backend/database/preflight/preflight.sql \
+  2>&1 | tee "$EV"
+echo "psql_exit=${PIPESTATUS[0]}" | tee -a "$EV"
+```
 
-# Opcional, para demostrar no-escritura en una réplica:
-psql "<misma cadena>" -f pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql > snap-antes.txt
-# ... ejecutar preflight.sql ...
-psql "<misma cadena>" -f pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql > snap-despues.txt
+Notas de reproducción:
+
+- Los seis `-v esperado_*` son **obligatorios**: sin ellos el script lista
+  cada `FALTA parámetro obligatorio` y se detiene (`DETENIDO`, exit ≠ 0).
+  Deben corresponder al entorno autorizado (§3.1).
+- En PowerShell el equivalente es `Tee-Object` + `$LASTEXITCODE`:
+  `psql -X ... 2>&1 | Tee-Object $EV; "psql_exit=$LASTEXITCODE" | Out-File -Append $EV`.
+- Opcional, para demostrar no-escritura en una réplica:
+
+```bash
+PSQL_SNAP="psql -X -v ON_ERROR_STOP=1 \"host=<host> port=<puerto> dbname=<base> user=<usuario>\""
+eval "$PSQL_SNAP -f pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql" > snap-antes.txt
+# ... ejecutar el diagnóstico del §3.4 ...
+eval "$PSQL_SNAP -f pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql" > snap-despues.txt
 diff snap-antes.txt snap-despues.txt   # no debe mostrar diferencias
 ```
 
 ### 3.5 Interpretación y puntos de parada
 
-1. **Sección 0**: verificar que `base`/`host`/`puerto`/`version_servidor`
-   corresponden al entorno autorizado antes de seguir.
-2. **Sección 1**: `solo_lectura = on`, `aislamiento = repeatable read`.
-3. **Sección 2**: `esquema_ok` implícito — si alguna tabla falta, el script
-   imprime el mensaje de parada y no consulta negocio.
-4. **Sección 3**: las 8 migraciones candidatas deben figurar `registrada = f`
-   (salvo reintento de una corrida previa). La consulta de "desconocidas"
-   debe devolver 0 filas; cualquier fila es deriva y frena la revisión.
-5. **Sección 4**: cada migración debe estar `pendiente` (o `aplicada` sólo si
-   la ventana es un reintento documentado). `parcial_o_inconsistente` frena:
-   la migración fallaría o quedaría a medias; resolver manualmente antes.
-6. **Sección 5**: cualquier `ocurrencias > 0` bloquea la migración indicada.
-   Los `muestra` dan los IDs mínimos para localizar los datos a corregir
-   (esa corrección es otro bloque de trabajo, no parte de este paquete).
+El resultado es uno de **tres** (más el fallo técnico), distinguible por
+exit code y por las marcas del informe:
 
-**Dónde detenerse**: en el primer hallazgo bloqueante. El preflight no
-corrige datos ni esquema; su salida es un diagnóstico que habilita (o no) la
-ventana de migración.
+1. **Fallo técnico de ejecución** — exit ≠ 0 y la salida contiene un
+   `ERROR:` de psql/servidor que **no** es `preflight: ...` deliberado:
+   conexión imposible, permisos insuficientes (`permission denied`), error
+   SQL interno. La evidencia es el log completo con el error; no hay
+   diagnóstico que interpretar.
+2. **Detenido / NO_EVALUABLE** — exit ≠ 0 y la salida contiene `DETENIDO`
+   (identidad: parámetros ausentes o distintos) o `NO EVALUABLE` (esquema
+   base incompleto o historial inconsistente), seguido del
+   `ERROR: preflight: ...` deliberado. Significa que **ningún chequeo de
+   datos se ejecutó** y no hay conclusión favorable posible: verificar
+   parámetros `-v`, identidad del destino y completitud del historial
+   antes de reintentar.
+3. **Diagnóstico completo** — exit 0 y las 5 secciones impresas:
+   - Sección 0: los seis campos en `ok`.
+   - Sección 1: `solo_lectura = on`, `aislamiento = repeatable read`,
+     `esquema_fijado` = esquema esperado.
+   - Sección 2: 11 tablas `presente = t` y 0 anomalías de historial.
+   - Sección 3: las 8 migraciones candidatas `registrada = f` (salvo
+     reintento documentado de una corrida previa).
+   - Sección 4: cada migración `pendiente` (o `aplicada` sólo si la ventana
+     es un reintento documentado). `parcial_o_inconsistente` frena:
+     la migración fallaría o quedaría a medias; resolver manualmente antes.
+   - Sección 5: `bloquea = t` exactamente en los chequeos con
+     `ocurrencias > 0`; la columna `veredicto` resume `LIMPIO` (ninguna
+     violación) o `HALLAZGOS` (al menos una). Los `muestra` dan los IDs
+     mínimos para localizar los datos a corregir (esa corrección es otro
+     bloque de trabajo, no parte de este paquete).
+
+**Dónde detenerse**: en el primer hallazgo bloqueante o en cualquier
+resultado que no sea el diagnóstico completo limpio. El preflight no
+corrige datos ni esquema; **ningún resultado —ni siquiera `LIMPIO`—
+autoriza migrar**: su salida es el insumo del diagnóstico previo a la
+ventana.
 
 ### 3.6 Evidencia mínima que devolverá el operador
 
-- Salida completa de `preflight.sql` (las 5 secciones), sin recortes.
+- Log completo de la ejecución documentada en §3.4 (stdout+stderr juntos)
+  con la línea `psql_exit=<código real>` al final.
 - Identidad de la sección 0 (base, usuario, host, puerto, versión, fecha).
 - `git rev-parse HEAD` del candidato validado y confirmación de que las
   listas `VALUES` del script corresponden a ese SHA.
 - Si se usó el snapshot: los dos archivos y el resultado del `diff`.
-- Versión real del motor consultado (para contrastar con el objetivo 18.7).
+- `version_postgres` de la sección 0 (para contrastar con el objetivo
+  18.7 y dejar la acreditación en esa versión como pendiente si difiere).
 
 ### 3.7 Snapshot diagnóstico vs. preflight final en ventana
 
@@ -166,7 +273,7 @@ transición de enlaces públicos según D-006) es materia de `DO-RELEASE` /
 | Consultar (este paquete) | Promover (fuera de alcance, requiere autorización) |
 |---|---|
 | `preflight.sql` + fixtures, sólo `SELECT` | Backup recuperable verificado antes de migrar |
-| Verificación de identidad/versión/esquema | Confirmación de versión objetivo PostgreSQL |
+| Verificación de identidad/versión/esquema/historial | Confirmación de versión objetivo PostgreSQL |
 | Conteos y detección de bloqueos | Definición de RPO/RTO y plan de rollback |
 | Evidencia del diagnóstico | Coordinación de tráfico, cola de jobs y limpieza |
 | | Transición de enlaces públicos (D-006) |
@@ -184,39 +291,56 @@ Entorno de validación (descartable, fuera del repositorio):
 - PHP 8.4.27 + Laravel del worktree histórico `e9af8ab` (12.42.0) para crear
   el esquema base, y del candidato `9a1dbd9` (12.74.0) para el escenario de
   estado parcial.
-- Bases desechables: `preflight_valido`, `preflight_ean`, `preflight_over`,
-  `preflight_viol`, `preflight_parcial`, `preflight_vacio` (todas `DROP`/`CREATE`
-  en el clúster local).
+- Bases desechables `pf2_*` (todas `DROP`/`CREATE` en el clúster local).
+  La ronda anterior usó bases `preflight_*`; su evidencia se conserva en el
+  mismo directorio del laboratorio, fuera del repo.
 
-Comandos reproducibles (paths relativos al laboratorio):
+Comandos reproducibles (paths relativos al laboratorio; `PSQL` es la ruta al
+`psql.exe` del motor local):
 
 ```bash
-# Esquema histórico + fixture (repetir por base):
+# Esquema histórico + fixture de datos (repetir por base):
 cd worktrees/old-e9af8ab/pallet-backend
 DB_DATABASE=<base> php -c ../tools/php-lab.ini artisan migrate --force
-psql -h 127.0.0.1 -p 55432 -U postgres -d <base> \
+psql -X -h 127.0.0.1 -p 55432 -U postgres -d <base> \
   -v ON_ERROR_STOP=1 -f <repo>/pallet-backend/database/preflight/fixtures/<fixture>.sql
 
-# Diagnóstico:
-psql -h 127.0.0.1 -p 55432 -U postgres -d <base> -v ON_ERROR_STOP=1 \
+# Diagnóstico con identidad declarada (parámetros del entorno local):
+psql -X -h 127.0.0.1 -p 55432 -U postgres -d <base> -v ON_ERROR_STOP=1 \
+  -v esperado_base=<base> -v esperado_usuario=postgres \
+  -v esperado_host=127.0.0.1 -v esperado_puerto=55432 \
+  -v esperado_esquema=public -v esperado_version=17.12 \
   -f <repo>/pallet-backend/database/preflight/preflight.sql
 ```
 
-Resultados observados (salidas completas en el laboratorio, fuera del repo):
+Resultados observados en la ronda `pf2_*` (salidas completas en
+`pallet-control-migration-preflight-evidence/r2/`, fuera del repo):
 
-| Escenario | Base | Resultado |
+| Escenario | Base / variante | Resultado |
 |---|---|---|
-| Fixture válido | `preflight_valido` | B01–B11 en `0`; las 8 migraciones `pendiente`; snapshot antes/después idéntico; exit 0 |
-| EAN duplicado | `preflight_ean` | B01 = 1 (`pedido 1 ean 7795550001112 ×2`); el mismo EAN en otro pedido no se marca; resto en 0 |
-| Sobreasignación 11/10 | `preflight_over` | B02 = 1 (`item 1 qty 10 asignado 11`); resto en 0 |
-| Violaciones múltiples | `preflight_viol` | B03–B11 cada una = 1 con su `muestra` (pallet_id 999, created_by 999, ids 1/2 por CHECK); B01/B02 en 0 |
-| Estado parcial conocido | `preflight_parcial` | Migración completa + `alterar-estado-parcial.sql`: 4 `aplicada`, `2026_10_30_000004` `pendiente`, `000003`/`000005`/`2026_10_31` `parcial_o_inconsistente`; checks de datos en 0 |
-| Esquema vacío | `preflight_vacio` | Las 8 tablas `presente = f`; mensaje de parada; exit 0 sin consultar negocio |
+| Fixture válido | `pf2_valido` | exit 0; B01–B11 `bloquea=f`, `veredicto=LIMPIO`; 8 migraciones `pendiente`; snapshots antes/después idénticos; `version_postgres=17.12` |
+| Fixture inválido | `pf2_viol` (`fixture-violaciones`) | exit 0; `veredicto=HALLAZGOS`; `bloquea=t` **sólo** en B03–B11 (B01/B02 en `f`) con su `muestra` |
+| Migración histórica faltante | `pf2_faltante` (`fixture-faltante-migracion`) | `historica_faltante` = `0003_create_orders_table`; `NO EVALUABLE`, exit 3, sin chequeos de datos |
+| Migración duplicada | `pf2_duplicada` (`fixture-migracion-duplicada`) | `duplicada` = `0003_create_orders_table veces=2 batches={1,1}`; `NO EVALUABLE`, exit 3 |
+| `orders` ausente | `pf2_sinorders` (`fixture-sin-orders`) | `orders presente=f` en sección 2; `NO EVALUABLE`, exit 3 |
+| Tabla adicional requerida ausente | `pf2_sintickets` (`fixture-sin-order-tickets`) | `order_tickets presente=f`; `NO EVALUABLE`, exit 3 |
+| Esquema vacío | `pf2_vacio` (sin migrar) | 11 tablas `f` + `migrations` ausente (`historial no verificable`); `NO EVALUABLE`, exit 3 |
+| Estado parcial conocido | `pf2_parcial` (`fixture-valido` + migrate candidato + `alterar-estado-parcial`) | 4 `aplicada`, `2026_10_30_000004` `pendiente`, `000003`/`000005`/`2026_10_31` `parcial_o_inconsistente`; detección preservada con la nueva columna `activo` |
+| Identidad incorrecta | `pf2_valido` con `-v esperado_base=pf2_otro` | sección 0 muestra `base FALLA`; `DETENIDO` antes de abrir la transacción; exit 3; ninguna sección de negocio |
+| Parámetros ausentes | `pf2_valido` sin `-v esperado_*` | seis líneas `FALTA parámetro obligatorio`; `DETENIDO`; exit 3 |
+| Permisos insuficientes | `pf2_valido` conectando como `pf_sin_lectura` (`fixture-rol-acotado.sql`, `-v esperado_usuario=pf_sin_lectura`) | `ERROR: permission denied for table order_items` en sección 3; exit 3; el error queda conservado en la evidencia |
 
-En los cinco escenarios con datos, `snapshot-verificacion.sql` antes y después
+En `pf2_valido` y `pf2_parcial`, `snapshot-verificacion.sql` antes y después
 de `preflight.sql` produjo salidas idénticas (conteos de filas, catálogo de
 índices/constraints/triggers/funciones y `last_value` de secuencias): el
-paquete no modifica filas, esquema ni secuencias.
+paquete no modifica filas, esquema ni secuencias. La versión del motor
+(`17.12`) quedó registrada en la sección 0 de cada informe; la acreditación
+en **18.7** sigue pendiente.
+
+Distinción de resultados verificada: `LIMPIO`/`HALLAZGOS` (exit 0),
+`NO EVALUABLE`/`DETENIDO` (exit 3 con marca deliberada) y fallo técnico
+(exit 3 con `ERROR:` de permisos/servidor) son distinguibles en la
+evidencia.
 
 ## 6. Limitaciones
 
@@ -228,5 +352,13 @@ paquete no modifica filas, esquema ni secuencias.
   rendimiento ni cobertura de datos reales.
 - La versión local (17.12) difiere de la referencia de staging (18.7):
   revalidar en la versión objetivo antes de confiar en el preflight final.
+  La acreditación en 18.7 queda explícitamente pendiente mientras la
+  validación continúe en 17.12.
+- La comprobación de identidad demuestra el destino de la sesión (base,
+  rol, host, puerto, esquema, versión); no autentica al operador ni prueba
+  que la base sea "la correcta" más allá de esos campos declarados.
+- La sección 4 verifica existencia nominal de objetos y habilitación de
+  triggers; no compara definiciones completas (columnas de índices,
+  expresiones, `convalidated`, acciones `ON DELETE`).
 - `REPEATABLE READ` sostiene un snapshot durante toda la ejecución; en bases
   grandes conviene correrlo en horario de bajo impacto.

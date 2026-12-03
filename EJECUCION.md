@@ -858,6 +858,19 @@ PostgreSQL 17.12 desechable (referencia observada de staging: 18.7; la acreditac
 
 Evidencia cruda fuera del repositorio en `C:/Users/tomis/pallet-control-migration-preflight-evidence/` (incluye `environment.txt` y las salidas completas por escenario).
 
+### Revisión pre-aceptación del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `924f7b2e852d97221d77bdc3ea5faee0ba61dcbb`, se aplicaron las correcciones pedidas en la revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Identidad antes de negocio**: la sección 0 ya no imprime y sigue; ahora exige seis parámetros `-v esperado_*` (base, usuario, host, puerto, esquema, versión) y los compara campo por campo contra la sesión real. Parámetro ausente o identidad distinta ⇒ `DETENIDO` + `ERROR: preflight: ...` deliberado, exit ≠ 0, sin abrir la transacción ni consultar tablas de negocio. La GUIA documenta qué campos se comparan y qué demuestra la comprobación (el destino exacto de la sesión, no corrección de datos).
+- **Esquema fijado**: dentro de la transacción `READ ONLY` se ejecuta `SET LOCAL search_path` al esquema esperado, por lo que ninguna referencia sin calificar puede mezclar objetos de otros esquemas.
+- **Historial y esquema completos**: la sección 2 amplió las tablas base de 8 a 11 (agrega `orders`, `order_tickets` y `order_ticket_photos`, que las migraciones candidatas tocan) y verifica las 31 migraciones históricas registradas, sin duplicados ni desconocidas en `migrations`. Cualquier desvío ⇒ `NO EVALUABLE` + exit ≠ 0 sin ejecutar B01–B11: "sin desconocidas" ya no se confunde con historial completo. La detección de estados parciales se mantiene y la sección 4 suma `activo` para triggers (`tgenabled` `'O'`/`'A'`), documentando que la verificación es nominal y no compara definiciones completas.
+- **Salida `bloquea` corregida**: ahora vale `ocurrencias > 0` (antes era `true` constante); se añadió la columna `veredicto` (`LIMPIO`/`HALLAZGOS`) por ventana sobre el resumen.
+- **Comando reproducible**: GUIA §3.4 fija `psql -X`, `-v ON_ERROR_STOP=1`, `2>&1 | tee` para conservar stdout+stderr y `${PIPESTATUS[0]}` para el exit real de `psql`; distingue fallo técnico, `NO EVALUABLE`/`DETENIDO` y diagnóstico completo, y recuerda que ningún resultado autoriza migrar.
+- **Fixtures nuevos**: `fixture-faltante-migracion.sql`, `fixture-migracion-duplicada.sql`, `fixture-sin-orders.sql`, `fixture-sin-order-tickets.sql` (renombres reversibles) y `fixture-rol-acotado.sql` (rol `pf_sin_lectura` con permisos insuficientes).
+
+Validación focalizada repetida en el mismo clúster desechable 17.12 con bases `pf2_*` (evidencia en `pallet-control-migration-preflight-evidence/r2/`): válido ⇒ `LIMPIO` exit 0 con snapshots idénticos; inválido ⇒ `HALLAZGOS` con `bloquea=t` sólo en B03–B11; histórica faltante, duplicada, `orders` ausente, `order_tickets` ausente y esquema vacío ⇒ `NO EVALUABLE` exit 3 cada uno; identidad incorrecta y parámetros ausentes ⇒ `DETENIDO` exit 3 antes de negocio; permisos insuficientes ⇒ `ERROR: permission denied` conservado en evidencia, exit 3; estado parcial ⇒ mismos 4/1/3 estados de antes. La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
 ## Próxima sesión
 
 Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
