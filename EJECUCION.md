@@ -871,6 +871,8 @@ Sobre la base revisada `924f7b2e852d97221d77bdc3ea5faee0ba61dcbb`, se aplicaron 
 
 Validación focalizada repetida en el mismo clúster desechable 17.12 con bases `pf2_*` (evidencia en `pallet-control-migration-preflight-evidence/r2/`): válido ⇒ `LIMPIO` exit 0 con snapshots idénticos; inválido ⇒ `HALLAZGOS` con `bloquea=t` sólo en B03–B11; histórica faltante, duplicada, `orders` ausente, `order_tickets` ausente y esquema vacío ⇒ `NO EVALUABLE` exit 3 cada uno; identidad incorrecta y parámetros ausentes ⇒ `DETENIDO` exit 3 antes de negocio; permisos insuficientes ⇒ `ERROR: permission denied` conservado en evidencia, exit 3; estado parcial ⇒ mismos 4/1/3 estados de antes. La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
 
+Evidencia CI: Actions run `47216333283` (evento `pull_request`, PR #3) sobre `d5ee909326e6775b4007c7defeb727056ad8db9e` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`).
+
 ## Próxima sesión
 
 Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
