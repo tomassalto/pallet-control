@@ -826,7 +826,7 @@ El CI del PR documental #1 (`https://github.com/tomassalto/pallet-control/action
 ### Clasificación y corrección
 
 - `cross-spawn` 7.0.6→7.1.2 resolvió GHSA-ghv9-86vm-4v8m (crítica): cadena `eslint`, exposición en tooling de lint bajo Windows; no es runtime del navegador.
-- `react-router`/`react-router-dom` 7.18.2→7.18.7 resolvió los seis advisories aplicables de routing (dos altos y cuatro moderados), incluyendo prototype pollution, ReDoS, open redirect/normalización y bypass CSRF cross-scheme.
+- `react-router`/`react-router-dom` 7.18.2→7.18.7 resolvió los seis advisories de routing reportados sobre la versión instalada (tres altos y tres moderados según `npm-audit-before.json`), incluyendo prototype pollution, ReDoS, open redirect/normalización y bypass CSRF cross-scheme.
 - `terser` 5.46.1→5.51.4 resolvió GHSA-6jpm-p5cq-9q44 (moderada): tooling de build/sourcemaps.
 - Overrides `D-029` actualizados de `glob@14.0.3`/`minimatch@11.0.4` a `glob@14.0.7`/`minimatch@11.0.10` para GHSA-qxr8-q827-836c y los tres advisories de minimatch; los consumidores seguían sin rangos corregidos, por lo que los overrides se mantienen.
 - `npm update` selectivo actualizó además `eslint`/`@eslint/*`, `set-cookie-parser` y `@isaacs/nonrecursive-glob-match` dentro de las líneas compatibles. No se usó `npm audit fix --force`, upgrades de major, downgrades oportunistas ni reducción del umbral.
@@ -834,9 +834,11 @@ El CI del PR documental #1 (`https://github.com/tomassalto/pallet-control/action
 
 ### Gates frontend
 
-Desde `npm ci` limpio con Node 22.18.0/npm 10.9.3: `npm ls --all`, `npm run lint`, `npm test` (59 tests en 11 archivos), `npm run build`, `node scripts/verify-sw.mjs` y `npm audit --audit-level=moderate` quedaron verdes. El service worker siguió la política `D-030`: sin `runtimeCaching` y con purga de `api-cache`/`photos-cache` en `src/auth/privateCaches.js`.
+Desde `npm ci` limpio con Node 22.18.0/npm 10.9.3: `npm ls --all`, `npm run lint`, `npm test` (59 tests en 11 archivos), `npm run build`, `node scripts/verify-sw.mjs` y `npm audit --audit-level=moderate` quedaron verdes. El service worker siguió la política `D-030`: sin `runtimeCaching` y con purga de `api-cache`/`photos-cache` en `src/auth/privateCaches.js`. Las instalaciones emitieron warnings `EBADENGINE` preexistentes: paquetes dev del lockfile corregido (`jsdom@30.1.3`, `undici@8.12.3`, `@asamuzakjp/css-color`, `@asamuzakjp/dom-selector`, `w3c-xmlserializer`) declaran engines `>=22.19.0`/`^22.22.2` que Node 22.18.0 no satisface; npm los trató como warning y los gates pasaron, pero ese entorno local no es equivalente a uno con engines conformes.
 
 La evidencia cruda quedó fuera del repositorio en `C:/Users/tomis/pallet-control-frontend-security-evidence/2026-12-03-audit/` (`npm-audit-before.json`, `npm-audit-after.json`, `npm-audit-after-overrides.json`, `npm-audit-moderate.txt`, `npm-ci.log`, `npm-install-overrides.log`, `npm-update-targeted.log` y `explain-*.txt`).
+
+Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre `591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con Node 22.23.5/npm 10.9.9. Ese verde acredita el pipeline sobre la versión de Node que `setup-node` resuelve para `22` —que sí satisface los engines citados—, no una repetición de los gates locales en un entorno equivalente.
 
 ## Próxima sesión
 

@@ -494,12 +494,12 @@ lockfile actualizado sin `npm audit fix --force`, sin upgrades de major y sin do
 | GHSA-cf2h-pxjq-68xw | alta | minimatch | 11.0.4 (override) | 11.0.10 (override) | `eslint`/`@eslint/*`/`filelist`/`glob → minimatch` | tooling de lint/build; compile time cuadrático con wildcards largos |
 | GHSA-c859-jr93-m5j4 | moderada | minimatch | 11.0.4 (override) | 11.0.10 (override) | idem | tooling; `minimatch.escape()` puede no coincidir con el literal |
 | GHSA-hqmv-qgp3-jx75 | moderada | minimatch | 11.0.4 (override) | 11.0.10 (override) | idem | tooling; cache global retiene expansiones grandes (memoria) |
-| GHSA-2rq8-3rm6-2w8f | alta | react-router | 7.18.2 | 7.18.7 | `react-router-dom@^7.10.1 → react-router` | runtime navegador; DoS por expansión de route-manifest en SSR |
-| GHSA-qhgm-jj2j-75wj | alta | react-router | 7.18.2 | 7.18.7 | idem | runtime; prototype pollution en deserializador turbo-stream |
-| GHSA-x8j4-g9rr-8j87 | alta | react-router | 7.18.2 | 7.18.7 | idem | runtime; ReDoS polinomial en `matchPath`/`matchRoutes` |
-| GHSA-mjj8-rxh9-q8f5 | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; XSS en atributos de meta refresh |
-| GHSA-7m2v-44vx-v55w | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; open redirect por tab character en `redirect()` (bypass de normalización CVE-2026-53669/CVE-2026-40181) |
-| GHSA-8wpx-2pj4-ggvx | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; bypass CSRF cross-scheme en validación de Origin |
+| GHSA-2rq8-3rm6-2w8f | alta | react-router | 7.18.2 | 7.18.7 | `react-router-dom@^7.10.1 → react-router` | paquete presente; no alcanzable — DoS por expansión de route-manifest en SSR, modos afectados Framework/RSC con lazy route discovery; la app es SPA declarativa sin SSR |
+| GHSA-qhgm-jj2j-75wj | alta | react-router | 7.18.2 | 7.18.7 | idem | paquete presente; no alcanzable — prototype pollution en el deserializador turbo-stream de datos del modo Framework; la app no usa data router, loaders/actions ni single fetch |
+| GHSA-x8j4-g9rr-8j87 | alta | react-router | 7.18.2 | 7.18.7 | idem | alcanzable en navegador — el modo Declarative está incluido y la fuente oficial prevé impacto en el browser; `Routes`/`BrowserRouter` ejecutan `matchRoutes` sobre `location.pathname` en cada navegación (DoS acotado a la pestaña de la víctima) |
+| GHSA-mjj8-rxh9-q8f5 | moderada | react-router | 7.18.2 | 7.18.7 | idem | paquete presente; no alcanzable — XSS en atributos de meta refresh durante SSR en modos RSC inestables |
+| GHSA-7m2v-44vx-v55w | moderada | react-router | 7.18.2 | 7.18.7 | idem | paquete presente; no alcanzable — open redirect en `redirect()` con destino no confiable, modos Data/Framework/RSC; la app no usa `redirect()` ni loaders/actions y los destinos de `Navigate`/`navigate` son rutas estáticas |
+| GHSA-8wpx-2pj4-ggvx | moderada | react-router | 7.18.2 | 7.18.7 | idem | paquete presente; no alcanzable — bypass de validación de Origin server-side en Framework/RSC con server actions; la SPA no tiene handlers de servidor |
 | GHSA-6jpm-p5cq-9q44 | moderada | terser | 5.46.1 | 5.51.4 | `workbox-build → @rollup/plugin-terser`; `vite` peerOptional | tooling de build; `sourcesContent` de sourcemaps puede filtrar fuente |
 
 Los paquetes marcados sólo por dependencia (`@eslint/config-array`, `@eslint/eslintrc`,
@@ -510,11 +510,44 @@ como transitivo de `react-router`; `@isaacs/nonrecursive-glob-match` `1.0.3 → 
 Los advisories Symfony de Composer ya estaban resueltos en actualizaciones anteriores y no
 se reabren aquí.
 
+Evaluación de alcanzabilidad por advisory (fuentes oficiales GHSA consultadas el
+2026-12-03 y uso real del código): la app es una SPA en modo declarativo —
+`BrowserRouter` + `Routes`/`Route`/`Navigate`/`useNavigate` en `src/main.jsx` y
+`src/App.jsx`, sin `createBrowserRouter`/`RouterProvider`, sin loaders, actions,
+fetchers ni `redirect()`, sin SSR ni handlers de servidor. Cinco de los seis
+advisories declaran modos afectados que excluyen ese uso — SSR con lazy route
+discovery (`GHSA-2rq8-3rm6-2w8f`), deserializador turbo-stream de datos del modo
+Framework (`GHSA-qhgm-jj2j-75wj`), meta refresh en SSR de modos RSC inestables
+(`GHSA-mjj8-rxh9-q8f5`), `redirect()` con destino no confiable en modos
+Data/Framework/RSC (`GHSA-7m2v-44vx-v55w`) y validación de Origin server-side con
+server actions (`GHSA-8wpx-2pj4-ggvx`) — y quedan registrados como presencia del
+paquete vulnerable sin exposición demostrada. `GHSA-x8j4-g9rr-8j87` (ReDoS
+polinomial en `matchPath`/`matchRoutes` por trailing slashes) sí incluye el modo
+Declarative y la fuente oficial prevé impacto en el navegador: el matching corre
+en el cliente sobre `location.pathname` en cada navegación, por lo que una URL
+especialmente elaborada podría consumir CPU de la pestaña que la abre — DoS
+acotado al cliente, sin efecto en el servidor ni en otros usuarios. Se parchó a
+7.18.7 en todos los casos porque existía versión compatible dentro de la línea,
+como exige `DO-SUPPLY`: la alcanzabilidad informa el riesgo, no excusa el audit
+rojo.
+
 Gates desde `npm ci` limpio con Node 22.18.0/npm 10.9.3: `npm ls --all`, `npm run lint`,
 `npm test` (59 tests/11 archivos), `npm run build`, `node scripts/verify-sw.mjs` y
 `npm audit --audit-level=moderate` verdes; `npm audit --json` reportó 0 vulnerabilidades.
+Las instalaciones emitieron warnings `EBADENGINE` preexistentes: paquetes dev del
+lockfile corregido (`jsdom@30.1.3`, `undici@8.12.3`, `@asamuzakjp/css-color`,
+`@asamuzakjp/dom-selector`, `w3c-xmlserializer`) declaran engines
+`>=22.19.0`/`^22.22.2` que Node 22.18.0 no satisface; npm los trató como warning y
+los gates pasaron, pero el entorno local no equivale a uno con engines conformes.
 La evidencia cruda quedó fuera del repo en
 `C:/Users/tomis/pallet-control-frontend-security-evidence/2026-12-03-audit/`.
+
+Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre
+`591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs
+(`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con
+Node 22.23.5/npm 10.9.9 — versión que sí satisface los engines citados. El verde
+acredita el pipeline sobre esa versión de Node, no una ejecución local con engines
+conformes.
 
 #### H-043 — Un `401` autenticado no invalidaba el usuario en memoria
 ```
