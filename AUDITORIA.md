@@ -479,6 +479,43 @@ del mismo minor 12.x) y `symfony/http-foundation`, `symfony/http-kernel`,
 preexistentes), Pint y PHPStan verdes. PostgreSQL y container-security quedan
 acreditados por CI.
 
+**Actualización 2026-12-03 (rama `codex/frontend-dependency-security`, base `3de6e2e`):**
+una nueva ola de advisories npm dejó `npm audit --audit-level=moderate` del frontend en rojo
+durante el CI del PR documental #1 (run `47174517767` sobre `3de6e2e`): 12 vulnerabilidades
+(4 moderadas, 7 altas, 1 crítica). Se aplicó corrección mínima dentro de las líneas
+compatibles: overrides `D-029` actualizados a `glob@14.0.7`/`minimatch@11.0.10` y
+lockfile actualizado sin `npm audit fix --force`, sin upgrades de major y sin downgrades.
+`composer audit` no aplicaba: no hubo cambios backend.
+
+| Advisory | Severidad | Paquete | Antes | Después | Cadena | Alcance |
+|---|---|---|---|---|---|---|
+| GHSA-ghv9-86vm-4v8m | crítica | cross-spawn | 7.0.6 | 7.1.2 | `eslint@9.39.2 → cross-spawn@^7.0.6` | tooling de lint en Windows (inyección al spawnear batch files); no runtime navegador |
+| GHSA-qxr8-q827-836c | moderada | glob | 14.0.3 (override) | 14.0.7 (override) | `vite-plugin-pwa → workbox-build → glob` | tooling de build (`generateSW`); `ignore` sin `braceExpandMax` |
+| GHSA-cf2h-pxjq-68xw | alta | minimatch | 11.0.4 (override) | 11.0.10 (override) | `eslint`/`@eslint/*`/`filelist`/`glob → minimatch` | tooling de lint/build; compile time cuadrático con wildcards largos |
+| GHSA-c859-jr93-m5j4 | moderada | minimatch | 11.0.4 (override) | 11.0.10 (override) | idem | tooling; `minimatch.escape()` puede no coincidir con el literal |
+| GHSA-hqmv-qgp3-jx75 | moderada | minimatch | 11.0.4 (override) | 11.0.10 (override) | idem | tooling; cache global retiene expansiones grandes (memoria) |
+| GHSA-2rq8-3rm6-2w8f | alta | react-router | 7.18.2 | 7.18.7 | `react-router-dom@^7.10.1 → react-router` | runtime navegador; DoS por expansión de route-manifest en SSR |
+| GHSA-qhgm-jj2j-75wj | alta | react-router | 7.18.2 | 7.18.7 | idem | runtime; prototype pollution en deserializador turbo-stream |
+| GHSA-x8j4-g9rr-8j87 | alta | react-router | 7.18.2 | 7.18.7 | idem | runtime; ReDoS polinomial en `matchPath`/`matchRoutes` |
+| GHSA-mjj8-rxh9-q8f5 | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; XSS en atributos de meta refresh |
+| GHSA-7m2v-44vx-v55w | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; open redirect por tab character en `redirect()` (bypass de normalización CVE-2026-53669/CVE-2026-40181) |
+| GHSA-8wpx-2pj4-ggvx | moderada | react-router | 7.18.2 | 7.18.7 | idem | runtime; bypass CSRF cross-scheme en validación de Origin |
+| GHSA-6jpm-p5cq-9q44 | moderada | terser | 5.46.1 | 5.51.4 | `workbox-build → @rollup/plugin-terser`; `vite` peerOptional | tooling de build; `sourcesContent` de sourcemaps puede filtrar fuente |
+
+Los paquetes marcados sólo por dependencia (`@eslint/config-array`, `@eslint/eslintrc`,
+`eslint`, `filelist`, `glob`, `vite-plugin-pwa`, `workbox-build`, `react-router-dom`)
+quedaron resueltos por los parches anteriores. `set-cookie-parser` subió `2.7.2 → 2.7.3`
+como transitivo de `react-router`; `@isaacs/nonrecursive-glob-match` `1.0.3 → 1.1.0` y
+`@eslint/config-array`/`@eslint/eslintrc`/`@eslint/js` acompañaron a `eslint@9.39.5`.
+Los advisories Symfony de Composer ya estaban resueltos en actualizaciones anteriores y no
+se reabren aquí.
+
+Gates desde `npm ci` limpio con Node 22.18.0/npm 10.9.3: `npm ls --all`, `npm run lint`,
+`npm test` (59 tests/11 archivos), `npm run build`, `node scripts/verify-sw.mjs` y
+`npm audit --audit-level=moderate` verdes; `npm audit --json` reportó 0 vulnerabilidades.
+La evidencia cruda quedó fuera del repo en
+`C:/Users/tomis/pallet-control-frontend-security-evidence/2026-12-03-audit/`.
+
 #### H-043 — Un `401` autenticado no invalidaba el usuario en memoria
 ```
 Severidad:   🟡 medio · Categoría: seguridad (sesión frontend)

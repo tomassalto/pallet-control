@@ -854,16 +854,19 @@ Los advisories `GHSA-3g3m-2fjr-6pw4` (glob `>=9.0.0 <=14.0.1`, parcheado sólo e
 | Overrides a las versiones parcheadas | Elimina los moderados hoy | Dependencia de la compatibilidad real entre majors |
 
 **Decisión**
-`package.json` fija `"overrides": { "glob": "14.0.3", "minimatch": "11.0.4" }`.
+`package.json` fija `"overrides": { "glob": "14.0.7", "minimatch": "11.0.10" }`.
 
 **Compatibilidad acreditada para el uso actual**
 Los overrides quedan fuera de los rangos declarados por los consumidores. La compatibilidad está acreditada sólo para el uso actual, no garantizada por semver:
 - Compatibilidad verificada por consumo real: `workbox-build` sólo invoca `globSync`, presente en la exportación CJS de glob 14; `eslint`, `@eslint/config-array`, `@eslint/eslintrc` y `filelist` usan únicamente `Minimatch`/`minimatch.match`, presentes en minimatch 11. Ninguno llama al default callable de la línea 3.x.
-- Gates ejecutados contra el resultado: `npm ci`, `npm ls --all` sin inválidos ni extraneous, ESLint, 38 tests Vitest, build con `generateSW` (48 entradas de precache, `sw.js` + `workbox-*.js` generados) y `npm audit --audit-level=moderate` en exit 0.
+- Gates ejecutados contra el resultado: `npm ci`, `npm ls --all` sin inválidos ni extraneous, ESLint, 59 tests Vitest, build con `generateSW` (49 entradas de precache, `sw.js` + `workbox-*.js` generados), `node scripts/verify-sw.mjs` y `npm audit --audit-level=moderate` en exit 0 con 0 vulnerabilidades reportadas.
 - No alcanza el runtime: ambas cadenas son tooling de build/lint; además el código vulnerable requiere patrones controlados por un atacante, y el consumo es sobre fuentes propias del repositorio.
 
 **Trade-off aceptado**
 Los overrides quedan fuera del rango declarado por los consumidores; un cambio de API futuro se detectaría en lint/build, no en `npm ls`. Condición de retiro: cuando `workbox-build` declare `glob@^14` y `eslint`/`filelist` declaren `minimatch@^11` (o los advisories publiquen backports), los overrides se eliminan y el lockfile se regenera. Los cuatro bajos de `deepmerge` siguen gobernados por `D-004`.
+
+**Revisión 2026-12-03 — overrides actualizados por nueva ola npm**
+La ola que dejó rojo el CI documental (`3de6e2e`, run `47174517767`) incluyó `GHSA-qxr8-q827-836c` (glob `>=13.0.5 <=14.0.5`) y tres advisories de minimatch (`GHSA-cf2h-pxjq-68xw`, `GHSA-c859-jr93-m5j4`, `GHSA-hqmv-qgp3-jx75`, rangos hasta `11.0.7` según advisory). Los consumidores seguían sin rangos corregidos (`workbox-build@7.4.1` requiere `glob@^11`; `eslint`/`filelist` siguen fuera de `minimatch@11`), así que se mantuvieron los overrides y se subieron a las versiones parcheadas actuales `glob@14.0.7` y `minimatch@11.0.10`. La condición de retiro no cambió.
 
 **Referencia normativa:** `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`, `QA-STATIC`, `FE-GATE`
 
