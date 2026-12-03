@@ -261,7 +261,8 @@ Antes de tocar código de negocio (Fase 1 — red de seguridad):
   de tocarlos — congelan el comportamiento actual para detectar
   regresiones durante R-01 a R-05
 ✅ Remediar H-042 en todos los componentes activos               → PHP/frontend/backend npm: ✅;
-  gate de supply chain frontend verde con overrides acotados      (`D-029`, 4 bajos por `D-004`)
+  gate de supply chain frontend verde (`npm audit` reportó 0       (`D-029` actualizado; `D-004` no
+  vulnerabilidades el 2026-12-03; `whatsapp-bot/` fuera de gates)   reportó bajos en ese audit)
   (`whatsapp-bot/` es legado inactivo y queda fuera de gates/deploy)
 □ Handler global de excepciones + respuesta de error estándar   → H-018, H-024
 □ Model::preventLazyLoading() en local                          → ✅ HECHO (esta sesión)
