@@ -1,6 +1,6 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-03
+**Última actualización:** 2026-12-04
 **Entrada obligatoria:** `ROUTER.md`
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -840,9 +840,114 @@ La evidencia cruda quedó fuera del repositorio en `C:/Users/tomis/pallet-contro
 
 Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre `591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con Node 22.23.5/npm 10.9.9. Ese verde acredita el pipeline sobre la versión de Node que `setup-node` resuelve para `22` —que sí satisface los engines citados—, no una repetición de los gates locales en un entorno equivalente.
 
+## Sesión preflight de migración — paquete de diagnóstico (2026-12-03)
+
+Rama `codex/migration-preflight-plan`, creada desde `e06dda60da5feb01d5d8d719f42587c0aff2e6bd`. Alcance: paquete nuevo `pallet-backend/database/preflight/` (`preflight.sql`, `GUIA.md`, `fixtures/`), `PLAN.md` y `EJECUCION.md`. Sin cambios de aplicación, dependencias, Docker ni workflows; sin conexión a staging, producción, DB externa ni R2; sin merge ni deploy.
+
+### Qué se entregó
+
+- `preflight.sql`: diagnóstico psql de sólo lectura dentro de una transacción `REPEATABLE READ READ ONLY` con `statement_timeout`/`lock_timeout` acotados. Secciones: identidad (base, usuario, host, puerto, versión), tablas base esperadas, estado de migraciones (las 8 candidatas más deriva contra el inventario conocido de 39), estado de los 31 objetos que el candidato crea (catálogo vs. registro en `migrations`, con `pendiente`/`aplicada`/`parcial_o_inconsistente`) y 11 chequeos de datos `B01`–`B11` con `ocurrencias` y `muestra` de IDs mínimos. Sólo lee objetos del esquema histórico y catálogos: no falla por ausencia de los objetos nuevos.
+- `GUIA.md`: cobertura regla→migración, ejecución futura autorizada (entorno e identidad a comprobar, SHAs a revalidar, credenciales por canal seguro sin valores, permisos, comandos exactos, interpretación, puntos de parada, evidencia mínima del operador y distinción entre snapshot diagnóstico y preflight final en ventana) y separación explícita entre consultar y promover (`DO-RELEASE`/`DO-DR`/`D-006` quedan pendientes, no resueltos).
+- `fixtures/`: cuatro datasets ficticios (válido, EAN duplicado, sobreasignación 11/10, violaciones múltiples), `alterar-estado-parcial.sql` para simular deriva y `snapshot-verificacion.sql` para demostrar no-escritura.
+
+Los chequeos no inventan reglas: cada uno espeja literalmente el preflight o la constraint de las 8 migraciones entre `e9af8ab` y `9a1dbd9`.
+
+### Validación local
+
+PostgreSQL 17.12 desechable (referencia observada de staging: 18.7; la acreditación en la versión objetivo queda pendiente y los fixtures no son preflights sobre datos reales). Bases `preflight_*`: fixture válido → los 11 checks en 0 y `artisan migrate` del candidato exit 0; EAN duplicado → B01=1 y migrate exit 1 en `2026_10_29_000001`; sobreasignación → B02=1 y migrate exit 1 en `2026_10_30_000004`; violaciones → B03–B11 detectadas y migrate exit 1 en `2026_10_30_000001`; estado parcial → 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`; esquema vacío → parada limpia con exit 0. Los snapshots antes/después del preflight fueron idénticos: sin escrituras de filas, esquema ni secuencias.
+
+Evidencia cruda fuera del repositorio en `C:/Users/tomis/pallet-control-migration-preflight-evidence/` (incluye `environment.txt` y las salidas completas por escenario).
+
+### Revisión pre-aceptación del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `924f7b2e852d97221d77bdc3ea5faee0ba61dcbb`, se aplicaron las correcciones pedidas en la revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Identidad antes de negocio**: la sección 0 ya no imprime y sigue; ahora exige seis parámetros `-v esperado_*` (base, usuario, host, puerto, esquema, versión) y los compara campo por campo contra la sesión real. Parámetro ausente o identidad distinta ⇒ `DETENIDO` + `ERROR: preflight: ...` deliberado, exit ≠ 0, sin abrir la transacción ni consultar tablas de negocio. La GUIA documenta qué campos se comparan y qué demuestra la comprobación (el destino exacto de la sesión, no corrección de datos).
+- **Esquema fijado**: dentro de la transacción `READ ONLY` se ejecuta `SET LOCAL search_path` al esquema esperado, por lo que ninguna referencia sin calificar puede mezclar objetos de otros esquemas.
+- **Historial y esquema completos**: la sección 2 amplió las tablas base de 8 a 11 (agrega `orders`, `order_tickets` y `order_ticket_photos`, que las migraciones candidatas tocan) y verifica las 31 migraciones históricas registradas, sin duplicados ni desconocidas en `migrations`. Cualquier desvío ⇒ `NO EVALUABLE` + exit ≠ 0 sin ejecutar B01–B11: "sin desconocidas" ya no se confunde con historial completo. La detección de estados parciales se mantiene y la sección 4 suma `activo` para triggers (`tgenabled` `'O'`/`'A'`), documentando que la verificación es nominal y no compara definiciones completas.
+- **Salida `bloquea` corregida**: ahora vale `ocurrencias > 0` (antes era `true` constante); se añadió la columna `veredicto` (`LIMPIO`/`HALLAZGOS`) por ventana sobre el resumen.
+- **Comando reproducible**: GUIA §3.4 fija `psql -X`, `-v ON_ERROR_STOP=1`, `2>&1 | tee` para conservar stdout+stderr y `${PIPESTATUS[0]}` para el exit real de `psql`; distingue fallo técnico, `NO EVALUABLE`/`DETENIDO` y diagnóstico completo, y recuerda que ningún resultado autoriza migrar.
+- **Fixtures nuevos**: `fixture-faltante-migracion.sql`, `fixture-migracion-duplicada.sql`, `fixture-sin-orders.sql`, `fixture-sin-order-tickets.sql` (renombres reversibles) y `fixture-rol-acotado.sql` (rol `pf_sin_lectura` con permisos insuficientes).
+
+Validación focalizada repetida en el mismo clúster desechable 17.12 con bases `pf2_*` (evidencia en `pallet-control-migration-preflight-evidence/r2/`): válido ⇒ `LIMPIO` exit 0 con snapshots idénticos; inválido ⇒ `HALLAZGOS` con `bloquea=t` sólo en B03–B11; histórica faltante, duplicada, `orders` ausente, `order_tickets` ausente y esquema vacío ⇒ `NO EVALUABLE` exit 3 cada uno; identidad incorrecta y parámetros ausentes ⇒ `DETENIDO` exit 3 antes de negocio; permisos insuficientes ⇒ `ERROR: permission denied` conservado en evidencia, exit 3; estado parcial ⇒ mismos 4/1/3 estados de antes. La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
+Evidencia CI: Actions run `47216333283` (evento `pull_request`, PR #3) sobre `d5ee909326e6775b4007c7defeb727056ad8db9e` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`).
+
+### Segunda revisión del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `361aedd9e0b4e6f90410a8f52608fbc96aef15e6`, se aplicaron las correcciones pedidas en la segunda revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Veredicto realmente global**: nueva sección 6 que separa explícitamente `resultado_datos` (B01–B11 de la sección 5), `resultado_esquema` (estados de migración de la sección 4) y `resultado_global` (el peor de ambos). El global nunca es `LIMPIO` si hay migraciones `parcial_o_inconsistente` —lo que incluye triggers esperados inactivos (`activo=f` en `tgenabled` distinto de `'O'`/`'A'`)— ni chequeos de datos con `ocurrencias > 0`. Antes, `pf2_parcial` terminaba `LIMPIO` porque la ventana `MAX()` sólo agregaba B01–B11. Las secciones 4 y 5 duplican su cadena de evaluación en una segunda consulta agregada de una fila (`\gset`) porque la transacción `READ ONLY` no admite tablas temporales (verificado: `CREATE TEMP TABLE` → `cannot execute CREATE TABLE in a read-only transaction`) y `\gset` exige una sola fila; la GUIA documenta que ambas copias deben mantenerse sincronizadas. `DETENIDO`/`NO EVALUABLE` conservan exit ≠ 0 y ningún resultado autoriza migrar.
+- **Propagación del código de salida**: nuevo `run-preflight.sh` en el paquete. Captura `PIPESTATUS` inmediatamente después del pipeline (antes de cualquier otro comando, porque hasta una asignación lo reinicia — verificado en bash), anota `exit_cmd=`/`exit_tee=` al final del log y devuelve al invocador el primer código ≠ 0 entre `psql`, `tee` y la propia anotación: un fallo de `psql` o de la captura del log ya no puede quedar oculto por un `echo|tee` posterior. La GUIA §3.4 documenta esta variante de shell como la validada.
+- **Fixture nuevo**: `fixtures/fixture-trigger-deshabilitado.sql` (deshabilita `trg_pboi_assigned_le_ordered`; requiere las 8 migraciones candidatas aplicadas).
+
+Validación focalizada repetida en el mismo clúster desechable **PostgreSQL 17.12** (evidencia cruda en `pallet-control-migration-preflight-evidence/r3/`, fuera del repo), todo a través de `run-preflight.sh`:
+
+- `pf2_valido`: `datos=LIMPIO`, `esquema=LIMPIO`, `global=LIMPIO`, envoltorio exit 0; snapshots antes/después idénticos.
+- `pf2_viol`: `datos=HALLAZGOS` (9 checks: B03–B11), `esquema=LIMPIO`, `global=HALLAZGOS`, exit 0.
+- `pf2_parcial` (datos válidos + deriva de esquema): `datos=LIMPIO`, `esquema=HALLAZGOS` (4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`), **`global=HALLAZGOS`** — el caso que antes informaba `LIMPIO`.
+- `pf2_trigger` (nuevo: `e9af8ab` + `fixture-valido` + migrate candidato 8/8 + trigger deshabilitado): `2026_10_30_000004` `parcial_o_inconsistente` con `activo=f`, `datos=LIMPIO`, `global=HALLAZGOS`.
+- Identidad incorrecta (`esperado_base=pf2_otro`) y permisos insuficientes (`pf_sin_lectura`): envoltorio exit 3 con `DETENIDO` / `ERROR: permission denied for table order_items` conservados en el log (`exit_cmd=3`).
+- Fallo de captura del log (ruta inexistente): envoltorio exit 1 aunque `psql` terminó en 0 — evidencia incompleta cuenta como fallo.
+- Parámetros ausentes y `pf2_faltante`: envoltorio exit 3 con `DETENIDO`/`NO EVALUABLE` y `exit_cmd=3` en el log.
+
+La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
+### Acreditación del paquete en PostgreSQL 18.7 (misma rama, commit documental)
+
+Sobre el paquete del SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712`, se repitió la batería completa de fixtures en un clúster PostgreSQL **18.7** desechable propio (directorio `pgdata18/data`, puerto 55433, autenticación `trust` local), con binarios oficiales EDB `postgresql-18.7-1-windows-x64-binaries.zip`. Sin tocar el clúster 17.12 del laboratorio anterior ni ningún servicio externo; datos 100% ficticios; sin staging, producción, bases externas ni R2.
+
+- **16 escenarios**, todos coincidentes con lo esperado, ejecutados a través de `run-preflight.sh` + `psql -X` sobre bases `pf18_*`:
+  - `pf18_valido`: `datos/esquema/global=LIMPIO`, exit 0; las 8 candidatas `pendiente`.
+  - `pf18_ean` / `pf18_over`: B01 / B02 `bloquea=t` → `global=HALLAZGOS`.
+  - `pf18_viol`: B03–B11 `bloquea=t` (9 checks) → `global=HALLAZGOS`.
+  - `pf18_parcial`: 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente` → `esquema=HALLAZGOS`, `global=HALLAZGOS`.
+  - `pf18_trigger`: `trg_pboi_assigned_le_ordered` `activo=f` → `2026_10_30_000004` `parcial_o_inconsistente` → `global=HALLAZGOS`.
+  - `pf18_faltante` / `pf18_duplicada`: `historica_faltante` / `duplicada` → `NO EVALUABLE`, exit 3.
+  - `pf18_sinorders` / `pf18_sintickets` / `pf18_vacio`: tabla(s) `presente=f` → `NO EVALUABLE`, exit 3.
+  - Identidad incorrecta (`esperado_base=pf18_otro`) y parámetros ausentes: `DETENIDO` antes de negocio, exit 3.
+  - Permisos insuficientes (`pf_sin_lectura`): `ERROR: permission denied for table order_items`, exit 3.
+  - Fallo al escribir el log (directorio inexistente): `psql`=0 pero `tee`=1 → envoltorio exit 1.
+- **Snapshots** `snapshot-verificacion.sql` — conteos de filas, catálogo de objetos y `last_value` de secuencias — antes/después **sólo** de la ejecución de `preflight.sql`, medidos por separado de la preparación de fixtures: idénticos en las tres bases medidas (`pf18_valido`, `pf18_migrada`, `pf18_parcial`).
+- **Base válida migrada** `pf18_migrada` (`e9af8ab` + `fixture-valido` + migrate candidato 8/8): `migrations`=39 registros, las 8 candidatas `aplicada`; el preflight posterior informa `datos/esquema/global=LIMPIO`.
+- **Informe consolidado**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/INFORME-PG18.md`, SHA256 `31a9081217cdb625867bbecbc118ba23232f698759fc11d9af3ae58c2930c590` (evidencia cruda y `COMANDOS.md` sin secretos en el mismo directorio).
+- **Clúster detenido al finalizar**: `pgdata18` (puerto 55433); el clúster PG 17.12 del laboratorio anterior (55432) quedó intacto.
+
+Esto acredita el diagnóstico en la versión observada en staging; **no** acredita recuperación integral en 18.7, no hubo diagnóstico sobre datos reales y `LIMPIO`/`HALLAZGOS` no autorizan migrar. `H-029`/`H-038` y los pendientes productivos conservan su alcance.
+
+## Sesión diagnóstico real + runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, SHA base `1768d099edf23043edde883f788395bf8179717b`. Alcance: ejecutar el paquete de preflight sobre la base de producción con autorización expresa de sólo lectura, registrar el resultado y preparar el runbook de ventana. Sin fixtures, migrate, seeders, escrituras SQL, cambios de roles, backups, workers, acceso a R2 ni modificaciones en Render/Neon; sin merge ni deploy.
+
+### Diagnóstico real aprobado
+
+- **Credenciales**: `PRODUCTION_DATABASE_URL` en `C:\Users\tomis\Documents\pallet-dr-lab.env` (el archivo previsto `pallet-prod-preflight.env` no existía; el usuario confirmó la ubicación real). La contraseña sólo existió en `PGPASSWORD` de entorno: nunca en comandos, logs ni repo.
+- **Identidad** (sonda previa sin tablas de negocio + sección 0 del paquete, los seis `esperado_*` en `ok`): base `neondb`, usuario `neondb_owner`, puerto `5432`, esquema `public` presente, `server_version` = `17.12 (82f091e)` conservado completo con el sufijo Neon. `esperado_host` = `169.254.254.254` (`host(inet_server_addr())`, proxy Neon), deliberadamente distinto del hostname de conexión `ep-wandering-smoke-aqeojm0u.c-8.us-east-1.aws.neon.tech`: la IP del proxy no identifica por sí sola una rama Neon.
+- **Sesión**: `psql -X` + `sslmode=require`, `default_transaction_read_only=on` desde el inicio, `statement_timeout=60s`/`lock_timeout=5s`, transacción `REPEATABLE READ READ ONLY`. Una sola corrida vía `run-preflight.sh`: `exit_cmd=0`, `exit_tee=0`, wrapper exit 0.
+- **Resultado**: 11/11 tablas presentes; 31 migraciones históricas sin faltantes/duplicadas/desconocidas; 8 candidatas `pendiente` con 31 objetos esperados ausentes; B01–B11 `ocurrencias=0` → `datos=LIMPIO`, `esquema=LIMPIO`, **`global=LIMPIO`**. Contexto (sólo conteos): `order_items`=21, `pallet_base_order_items`=21, `activity_logs`=26, `pallets`=1, `missing_item_requests`=1, `pending_items`=0.
+- **Evidencia**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-prod/` — `INFORME-PROD.md` SHA256 `958134aa33240a0c9566157b5bd61b6aa6cb0c985f21da04482d770877a95a3e` (hash verificado antes de incorporar conclusiones), `preflight-neondb-20261204-175441.log`, `sonda-identidad.log`, `COMANDOS.md` sin secretos; escaneo sin hallazgos.
+- **Límites**: snapshot puntual del 2026-12-04 20:54 UTC con la aplicación activa (no se pausó nada); comprobación nominal de catálogo; sin fixtures ni `snapshot-verificacion.sql`; no es recuperación productiva acreditada ni autorización para migrar. `H-029`/`H-038` y pendientes productivos conservan su alcance.
+
+### Runbook de migración
+
+Se creó `RUNBOOK-MIGRACION-PRODUCCION.md` (raíz del repo) con el procedimiento concreto y sus límites: identificación del código desplegado y del candidato separando hechos comprobados de verificaciones pendientes; orden de integración de los PR apilados (#1 → #2 → #3, los tres draft) y controles sobre el SHA final; backup de DB/objetos/configuración con cifrado, custodia separada y verificación de recuperación; coordinación de todos los escritores (web/worker/file-cleanup en un solo contenedor — `artisan down` no los detiene a todos); preflight final + `migrate --force` del entrypoint + verificación de datos/tokens/guardas/fotos/funcionamiento; transición de enlaces públicos D-006; y criterios de parada y recuperación por punto alcanzado, incluida migración parcial. Incluye la lista de decisiones que requieren respuesta (§8 del runbook): SHA/ref de release, RPO/RTO y retención, ventana y comunicación, estrategia de escritores, tipo de backup, migración manual vs. entrypoint, reenvío de enlaces y criterio go/no-go sobre `HALLAZGOS`.
+
+También se actualizaron `PLAN.md` (consolidación 2026-12-04 y próximo paso operativo) y `GUIA.md` (registro del diagnóstico real en §5 y limitaciones en §6).
+
+## Sesión documental — corrección del runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, sobre el SHA `b22973f10147000d5bb6081aa25ba989358ffadc`. Sólo se modificaron `RUNBOOK-MIGRACION-PRODUCCION.md` y `EJECUCION.md`; sin cambios de SQL, migraciones, aplicación, dependencias ni infraestructura; sin laboratorios, staging, producción, DB ni R2; sin merge ni deploy. Las correcciones se validaron contra el código del repo (`preflight.sql`, migraciones, `supervisord.conf`, `Dockerfile`, `docker-entrypoint.sh`, vendor de Laravel), los informes de evidencia existentes y documentación oficial (Cloudflare R2 S3 API compatibility, Render docs).
+
+1. **Lote incompleto vs. migración inconsistente (§7)**: se corrigió la afirmación de que una ejecución interrumpida muestra `parcial_o_inconsistente`. Cada archivo de migración corre en su propia transacción, así que un corte deja mezcla `aplicada`+`pendiente` —posiblemente con `global=LIMPIO`, porque `pendiente` es también el estado previo esperado—. Se distinguen las tres condiciones (lote incompleto, incoherencia registro/catálogo, datos bloqueantes), los estados de referencia (0 aplicadas/8 pendientes antes; 8 aplicadas/0 pendientes/0 inconsistentes/39 registros después) y la exigencia de diagnóstico y decisión de recuperación para todo estado intermedio.
+2. **CHECKs y mantenimiento (§1, §4, §5)**: los 7 CHECK se documentan como `ADD ... NOT VALID` seguido de `VALIDATE CONSTRAINT` en la misma migración (`2026_10_30_000002`), no como permanentemente no validados. `php artisan down` ya no se describe como neutro para el worker: `queue:work` sin `--force` deja de reservar jobs nuevos al detectar mantenimiento (verificado en `Worker::daemonShouldRun`), sin garantizar el fin de trabajos en curso ni detener `file-cleanup`, que no consulta mantenimiento.
+3. **Backup y evidencia (§3)**: el informe PostgreSQL del 2026-12-02 se atribuye correctamente a CBC; AES-256-GCM se referencia al ensayo conjunto autoritativo `20261203T015349Z-fe9ccbf7` preservando su motor (PostgreSQL 17.11 local) y alcance (fixture mínimo, escrituras congeladas). Conteos/secuencias quedan como controles parciales: la aceptación exige integridad y funcionamiento. PITR/branch de Neon queda como complementario, no sustituto de copias separadas ni del respaldo de objetos/configuración de `DO-DR`.
+4. **Capacidades de proveedores (§1, §3, §4)**: versionado y replicación S3 de R2 figuran como no implementadas en la documentación oficial — retirados como opciones. `HEALTHCHECK` del Dockerfile separado del `healthCheckPath` efectivo de Render (setting del servicio, no inspeccionado). Suspensión, escala a cero y secuencia de cutover quedan como pendientes de verificación para este servicio, no como hechos.
+5. **Secuencia de parada y recuperación (§4, §5, §7)**: orden explícito congelar+comprobar escritores → backup consistente → preflight final → migración → validación → reapertura. Ante fallo, control de escritores antes de restaurar (un deploy fallido puede dejar el contenedor anterior activo); restaurar un backup puede perder escrituras posteriores y exige reconciliar DB y objetos al mismo punto de recuperación.
+6. **Decisiones pendientes (§8)**: RPO/RTO, responsables y ventana siguen sin inventar; `HALLAZGOS` queda como no-go permanente y la decisión pendiente se precisó como quién investiga, autoriza la corrección y verifica el reintento.
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. Candidato inmediato: preparar, sin ejecutar, los preflights de migración sobre datos reales y su ventana de autorización; también siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
+Sin bloque autónomo asignado. El diagnóstico real sobre producción quedó ejecutado (`global=LIMPIO`, 2026-12-04) y el runbook de ventana preparado y corregido en `RUNBOOK-MIGRACION-PRODUCCION.md`; el siguiente paso es responder las decisiones de su §8 y, con autorización expresa por fase, ejecutar el preflight final y la migración. Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049, política H-009, `H-029`/`H-038` productivos y la integración de los PRs #1–#3.
 
 ## Sesiones R-02 a R-07
 
