@@ -443,6 +443,38 @@ la versión observada en staging; **no** acredita recuperación integral en
 18.7, no hubo diagnóstico sobre datos reales y ningún resultado autoriza
 migrar.
 
+Primera ejecución sobre datos reales — **diagnóstico de producción**
+(2026-12-04, paquete del SHA `1768d099edf23043edde883f788395bf8179717b`,
+autorización expresa de sólo lectura). Destino confirmado: Render
+`pallet-control`, Neon `pallet_control` rama `production`, base
+`neondb`, PostgreSQL `17.12 (82f091e)` — el valor completo de
+`server_version` **con el sufijo que devuelve Neon** se conservó
+verbatim como `esperado_version`. Conexión `psql -X` + TLS
+(`sslmode=require`), `default_transaction_read_only=on` desde el
+inicio, `statement_timeout`/`lock_timeout` acotados, una sola corrida
+vía `run-preflight.sh` con exit 0 (`exit_cmd=0`, `exit_tee=0`).
+
+- **Identidad**: los seis `esperado_*` en `ok`. `esperado_host` se fijó
+  a `host(inet_server_addr())` = `169.254.254.254` (dirección del proxy
+  Neon), **distinta** del hostname de conexión
+  `ep-wandering-smoke-aqeojm0u.c-8.us-east-1.aws.neon.tech`: la IP del
+  proxy no identifica por sí sola una rama Neon; la referencia al
+  endpoint confirmado es el hostname.
+- **Resultado**: 11/11 tablas presentes, 31 migraciones históricas
+  registradas sin anomalías, las 8 candidatas `pendiente` con sus 31
+  objetos ausentes, B01–B11 sin ocurrencias →
+  `datos=LIMPIO`, `esquema=LIMPIO`, `global=LIMPIO`.
+- **Límites del resultado**: snapshot puntual con la aplicación activa
+  (no se pausó nada); comprobación nominal de catálogo; no se
+  ejecutaron fixtures ni `snapshot-verificacion.sql` (fuera del
+  alcance autorizado); **no** es recuperación productiva acreditada ni
+  autorización para migrar — sigue siendo insumo del preflight final
+  de ventana (ver `RUNBOOK-MIGRACION-PRODUCCION.md`).
+- **Evidencia**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-prod/`
+  (`INFORME-PROD.md`, SHA256
+  `958134aa33240a0c9566157b5bd61b6aa6cb0c985f21da04482d770877a95a3e`;
+  logs y `COMANDOS.md` sin secretos; escaneo sin hallazgos).
+
 ## 6. Limitaciones
 
 - No ejecuta `migrate`, no corrige datos y no propone normalizaciones.
@@ -453,9 +485,14 @@ migrar.
   rendimiento ni cobertura de datos reales.
 - La acreditación en PostgreSQL 18.7 (versión observada en staging) quedó
   cubierta el 2026-12-03 con datos ficticios en laboratorio desechable
-  (§5, cuarta pasada). Sigue sin haber diagnóstico sobre datos reales ni
-  acreditación de recuperación integral en 18.7: si el servidor difiere de
-  una versión acreditada, revalidar antes de confiar en el preflight final.
+  (§5, cuarta pasada), y el primer diagnóstico sobre datos reales se
+  ejecutó el 2026-12-04 sobre producción Neon 17.12 con resultado
+  `global=LIMPIO` (§5, quinta entrada). Sigue sin haber acreditación de
+  recuperación integral en ninguna versión ni autorización de migración:
+  el `LIMPIO` productivo es un snapshot puntual y no sustituye el
+  preflight final de la ventana (`RUNBOOK-MIGRACION-PRODUCCION.md` §5);
+  si el servidor difiere de una versión acreditada, revalidar antes de
+  confiar en el preflight final.
 - La comprobación de identidad demuestra el destino de la sesión (base,
   rol, host, puerto, esquema, versión); no autentica al operador ni prueba
   que la base sea "la correcta" más allá de esos campos declarados.

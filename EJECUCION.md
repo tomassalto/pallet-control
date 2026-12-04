@@ -915,9 +915,28 @@ Sobre el paquete del SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712`, se repitió
 
 Esto acredita el diagnóstico en la versión observada en staging; **no** acredita recuperación integral en 18.7, no hubo diagnóstico sobre datos reales y `LIMPIO`/`HALLAZGOS` no autorizan migrar. `H-029`/`H-038` y los pendientes productivos conservan su alcance.
 
+## Sesión diagnóstico real + runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, SHA base `1768d099edf23043edde883f788395bf8179717b`. Alcance: ejecutar el paquete de preflight sobre la base de producción con autorización expresa de sólo lectura, registrar el resultado y preparar el runbook de ventana. Sin fixtures, migrate, seeders, escrituras SQL, cambios de roles, backups, workers, acceso a R2 ni modificaciones en Render/Neon; sin merge ni deploy.
+
+### Diagnóstico real aprobado
+
+- **Credenciales**: `PRODUCTION_DATABASE_URL` en `C:\Users\tomis\Documents\pallet-dr-lab.env` (el archivo previsto `pallet-prod-preflight.env` no existía; el usuario confirmó la ubicación real). La contraseña sólo existió en `PGPASSWORD` de entorno: nunca en comandos, logs ni repo.
+- **Identidad** (sonda previa sin tablas de negocio + sección 0 del paquete, los seis `esperado_*` en `ok`): base `neondb`, usuario `neondb_owner`, puerto `5432`, esquema `public` presente, `server_version` = `17.12 (82f091e)` conservado completo con el sufijo Neon. `esperado_host` = `169.254.254.254` (`host(inet_server_addr())`, proxy Neon), deliberadamente distinto del hostname de conexión `ep-wandering-smoke-aqeojm0u.c-8.us-east-1.aws.neon.tech`: la IP del proxy no identifica por sí sola una rama Neon.
+- **Sesión**: `psql -X` + `sslmode=require`, `default_transaction_read_only=on` desde el inicio, `statement_timeout=60s`/`lock_timeout=5s`, transacción `REPEATABLE READ READ ONLY`. Una sola corrida vía `run-preflight.sh`: `exit_cmd=0`, `exit_tee=0`, wrapper exit 0.
+- **Resultado**: 11/11 tablas presentes; 31 migraciones históricas sin faltantes/duplicadas/desconocidas; 8 candidatas `pendiente` con 31 objetos esperados ausentes; B01–B11 `ocurrencias=0` → `datos=LIMPIO`, `esquema=LIMPIO`, **`global=LIMPIO`**. Contexto (sólo conteos): `order_items`=21, `pallet_base_order_items`=21, `activity_logs`=26, `pallets`=1, `missing_item_requests`=1, `pending_items`=0.
+- **Evidencia**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-prod/` — `INFORME-PROD.md` SHA256 `958134aa33240a0c9566157b5bd61b6aa6cb0c985f21da04482d770877a95a3e` (hash verificado antes de incorporar conclusiones), `preflight-neondb-20261204-175441.log`, `sonda-identidad.log`, `COMANDOS.md` sin secretos; escaneo sin hallazgos.
+- **Límites**: snapshot puntual del 2026-12-04 20:54 UTC con la aplicación activa (no se pausó nada); comprobación nominal de catálogo; sin fixtures ni `snapshot-verificacion.sql`; no es recuperación productiva acreditada ni autorización para migrar. `H-029`/`H-038` y pendientes productivos conservan su alcance.
+
+### Runbook de migración
+
+Se creó `RUNBOOK-MIGRACION-PRODUCCION.md` (raíz del repo) con el procedimiento concreto y sus límites: identificación del código desplegado y del candidato separando hechos comprobados de verificaciones pendientes; orden de integración de los PR apilados (#1 → #2 → #3, los tres draft) y controles sobre el SHA final; backup de DB/objetos/configuración con cifrado, custodia separada y verificación de recuperación; coordinación de todos los escritores (web/worker/file-cleanup en un solo contenedor — `artisan down` no los detiene a todos); preflight final + `migrate --force` del entrypoint + verificación de datos/tokens/guardas/fotos/funcionamiento; transición de enlaces públicos D-006; y criterios de parada y recuperación por punto alcanzado, incluida migración parcial. Incluye la lista de decisiones que requieren respuesta (§8 del runbook): SHA/ref de release, RPO/RTO y retención, ventana y comunicación, estrategia de escritores, tipo de backup, migración manual vs. entrypoint, reenvío de enlaces y criterio go/no-go sobre `HALLAZGOS`.
+
+También se actualizaron `PLAN.md` (consolidación 2026-12-04 y próximo paso operativo) y `GUIA.md` (registro del diagnóstico real en §5 y limitaciones en §6).
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. El paquete de preflights de migración quedó preparado y validado sólo con fixtures (`pallet-backend/database/preflight/`); el siguiente paso es la ejecución autorizada del diagnóstico sobre la base que se indique y la definición de la ventana de migración (condiciones `DO-RELEASE`/`DO-DR`/`D-006` pendientes). Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
+Sin bloque autónomo asignado. El diagnóstico real sobre producción quedó ejecutado (`global=LIMPIO`, 2026-12-04) y el runbook de ventana preparado en `RUNBOOK-MIGRACION-PRODUCCION.md`; el siguiente paso es responder las decisiones de su §8 y, con autorización expresa por fase, ejecutar el preflight final y la migración. Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049, política H-009, `H-029`/`H-038` productivos y la integración de los PRs #1–#3.
 
 ## Sesiones R-02 a R-07
 
