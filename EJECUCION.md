@@ -1,6 +1,6 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-03
+**Última actualización:** 2026-12-04
 **Entrada obligatoria:** `ROUTER.md`
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -934,9 +934,20 @@ Se creó `RUNBOOK-MIGRACION-PRODUCCION.md` (raíz del repo) con el procedimiento
 
 También se actualizaron `PLAN.md` (consolidación 2026-12-04 y próximo paso operativo) y `GUIA.md` (registro del diagnóstico real en §5 y limitaciones en §6).
 
+## Sesión documental — corrección del runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, sobre el SHA `b22973f10147000d5bb6081aa25ba989358ffadc`. Sólo se modificaron `RUNBOOK-MIGRACION-PRODUCCION.md` y `EJECUCION.md`; sin cambios de SQL, migraciones, aplicación, dependencias ni infraestructura; sin laboratorios, staging, producción, DB ni R2; sin merge ni deploy. Las correcciones se validaron contra el código del repo (`preflight.sql`, migraciones, `supervisord.conf`, `Dockerfile`, `docker-entrypoint.sh`, vendor de Laravel), los informes de evidencia existentes y documentación oficial (Cloudflare R2 S3 API compatibility, Render docs).
+
+1. **Lote incompleto vs. migración inconsistente (§7)**: se corrigió la afirmación de que una ejecución interrumpida muestra `parcial_o_inconsistente`. Cada archivo de migración corre en su propia transacción, así que un corte deja mezcla `aplicada`+`pendiente` —posiblemente con `global=LIMPIO`, porque `pendiente` es también el estado previo esperado—. Se distinguen las tres condiciones (lote incompleto, incoherencia registro/catálogo, datos bloqueantes), los estados de referencia (0 aplicadas/8 pendientes antes; 8 aplicadas/0 pendientes/0 inconsistentes/39 registros después) y la exigencia de diagnóstico y decisión de recuperación para todo estado intermedio.
+2. **CHECKs y mantenimiento (§1, §4, §5)**: los 7 CHECK se documentan como `ADD ... NOT VALID` seguido de `VALIDATE CONSTRAINT` en la misma migración (`2026_10_30_000002`), no como permanentemente no validados. `php artisan down` ya no se describe como neutro para el worker: `queue:work` sin `--force` deja de reservar jobs nuevos al detectar mantenimiento (verificado en `Worker::daemonShouldRun`), sin garantizar el fin de trabajos en curso ni detener `file-cleanup`, que no consulta mantenimiento.
+3. **Backup y evidencia (§3)**: el informe PostgreSQL del 2026-12-02 se atribuye correctamente a CBC; AES-256-GCM se referencia al ensayo conjunto autoritativo `20261203T015349Z-fe9ccbf7` preservando su motor (PostgreSQL 17.11 local) y alcance (fixture mínimo, escrituras congeladas). Conteos/secuencias quedan como controles parciales: la aceptación exige integridad y funcionamiento. PITR/branch de Neon queda como complementario, no sustituto de copias separadas ni del respaldo de objetos/configuración de `DO-DR`.
+4. **Capacidades de proveedores (§1, §3, §4)**: versionado y replicación S3 de R2 figuran como no implementadas en la documentación oficial — retirados como opciones. `HEALTHCHECK` del Dockerfile separado del `healthCheckPath` efectivo de Render (setting del servicio, no inspeccionado). Suspensión, escala a cero y secuencia de cutover quedan como pendientes de verificación para este servicio, no como hechos.
+5. **Secuencia de parada y recuperación (§4, §5, §7)**: orden explícito congelar+comprobar escritores → backup consistente → preflight final → migración → validación → reapertura. Ante fallo, control de escritores antes de restaurar (un deploy fallido puede dejar el contenedor anterior activo); restaurar un backup puede perder escrituras posteriores y exige reconciliar DB y objetos al mismo punto de recuperación.
+6. **Decisiones pendientes (§8)**: RPO/RTO, responsables y ventana siguen sin inventar; `HALLAZGOS` queda como no-go permanente y la decisión pendiente se precisó como quién investiga, autoriza la corrección y verifica el reintento.
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. El diagnóstico real sobre producción quedó ejecutado (`global=LIMPIO`, 2026-12-04) y el runbook de ventana preparado en `RUNBOOK-MIGRACION-PRODUCCION.md`; el siguiente paso es responder las decisiones de su §8 y, con autorización expresa por fase, ejecutar el preflight final y la migración. Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049, política H-009, `H-029`/`H-038` productivos y la integración de los PRs #1–#3.
+Sin bloque autónomo asignado. El diagnóstico real sobre producción quedó ejecutado (`global=LIMPIO`, 2026-12-04) y el runbook de ventana preparado y corregido en `RUNBOOK-MIGRACION-PRODUCCION.md`; el siguiente paso es responder las decisiones de su §8 y, con autorización expresa por fase, ejecutar el preflight final y la migración. Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049, política H-009, `H-029`/`H-038` productivos y la integración de los PRs #1–#3.
 
 ## Sesiones R-02 a R-07
 
