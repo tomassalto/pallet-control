@@ -87,11 +87,11 @@ que el comando de apertura funciona y que se cargó esa ruta.
 
 Este cambio no cambia la cuenta de Devin ni reglas GitHub. El check
 `project-consistency` queda reservado a `pull_request` para no duplicar runs con
-el mismo nombre; la detección de una omisión de cobertura ya se acreditó en un PR
-desechable cerrado sin merge. Eso demuestra detección, no bloqueo: la protección
-sigue pendiente. Configurar checks requeridos donde corresponda (DO-CI),
-conservar los checks existentes de Backend CI y verificar en la protección qué
-run `project-consistency` exige. No activar despliegues por hacerlo.
+el mismo nombre; la detección de una omisión de cobertura se acreditó en PR #5 y
+el bloqueo efectivo en PR #6 contra `codex/migration-preflight-plan`, ambos
+cerrados sin merge. La protección quedó activa sólo en esa rama mediante el
+ruleset `pallet-control-stack-ci`; no cubre `codex/**` ni `master`. Integración,
+merge y despliegue siguen pendientes; no activar despliegues por hacerlo.
 
 Fuentes de integración: [AGENTS en Devin](https://docs.devin.ai/onboard-devin/agents-md),
 [skills de Devin](https://docs.devin.ai/product-guides/skills),

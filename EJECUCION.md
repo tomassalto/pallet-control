@@ -1076,3 +1076,35 @@ bloqueo de merge.
 resultado del PR desechable y CI del HEAD final en la evidencia del bloque.
 Protección de rama y check requerido siguen pendientes; el CI verde ya verificado
 sobre `9a809a2` es histórico y no se atribuye al HEAD corregido.
+
+---
+
+## 2026-12-07 — Protección efectiva del stack y estado documental (D-034)
+
+**Alcance:** activar/verificar protección sólo en `codex/migration-preflight-plan`,
+actualizar PLAN/PR #4 y registrar evidencia; sin merge, deploy ni otros patrones.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`7ea9cace0c3cad6a14609eca9505d2db5ff41633`. Registro:
+[docs/bloques/2026-12-07-proteccion-stack-ci.json](docs/bloques/2026-12-07-proteccion-stack-ci.json);
+evidencia: [docs/evidencia/2026-12-07-proteccion-stack-ci.json](docs/evidencia/2026-12-07-proteccion-stack-ci.json).
+
+**Regla efectiva:** ruleset `pallet-control-stack-ci` (id 28945404), enforcement
+active, sólo `refs/heads/codex/migration-preflight-plan`. Exige checks
+`project-consistency`, `ci`, `postgres-concurrency` y `container-security` con
+`integration_id` 15368 (GitHub Actions verificado en los check runs), rama
+actualizada (`strict_required_status_checks_policy`), PR sin aprobaciones
+obligatorias (`required_approving_review_count: 0`), sin force-push ni eliminación
+y restricciones también para admin (sin bypass actors). No se tocaron `codex/**`
+ni `master`; no había reglas previas que preservar.
+
+**Verificación:** lectura posterior del ruleset y `rules/branches` confirma las
+cuatro reglas. PR desechable #6 (no draft) contra la rama protegida con
+`proteccion-fallo-sin-cobertura.txt` sin cobertura: `project-consistency` falló
+por omisión concreta y `mergeable_state=blocked` con draft=false, atribuible a la
+protección; cerrado sin merge. Distingue configuración, detección (PR #5) y
+bloqueo efectivo (PR #6).
+
+**Documentación:** PLAN refleja publicación, CI remoto y detección acreditados con
+protección efectiva e integración pendientes; PR #4 corregido a gate sólo
+`pull_request` fail-closed y prueba negativa realizada. CI del HEAD final de este
+bloque se verifica tras publicar y no se registra como commit adicional.

@@ -4,10 +4,13 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-07 · bloque de continuidad D-034 (hora real en su registro).
-**Trabajo actual:** contrato de sesiones, contexto selectivo y control mecánico
-preparados y verificados localmente en `codex/project-context-guardrails`, desde
-`88d7136adb054e00dff6953d2a545f56de47a051`. Integración y CI remoto pendientes.
+**Actualización:** 2026-12-07 · continuidad D-034 y protección del stack (horas en registros).
+**Trabajo actual:** PR #4 `codex/project-context-guardrails` → `codex/migration-preflight-plan`
+publicado en borrador desde `88d7136adb054e00dff6953d2a545f56de47a051`; gate
+`project-consistency` sólo `pull_request` fail-closed, CI remoto verde en
+`7ea9cace0c3cad6a14609eca9505d2db5ff41633` y detección negativa acreditada (PR #5/#6).
+Protección efectiva configurada sólo en `codex/migration-preflight-plan`; integración
+y merge siguen pendientes.
 **Candidato:** siete rebanadas y red de seguridad cerradas en la pila; frontend
 Vitest y CI existentes. H-050/H-052 cerrados en candidato; H-020/H-049 y las fases
 3–6 conservan sus pendientes. No confundir corrección en candidato con despliegue.
@@ -24,15 +27,15 @@ acreditados en staging. No acreditan migración ni recuperación productivas.
 previo: 13 objetos, 1 referenciado en las tres tablas consultadas; los otros 12 se
 preservan sin reinsertarlos ni considerarlos descartables. Seleccionados Drive
 privado para sobres y gestor de contraseñas para claves; sin copias reales aún.
-**Siguiente paso:** revisar/publicar esta rama y verificar CI exacto, integrar el
-contrato en las ramas de trabajo y probar una sesión nueva. Después, preparar la
-ventana según runbook con autorización por alcance: configuración y APP_KEY,
-destinos privados, congelamiento real, backup/restauración y custodia fuera del
-fallo principal. RPO/RTO, retención, ventana y release final siguen por definir.
+**Siguiente paso:** integrar PR #4 cuando se decida merge (la protección ya exige
+checks), probar apertura/cierre en sesión nueva y preparar la ventana según runbook
+con autorización por alcance: configuración y APP_KEY, destinos privados,
+congelamiento real, backup/restauración y custodia fuera del fallo principal.
+RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
-GAP-RETENTION bloquea borrados/archivados de negocio. Branch protection del nuevo
-gate y elección del modelo en Devin no se cambiaron.
+GAP-RETENTION bloquea borrados/archivados de negocio. La protección del stack quedó
+activa en `codex/migration-preflight-plan`; la elección del modelo en Devin no se cambió.
 <!-- ESTADO-ACTUAL:FIN -->
 
 Historia del encabezado anterior: [PLAN al 2026-12-04](docs/historico/PLAN-20261204.md).

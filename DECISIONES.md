@@ -1030,8 +1030,10 @@ y nunca reduce el control a estructura; el mismo día se reservó el check a PR
 para evitar runs duplicados push/PR. CI valida estructura, referencias, hashes y
 algunas contradicciones concretas; no acredita veracidad ni aplicación semántica.
 DO-CI exige además comprobar CI remoto sobre el SHA exacto y protección efectiva.
-La evidencia remota sobre `9a809a2` y el fallo intencional posterior están en
-`docs/evidencia/`; no se atribuyen al HEAD corregido ni equivalen a merge bloqueado.
+La evidencia remota sobre `9a809a2`, la detección en PR #5 y el bloqueo efectivo en
+PR #6 están en `docs/evidencia/`; la protección quedó activa sólo en
+`codex/migration-preflight-plan` (ruleset `pallet-control-stack-ci`). No se
+atribuye el CI histórico a HEADs posteriores ni se declara integración hecha.
 
 **Trade-off:** un registro por bloque añade mantenimiento, pero permite detectar
 omisiones sin cargar todo el historial. Puede ampliarse durante el mismo bloque;
