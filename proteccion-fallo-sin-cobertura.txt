@@ -1,0 +1,1 @@
+Archivo ficticio para probar bloqueo de proteccion sin cobertura de cierre.
