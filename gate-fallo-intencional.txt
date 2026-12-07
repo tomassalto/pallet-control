@@ -1,0 +1,1 @@
+Archivo ficticio para probar que project-consistency detecta cambios sin cobertura de cierre.
