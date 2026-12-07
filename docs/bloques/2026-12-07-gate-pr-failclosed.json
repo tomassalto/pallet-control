@@ -4,9 +4,9 @@
   "alcance": "Ajuste de workflow/docs del gate D-034, validación local, PR desechable de omisión y publicación en PR #4; sin protección de rama, merge ni operaciones de servicios.",
   "base_sha": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
   "inicio": "2026-12-07T12:01:02-03:00",
-  "cierre": "2026-12-07T12:03:30-03:00",
+  "cierre": "2026-12-07T12:07:30-03:00",
   "zona": "America/Argentina/Buenos_Aires",
-  "estado": "implementado",
+  "estado": "verificado",
   "desplegado": false,
   "archivos": [
     ".github/workflows/project-consistency.yml",
@@ -60,7 +60,7 @@
     {
       "comando": "node --test tools/tests/coherencia.test.mjs",
       "resultado": "ok",
-      "detalle": "Tests del contrato sin cambios de comportamiento del verificador."
+      "detalle": "11/11 tests; verificador sin cambios de comportamiento."
     },
     {
       "comando": "node tools/verificar-coherencia.mjs --base 9a809a2bf3a41e81782a25e7f41cf904e5463a22",
@@ -78,9 +78,9 @@
       "detalle": "Sin errores de whitespace en el árbol de trabajo."
     },
     {
-      "comando": "PR desechable con archivo ficticio sin cobertura de cierre",
-      "resultado": "pendiente",
-      "detalle": "Debe fallar project-consistency por omisión concreta; evidencia y cierre sin merge al finalizar el bloque."
+      "comando": "PR desechable #5 con gate-fallo-intencional.txt sin cobertura de cierre",
+      "resultado": "ok",
+      "detalle": "project-consistency falló como se esperaba: 'Cambio sin registro de cierre nuevo o actualizado' y 'Cambio sin cobertura de cierre: gate-fallo-intencional.txt'; PR cerrado sin merge. Check run 146735436087 / run 47849883029."
     }
   ],
   "evidencias": [
@@ -91,5 +91,5 @@
       "alcance": "Gates locales, CI histórico de 9a809a2 y fallo intencional del gate; no protección de rama."
     }
   ],
-  "siguiente_paso": "Ejecutar el PR desechable de omisión, incorporar su evidencia, publicar la corrección en PR #4 y verificar checks del HEAD final. Después proponer ramas/checks requeridos sin cambiar protecciones."
+  "siguiente_paso": "Verificar checks del HEAD final en PR #4 y entregar propuesta concreta de ramas/checks requeridos; protección de rama sigue pendiente y no se modificó."
 }
