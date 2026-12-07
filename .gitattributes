@@ -1,0 +1,4 @@
+# Preservar bytes y hashes del paquete aprobado, incluidos sus CRLF originales.
+tools/backup-produccion/** -text whitespace=cr-at-eol
+# Una línea de comentario del original aprobado tiene espacio final: preservar hash.
+tools/backup-produccion/scripts/psql-readonly.php whitespace=cr-at-eol,-blank-at-eol

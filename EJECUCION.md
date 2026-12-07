@@ -1,7 +1,9 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-04
+**Última actualización:** 2026-12-07
 **Entrada obligatoria:** `ROUTER.md`
+**Último bloque:** [continuidad D-034](docs/bloques/2026-12-07-contexto-continuidad.json).
+Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
 
@@ -989,3 +991,60 @@ Seguir `DO-*`, `SEC-*` y `QA-*` indicados por router. Ninguna migración a VPS, 
 5. Confirmar que no se introdujo teoría fuera de las biblias.
 
 Frenar si se toca alcance no autorizado, se cambia un test para aceptar un bug, se propone reescritura sin evidencia o se citan mejoras de performance no medidas.
+
+---
+
+## 2026-12-07 — Continuidad, consolidación y herramientas versionadas (D-034)
+
+**Alcance:** configuración local del procedimiento de trabajo y CI; no ventana.
+**Rama:** codex/project-context-guardrails desde
+88d7136adb054e00dff6953d2a545f56de47a051, en worktree aislado. Se conserva el
+AGENTS modificado previamente en el workspace original performance/backend-baseline.
+Hora real y detalle de cierre: [registro del bloque](docs/bloques/2026-12-07-contexto-continuidad.json).
+
+**Entregado:** AGENTS permanente, skill portable, comando de apertura selectiva,
+verificador con tests negativos, workflow sin secretos y lint PHP en CI existente.
+PLAN separa candidato/producción y pendientes; ROADMAP pasa a índice conservando
+su texto anterior. No se reescriben cinco biblias ni se duplica teoría. Se corrigen
+runner frontend y reset en AGENTS y entradas ya resueltas de la tabla de tooling;
+H-031 conserva evidencia histórica de CI y no acredita el nuevo check remoto.
+
+**Consolidación de informes y confirmaciones previas del usuario:** Render master
+Live e9af8ab, Docker Free, Dockerfile raíz, healthCheckPath vacío; env r2/bucket
+pallet-control, reset false, IMPORT_BULTO ausente. Auto-deploy Off y servicio
+WhatsApp suspendido según confirmación del usuario; Telegram elegido. No hubo
+inspección nueva de consola/runtime, DB ni R2 en este bloque. Es evidencia nominal
+fechada, no demuestra congelamiento ni persistencia ante un nuevo redeploy.
+
+Inventario anterior: 13 objetos / 10.663.806 bytes, 1 referencia en las tres tablas
+consultadas / 45.752 bytes, 12 sin referencia en ese alcance. No son descartables.
+Informe externo EVIDENCIA-RESUMEN.json:
+C:/Users/tomis/Documents/pallet-prod-r2-inventory-20261205T002805Z/,
+SHA256 5d90d4e61b0be8948987df022518ff08cfc7ba48b25d275ab8124d4467882ab9,
+según entrega previa; no recalculado en esta consolidación ni repetida la consulta.
+Preflight productivo del 2026-12-04: LIMPIO puntual con app activa, no autorización.
+Se conserva su evidencia en las entradas anteriores.
+
+**Paquete:** 23 archivos importados desde pallet-prod-backup-prep más su manifiesto,
+SHA256 f78b9cecefeed16554facc0b5ad35711ba5722742b18d9c689c88c5eaf0c6195,
+recalculado aquí y 23/23 hashes coincidentes. Sólo fuente, procedimiento, ejemplos
+ficticios y mocks; se conserva su informe saneado. No se importan credenciales,
+claves, fotos, dumps, exports ni runs. Lint PHP 8.4.27 sin cargar extensiones (-n):
+17 PHP correctos. Los ensayos funcionales del paquete son evidencia heredada,
+no reejecutada aquí. No hay WINDOW_OK real ni WINDOW_OK_VALIDACION integral nuevo.
+
+**Custodia elegida, no ejecutada:** Drive privado para sobres cifrados y manifiestos
+saneados; gestor de contraseñas para claves fuera de Drive. La carpeta creada en
+la preparación anterior es Pallet Control - Backups cifrados (ID
+1TAaKeiYnil3yRwvAdXozkpg0JMnC_oGz); no se inspeccionó ni cargó ningún archivo aquí.
+RPO/RTO, retención, configuración recuperable/APP_KEY, destinos privados y atestación
+real siguen pendientes. H-029/H-038 y GAP-RETENTION no se cierran por esta sesión.
+
+**Validación local y limitaciones:** ver registro; Node local 24.19.0, workflow
+preparado para Node 22.23.5. Tests/gate no prueban cumplimiento semántico total.
+CI remoto, publicación e integración de esta rama, check requerido y primera
+sesión nueva quedan pendientes; no se cambia cuenta/modelo en Devin ni servicios.
+
+**Próxima sesión:** revisar/publicar rama, ejecutar CI sobre HEAD exacto y decidir
+integración del contrato; comprobar apertura/cierre en sesión nueva antes de
+retomar preparación de ventana del runbook. No desplegar por adoptar este contrato.

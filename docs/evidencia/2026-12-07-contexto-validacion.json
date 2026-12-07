@@ -1,0 +1,155 @@
+{
+  "alcance": "Validación local del contrato; sin integración remota ni ejecución de operaciones de backup",
+  "observado_utc": "2026-12-07T14:28:54.063Z",
+  "node": "v24.19.0",
+  "php": "PHP 8.4.27 (cli) (built: Oct 20 2026 04:19:45) (NTS Visual C++ 2022 x64)",
+  "tests": {
+    "exit": 0,
+    "stdout": "TAP version 13\n# Subtest: acepta cierre completo y no impacto documental justificado\nok 1 - acepta cierre completo y no impacto documental justificado\n  ---\n  duration_ms: 45.8975\n  type: 'test'\n  ...\n# Subtest: rechaza ID normativo inexistente en router y propietario incorrecto\nok 2 - rechaza ID normativo inexistente en router y propietario incorrecto\n  ---\n  duration_ms: 30.1014\n  type: 'test'\n  ...\n# Subtest: detecta contradicción concreta del runner frontend\nok 3 - detecta contradicción concreta del runner frontend\n  ---\n  duration_ms: 27.4402\n  type: 'test'\n  ...\n# Subtest: rechaza cronología invertida, fechas imposibles y horas sin offset\nok 4 - rechaza cronología invertida, fechas imposibles y horas sin offset\n  ---\n  duration_ms: 24.246\n  type: 'test'\n  ...\n# Subtest: rechaza cambio sin cierre en diff y archivo no cubierto\nok 5 - rechaza cambio sin cierre en diff y archivo no cubierto\n  ---\n  duration_ms: 36.6846\n  type: 'test'\n  ...\n# Subtest: rechaza evidencia ausente y hash externo mal formado\nok 6 - rechaza evidencia ausente y hash externo mal formado\n  ---\n  duration_ms: 29.1599\n  type: 'test'\n  ...\n# Subtest: no permite verificado con fallos y exige excepción completa\nok 7 - no permite verificado con fallos y exige excepción completa\n  ---\n  duration_ms: 35.3722\n  type: 'test'\n  ...\n# Subtest: un hash de importación alterado falla\nok 8 - un hash de importación alterado falla\n  ---\n  duration_ms: 76.1298\n  type: 'test'\n  ...\n# Subtest: enlaces locales deben existir y permanecer dentro del repo\nok 9 - enlaces locales deben existir y permanecer dentro del repo\n  ---\n  duration_ms: 33.8159\n  type: 'test'\n  ...\n# Subtest: fecha global explícita se hereda, fecha ausente se rechaza\nok 10 - fecha global explícita se hereda, fecha ausente se rechaza\n  ---\n  duration_ms: 32.4462\n  type: 'test'\n  ...\n# Subtest: diff Git incluye cambios sin stage, nuevos, borrados y nombres con espacios\nok 11 - diff Git incluye cambios sin stage, nuevos, borrados y nombres con espacios\n  ---\n  duration_ms: 637.5235\n  type: 'test'\n  ...\n1..11\n# tests 11\n# suites 0\n# pass 11\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0\n# duration_ms 1105.0844\n",
+    "stderr": ""
+  },
+  "php_syntax": [
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\backup-common.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\backup-common.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\config-backup-encrypt.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\config-backup-encrypt.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\db-path-manifest.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\db-path-manifest.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\db-readonly-inventory.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\db-readonly-inventory.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\functional-acceptance.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\functional-acceptance.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\pg-backup-encrypt.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\pg-backup-encrypt.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\psql-readonly.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\psql-readonly.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\r2-bucket-backup.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\r2-bucket-backup.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\r2-head-debug.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\r2-head-debug.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\r2-inventory.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\r2-inventory.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\r2-object-backup.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\r2-object-backup.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\restore-rehearsal.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\restore-rehearsal.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\run-window.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\run-window.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\verify-bucket-backup.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\verify-bucket-backup.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\scripts\\writers-check.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\scripts\\writers-check.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\validation\\make-object-run.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\validation\\make-object-run.php\n",
+      "stderr": ""
+    },
+    {
+      "ruta": "tools\\backup-produccion\\validation\\mock-r2-s3.php",
+      "exit": 0,
+      "stdout": "No syntax errors detected in tools\\backup-produccion\\validation\\mock-r2-s3.php\n",
+      "stderr": ""
+    }
+  ],
+  "contexto": {
+    "positivo_exit": 0,
+    "ids_leidos": [
+      "DO-CI",
+      "QA-GATE"
+    ],
+    "desconocido_exit": 1,
+    "desconocido_stderr": "Norma desconocida: DO-INEXISTENTE"
+  },
+  "fuentes_sha256": {
+    "AGENTS.md": "a18dd06e51a1344eb8aa94f99c01decc6cc7c508505cbd8210f44bc4c33ca90a",
+    "ROUTER.md": "246d5dee7cc8cd36c6ac8288557e76bf3e9a4893c0152c6c4002f578e7d874f4",
+    ".agents/skills/pallet-bloques/SKILL.md": "3d1b7fccb42fce8567996857a2ebcb3d638546f8cc80116c8f64e0f217dd78db",
+    "tools/contexto-proyecto.mjs": "8cfdcb990e778cb36b85a85c78176d03bee418c8c17fcc4932197d6f59a6e0c1",
+    "tools/verificar-coherencia.mjs": "396f5601512d789f3d7703b7a7f37d2c96406d6cbe45a76425b71f8b3203ee73",
+    "tools/tests/coherencia.test.mjs": "42b83bd622c3d92d1fae21feff677c28d4764b3f9d28c9f4cc26da3a7714c239",
+    ".github/workflows/project-consistency.yml": "a96dc79cd9098eed96b730756b744aef39bff14cece9346a91ebb583aaea8def",
+    ".github/workflows/backend-ci.yml": "37622e7d1fdf3d8a0109dd07fc7e7b31fae62718e429f3a7ea1110663f9afc6a"
+  },
+  "limites": [
+    "quick_validate.py no ejecutado: Python no localizado; frontmatter de esta skill y sus enlaces comprobados con Node.",
+    "Node local 24.19.0; Node 22.23.5 del workflow pendiente de ejecución remota.",
+    "Sintaxis/proveniencia de 17 PHP importados; no repetición de ensayos funcionales previos.",
+    "GitHub check requerido y configuración de cuenta Devin no modificados."
+  ],
+  "coherencia": {
+    "exit": 0,
+    "stdout": "Coherencia mecánica OK. La aplicación semántica y el estado remoto requieren revisión/evidencia.",
+    "alcance": "Control contra base 88d7136 y cobertura completa del diff local"
+  },
+  "revision_final": {
+    "observado_utc": "2026-12-07T14:31:30.424Z",
+    "git_diff_cached_check_exit": 0,
+    "blobs_importados_identicos": 23,
+    "escaneo_acotado": {
+      "archivos": 46,
+      "coincidencias": 0,
+      "patrones": "contraseñas Neon con prefijo, Access Key AWS clásico, claves privadas PEM y URI PostgreSQL con contraseña"
+    }
+  }
+}

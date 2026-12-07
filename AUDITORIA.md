@@ -1202,7 +1202,7 @@ Severidad:   🟠 alto · Categoría: calidad / proceso
 Ubicación:   sin .github/workflows propio del proyecto
 Referencia:  `DO-CI`, `QA-GATE`
 ```
-**Estado:** ✅ resuelto en `e431642` — GitHub Actions ejecuta Pint, PHPStan, PHPUnit y `composer audit`; falta validar el primer run remoto.
+**Estado:** ✅ implementado en `e431642`; runs posteriores registrados en EJECUCION acreditan el CI existente (incluido 47428636508 sobre 88d7136 según la entrega previa). La espera del primer run quedó superada. El nuevo gate de continuidad D-034 aún requiere validación remota y protección efectiva.
 
 #### H-032 — `pallet-frontend/.env` trackeado en git
 ```
@@ -1304,3 +1304,16 @@ Con 120 registros sobre SQLite local, el escenario reproducible pasó de 120 a 2
 | _(pendiente — correr `benchmarks/k6-hot-endpoints.js`)_ | | | | |
 
 **Cómo se mide:** ver `benchmarks/README.md`.
+
+---
+
+## Consolidación documental 2026-12-07 — D-034
+
+Se corrigen instrucciones desactualizadas y la espera histórica del primer run de
+H-031. Runner Vitest existe (D-023); RESET_ON_STARTUP fue retirado del candidato
+(D-011), mientras el código desplegado viejo conserva otro alcance. No se realizó
+una nueva auditoría funcional/productiva ni se reabrieron hallazgos cerrados.
+H-029: env/bucket productivos aportados por el usuario son evidencia favorable,
+no prueba de persistencia ante redeploy; sigue abierto en ese alcance. H-038
+sigue requiriendo la decisión sobre Nixpacks aunque Docker esté confirmado.
+Evidencia y límites: EJECUCION y docs/bloques/2026-12-07-contexto-continuidad.json.

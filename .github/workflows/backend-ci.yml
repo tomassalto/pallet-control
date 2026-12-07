@@ -33,6 +33,10 @@ jobs:
             pallet-backend/package-lock.json
             pallet-frontend/package-lock.json
 
+      - name: Syntax check backup tooling (sin ejecutar operaciones)
+        shell: bash
+        run: find ../tools/backup-produccion -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
+
       - name: Cache Composer dependencies
         uses: actions/cache@v4
         with:
