@@ -1,0 +1,10 @@
+{
+  "attestation_version": 1,
+  "service": "pallet-control",
+  "platform": "render",
+  "action": "suspend",
+  "attested_by": "<operador>",
+  "attested_at_utc": "<ISO-8601 UTC del momento de la suspensión>",
+  "writers_confirmed_stopped": true,
+  "observed_state": "<qué se observó en el dashboard/consola: servicio Suspended, contenedor detenido, workers parados — sin secretos>"
+}

@@ -1,21 +1,50 @@
 # 🗺️ PLAN — Pallet Control
 
-> **Qué es esto:** el backlog vivo. Qué falta, en qué orden, y en qué estado está cada cosa.
-> **Se actualiza:** en cada sesión de trabajo. Es lo primero que lee la IA para saber dónde estamos.
-> **Referencia a teoría:** con `§`, nunca copiando texto de las biblias. El detalle de cada hallazgo vive en `AUDITORIA.md` (`H-XXX`) — acá solo se prioriza y se ordena el trabajo.
+Única fuente de prioridad y estado actual. Teoría: ROUTER y biblias; evidencia:
+AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
-**Última actualización:** 2026-12-04
-**Rama integradora:** `modernizacion/base`
-**Entrada obligatoria:** `ROUTER.md`
-**Trabajo actual:** subidas con compensación (`D-017`) y borrados de fotos/tickets/pallets/bases con intención durable, job post-commit y barrido supervisado (`D-018`); `H-011`/`H-017` resueltos para los flujos auditados. Colas y limpieza operables con estado, alerta por antigüedad y fallos terminales auditados (`D-019`). Invariante agregada asignado ≤ pedido protegida en base para todo escritor (`H-006`, `D-020`). Atribución de creación de pallets y diagnóstico del índice de auditoría (`H-014`/`H-016`, `D-021`). Contrato único de validación de subidas de fotos (`H-020` parcial, `D-022`). Runner de tests frontend con Vitest/jsdom/Testing Library integrado a CI (`D-023`). Flujos críticos frontend caracterizados; polling OCR acotado, cache privada limpiada al cerrar sesión y 401 de login corregido (`D-024`). Conflictos de estado restantes normalizados a `409` (`H-023`/`H-027`, `D-025`). Auditoría posterior: un `401` autenticado cierra la sesión completa desde `AuthProvider` (`H-043`, revisión de `D-024`) y el import ya no elimina ítems ausentes con asignaciones (`H-044`, revisión de `D-020`). Finalizar y reabrir tienen una autoridad transaccional única con locks ordenados, re-evaluación y efectos post-commit (`H-045`, `D-026`); el `PATCH` de estado sin reglas se cerró (`H-046`, `D-031`). Pedidos y pallets `done` son inmutables para todo escritor directo e indirecto hasta la reapertura auditada; se agregó `POST /orders/{order}/reopen` y `DomainConflictException` para conflictos dentro de subidas (`H-046`, `D-031`). Ciclo de vida completo de las intenciones de borrado: reclamo por lease, intentos sin pérdidas, retención de 30 días y purga manual auditada con dry-run (`H-047`, `D-027`). `pallet:archive` ya no está programado y pasó a ser un inventario de sólo lectura; su borrado queda bloqueado por `GAP-RETENTION` (`H-048`, `D-028`). Validación de pendientes migrada a Form Requests sin cambio de contrato (`H-020` parcial); la caracterización reveló `H-049` y `H-050`. `H-029` tiene evidencia favorable en staging, pero producción sigue pendiente; `H-038` permanece abierto hasta resolver formalmente la vigencia de Nixpacks. Baseline transversal de los 5 endpoints calientes guardado sin N+1 medible (`benchmarks/results/2026-11-02-backend-baseline.md`); hot path recomendado: `GET /api/v1/orders`. `H-050` quedó **parcial** tras la auditoría de bindings del 2026-11-05: reglas `exists` tipadas con `bail`+`integer` y bindings de `{pendingItem}`, `{user}` y `{missingItemRequest}` corregidos con el trait común `RejectsInvalidIntegerRouteBindings` (`D-033`, familia admin en `hardening/admin-bigint-route-bindings`); las familias order/pallet, ticket/photo, pallet-base y las 5 resoluciones manuales `{base}`/`{photo}` de fotos y anotaciones también quedaron corregidas con el mismo trait (`hardening/*-bigint-route-bindings`, `hardening/manual-photo-bigint-parameters`). Quedan 2 bindings implícitos (`{customer}`, `{item}`) y el `{id}` int de admin storage (`TypeError` en ambos motores); corrección por familias en `AUDITORIA.md` (bajo `H-020`). Hallazgo nuevo `H-052`: rutas de verificación de email hacia métodos inexistentes. Las solicitudes de faltantes migraron sus tres operaciones a Form Requests conservando la precedencia `404` del token público y la atomicidad de la revisión (`H-020` parcial). `OrderController::attachPallet` migró a `AttachPalletToOrderRequest` con `bail`+`integer`+`exists` y sin cambio de contrato observable (`H-020`/`H-050` parciales). La PWA ya no persiste respuestas autenticadas ni evidencia en caches reutilizables entre sesiones: `runtimeCaching` retirado y purga de caches legacy por nombre en arranque, logout, `401` y cambio de sesión (`H-051`, `D-030`); `GAP-OFFLINE` sigue abierto y no hay fallback offline de datos de negocio. Los 8 advisories Symfony publicados el 2026-11-04 quedaron parchados con actualización mínima del lockfile (`7.4.23`/`8.1.11`, sin ignores; `H-042`, detalle y alcanzabilidad en `AUDITORIA.md`). `H-050` quedó cerrado con el `{id}` de admin storage bajo `normalizeRouteId` (`hardening/admin-storage-id-validation`). `H-052` quedó cerrado retirando las rutas muertas de verificación de email junto con su andamiaje (`hardening/remove-dead-email-verification`); `H-004` se cerró como duplicado.
+<!-- ESTADO-ACTUAL:INICIO -->
+**Actualización:** 2026-12-07 · continuidad D-034 y protección del stack (horas en registros).
+**Trabajo actual:** PR #4 `codex/project-context-guardrails` → `codex/migration-preflight-plan`
+publicado en borrador; gate `project-consistency` sólo `pull_request` fail-closed,
+CI remoto verde en `7ea9cace0c3cad6a14609eca9505d2db5ff41633` y detección negativa
+acreditada (PR #5/#6). Protección efectiva configurada sólo en
+`codex/migration-preflight-plan`. Registro de integración
+[2026-12-07-integracion-preflight](docs/bloques/2026-12-07-integracion-preflight.json)
+preparado: cubre los 15 archivos de `database/preflight/` del PR #3 (anteriores a
+D-034) con inventario, blobs idénticos a los SHAs acreditados y evidencia histórica
+acotada; merge aún no realizado.
+**Candidato:** siete rebanadas y red de seguridad cerradas en la pila; frontend
+Vitest y CI existentes. H-050/H-052 cerrados en candidato; H-020/H-049 y las fases
+3–6 conservan sus pendientes. No confundir corrección en candidato con despliegue.
+**Producción conocida:** Render pallet-control, Docker Free, master Live e9af8ab;
+Neon neondb PG 17.12 (82f091e); R2 pallet-control. Auto-deploy Off y bot WhatsApp
+suspendido: confirmaciones del usuario, sin nueva inspección remota en este bloque.
+Telegram sigue siendo el bot elegido. Env r2, reset false e IMPORT_BULTO ausente
+son confirmaciones del usuario, no lectura de config() en runtime.
+**Evidencia previa:** preflight real 2026-12-04 LIMPIO puntual, 31 históricas y 8
+candidatas pendientes; ensayos ficticios PG 17.x y preflight 18.7; worker y barrido
+acreditados en staging. No acreditan migración ni recuperación productivas.
+**Preparación de backup:** paquete aprobado importado con 23 hashes intactos a
+[tools/backup-produccion](tools/backup-produccion/INTEGRACION.md). Inventario R2
+previo: 13 objetos, 1 referenciado en las tres tablas consultadas; los otros 12 se
+preservan sin reinsertarlos ni considerarlos descartables. Seleccionados Drive
+privado para sobres y gestor de contraseñas para claves; sin copias reales aún.
+**Siguiente paso:** verificar CI del HEAD final de PR #4 y, si los cuatro checks
+requeridos pasan, mergear PR #4 exclusivamente hacia `codex/migration-preflight-plan`
+(autorizado; la protección ya exige checks), luego comprobar el nuevo HEAD del PR #3.
+Después: probar apertura/cierre en sesión nueva y preparar la ventana según runbook
+con autorización por alcance: configuración y APP_KEY, destinos privados,
+congelamiento real, backup/restauración y custodia fuera del fallo principal.
+RPO/RTO, retención, ventana y release final siguen por definir.
+**Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
+persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
+GAP-RETENTION bloquea borrados/archivados de negocio. La protección del stack quedó
+activa en `codex/migration-preflight-plan`; la elección del modelo en Devin no se cambió.
+<!-- ESTADO-ACTUAL:FIN -->
 
-**Consolidación operativa 2026-12-03:** migración `e9af8ab`→`9a1dbd9`, backup/restauración PostgreSQL, recuperación de migración parcial, objetos R2 y recuperación conjunta PostgreSQL+R2 quedaron acreditados con fixtures en laboratorios PostgreSQL 17.x; el ensayo conjunto autoritativo `20261203T015349Z-fe9ccbf7` usó escrituras congeladas. En staging real `pallet-control-staging` sobre SHA `9a1dbd9`, PostgreSQL 18.7/TLS 1.3, el worker procesó la intención 2/job 6 y el barrido supervisado recuperó la intención 3 sin job (`wbswp-20261203T1724Z-k7m2`). Esto aporta evidencia favorable a `H-029`, pero no cierra recuperación productiva ni la decisión `H-038`; detalles y rutas de evidencia en `EJECUCION.md`. El paquete de diagnóstico de migración (`pallet-backend/database/preflight/`) quedó además acreditado en PostgreSQL 18.7 con datos ficticios (16 escenarios; no es recuperación integral ni diagnóstico sobre datos reales).
-
-**Diagnóstico productivo y runbook (2026-12-04):** el paquete se ejecutó por primera vez sobre datos reales — sólo lectura, Neon `pallet_control`/`production`/`neondb`, PostgreSQL `17.12 (82f091e)`, identidad verificada campo a campo (`host` = `inet_server_addr()` del proxy, distinto del hostname de conexión) — con resultado `datos/esquema/global=LIMPIO`, exit 0 (informe y SHA256 en `EJECUCION.md`). Es un snapshot puntual con la aplicación activa y comprobación nominal de catálogo: no acredita recuperación productiva ni autoriza migrar. Se agregó `RUNBOOK-MIGRACION-PRODUCCION.md` con el procedimiento concreto de ventana (identificación del SHA, orden de los PR apilados, backup, coordinación de escritores, preflight final + migración + verificación, transición D-006 y parada/recuperación por punto) y la lista de decisiones que requieren respuesta antes de autorizarla.
-
-**Fase Fundacional:** ✅ cerrada — cinco biblias normativas, gobierno, router estable, dominio y producto. Auditoría: `AUDITORIA-BIBLIAS.md`.
-
----
+Historia del encabezado anterior: [PLAN al 2026-12-04](docs/historico/PLAN-20261204.md).
+Detalle de consolidación y fuentes: EJECUCION, bloque 2026-12-07-contexto-continuidad.
 
 ## 📍 ESTADO GENERAL
 
@@ -34,23 +63,18 @@ Fase 6 — Presentación          🔲
 
 ## 🔥 PRIORIDAD INMEDIATA
 
-_(Estos 3 primero, antes que cualquier rebanada. Los dos primeros no son código — son 5 minutos en el dashboard de Render.)_
-
-1. **Reset productivo seguro** — ✅ `RESET_ON_STARTUP` ya no tiene efecto; sólo existe comando manual confirmado y probado. `H-028`, `H-037`, `D-011`.
-2. **`FILESYSTEM_DISK=r2` verificado en staging; producción pendiente** — staging mostró `FILESYSTEM_DISK=r2`/`R2_BUCKET=pallet-control-staging` y borró fixtures por el runtime real. Confirmar el mismo alcance en producción antes de declarar persistencia acreditada. `H-029`.
-3. **Normalizar errores y evitar fugas internas** — ✅ cerrado en `ce48ca3`; contrato `D-008`, handler global y 5xx correlacionables. `H-018`, `H-019`, `H-024`.
-
----
+1. Integrar el contrato D-034 y comprobar continuidad en una sesión nueva.
+2. Completar preparación recuperable y decisiones de ventana del
+   [runbook](RUNBOOK-MIGRACION-PRODUCCION.md); no ejecutar migración por un LIMPIO anterior.
+3. Conservar controles de escritores, respaldo, preflight final, migración,
+   validación y reapertura en ese orden. El candidato migra en cada arranque.
 
 ## 🎯 PRÓXIMO PASO OPERATIVO
 
-**Ejecutar el preflight final y la ventana de migración según `RUNBOOK-MIGRACION-PRODUCCION.md`**, previa autorización expresa por fase. El diagnóstico de sólo lectura ya se ejecutó sobre producción el 2026-12-04 (`global=LIMPIO`; snapshot puntual, no autorización): lo que falta es responder las decisiones del runbook §8 — SHA/ref de release e integración de los PR apilados, RPO/RTO y retención, autorización de ventana y comunicación, estrategia de escritores, tipo de backup, migración manual vs. entrypoint, reenvío de enlaces D-006 y criterio go/no-go sobre `HALLAZGOS` — y re-correr `preflight.sql` dentro de la ventana. El paquete `pallet-backend/database/preflight/` está acreditado con datos ficticios en PostgreSQL 17.12 y 18.7 y ya produjo un diagnóstico real `LIMPIO`; `LIMPIO` nunca autoriza migrar por sí solo. La revisión pre-aceptación endureció el paquete: identidad verificada contra parámetros `-v esperado_*` antes de cualquier consulta de negocio, esquema fijado por `search_path`, completitud de historial (31 migraciones históricas sin faltantes, duplicados ni desconocidas, más las 11 tablas que las candidatas tocan), `bloquea` calculado desde `ocurrencias`, resultado global separado en tres ámbitos (`datos`/`esquema`/`global`, cada uno `LIMPIO`/`HALLAZGOS`; el global nunca es `LIMPIO` con migraciones `parcial_o_inconsistente` —incluidos triggers inactivos— ni datos en infracción), envoltorio `run-preflight.sh` que propaga el código de salida real, y estados `NO_EVALUABLE`/`DETENIDO` con exit ≠ 0. Antes de cualquier ejecución productiva deben quedar definidos y autorizados por separado:
-
-- versión objetivo de PostgreSQL y recuperación representativa;
-- backups automatizados fuera del fallo principal y custodia/rotación de claves;
-- RPO/RTO y responsables;
-- coordinación de tráfico, cola y limpieza durante la ventana;
-- transición de enlaces antiguos por código a tokens según `D-006`.
+El resumen actual anterior es el punto de entrada. El paquete preflight ya fue
+acreditado en 17.12 y 18.7 con datos ficticios; el diagnóstico real fue sólo lectura
+con app activa. Preparar configuración, destinos, atestación y custodia antes de
+solicitar una ventana. No hay WINDOW_OK ni recuperación productiva acreditada.
 
 ---
 
@@ -112,9 +136,9 @@ Dentro de cada categoría, por severidad (`AUDITORIA.md` §3). El detalle de "qu
 
 | ID | Hallazgo | Esfuerzo | Impacto | Automatizable |
 |---|---|---|---|---|
-| H-039 | Prácticamente sin tests | 🔴 alto | Alto | 🟡 parcial (scaffolding sí, tests de negocio no) |
+| H-039 | Red de caracterización incorporada — ✅ cerrado en candidato (AUDITORIA) | 🔴 alto | Alto | 🟡 parcial (scaffolding sí, tests de negocio no) |
 | H-018 | Sin handler global de excepciones — ✅ resuelto | 🟡 medio | Medio | ❌ no |
-| H-031 | Sin CI de ningún tipo | 🟢 bajo | Alto | ✅ sí |
+| H-031 | CI implementado y con runs remotos históricos verdes; nuevo gate D-034 pendiente remoto | 🟢 bajo | Alto | ✅ sí |
 | H-020 | Controladores validan inline — 🟡 parcial: fotos (D-022), pendientes, solicitudes de faltantes y `attachPallet` migrados; quedan 12 con inventario en `AUDITORIA.md` | 🔴 alto (por familias) | Bajo | 🟡 parcial |
 | H-049 | Mensajes de validación devueltos como claves sin traducir (`validation.required`) | 🟢 bajo | Bajo | ❌ no (requiere decisión de texto) |
 | H-050 | Id no tipado en regla `exists` o route binding sobre `bigint` produce `500` en PostgreSQL — ✅ resuelto: `exists` y los bindings `{pendingItem}`/`{user}`/`{missingItemRequest}`/`{order}`/`{pallet}`/`{ticket}`/`{photo}` de tickets/`{base}` de PalletBaseController/`{customer}`/`{item}` corregidos con el trait `RejectsInvalidIntegerRouteBindings` (`D-033`, 56 rutas con binding implícito), las 5 resoluciones manuales `{base}`/`{photo}` de fotos y anotaciones con la API pública del mismo trait y el `{id}` escalar de admin storage con `normalizeRouteId` dentro de la acción. Matriz y plan por familias en `AUDITORIA.md`; la uniformación `bail`/`exists` restante sigue bajo H-020 | 🟡 medio | Medio | ✅ sí |
@@ -266,17 +290,16 @@ Antes de tocar código de negocio (Fase 1 — red de seguridad):
   gate de supply chain frontend verde (`npm audit` reportó 0       (`D-029` actualizado; `D-004` no
   vulnerabilidades el 2026-12-03; `whatsapp-bot/` fuera de gates)   reportó bajos en ese audit)
   (`whatsapp-bot/` es legado inactivo y queda fuera de gates/deploy)
-□ Handler global de excepciones + respuesta de error estándar   → H-018, H-024
+✅ Handler global de excepciones + respuesta de error estándar   → H-018, H-024
 □ Model::preventLazyLoading() en local                          → ✅ HECHO (esta sesión)
 □ Debugbar en dev                                                → ✅ HECHO (esta sesión)
 □ /benchmarks con script k6 + README                             → ✅ HECHO (esta sesión) —
-                                                                     falta CORRER y guardar baseline
+                                                                     baseline guardado 2026-11-02; siguiente hot path: GET /orders
 
 Constraints e índices (una migración, bajo riesgo, alto retorno):
 ✅ Índices en FKs sin cubrir (Postgres)                           → H-012, D-013
 ✅ activity_logs.pallet_id → FK real + preflight                  → H-013, D-013
-□ CHECK constraint / trigger para "asignado ≤ pedido"            → H-006 (decidir enfoque
-                                                                     junto con R-01/R-02)
+✅ Guarda agregada mediante funciones/triggers                   → H-006, D-020
 
 Docker/infra (mecánico, bajo riesgo):
 ✅ USER no-root en Dockerfile + user= en supervisord.conf         → H-030
@@ -333,15 +356,15 @@ No habilitan implementación hasta completar `BIBLIAS-GOBERNANZA.md §8`:
 
 | Tooling | Reemplaza arreglo manual de | Estado |
 |---|---|---|
-| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ implementado; falta validar la ejecución remota (H-031) |
+| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ CI existente acreditado en runs históricos; nuevo gate D-034 pendiente remoto |
 | **Larastan/PHPStan nivel 5 + baseline** | Errores de tipos y nulls sin bloquear por deuda legacy | ✅ implementado (H-041) |
 | **Pint** | Estilo de código | ✅ ejecutado por CI en modo `--test` |
-| **`composer audit` en CI** | Revisión manual de dependencias PHP vulnerables | ✅ implementado; `npm audit` queda pendiente de definir por componente |
-| **Migración de índices** (una sola migración con varios `->index()`) | Arreglar cada FK sin índice una por una | 🔲 mecánico, H-012 |
+| **`composer audit` en CI** | Revisión manual de dependencias PHP vulnerables | ✅ composer audit + npm audit frontend activos; bot legado fuera de gates |
+| **Migración de índices** (una sola migración con varios `->index()`) | Arreglar cada FK sin índice una por una | ✅ implementado, H-012 / D-013 |
 | **`Model::preventLazyLoading()`** | Revisión manual de cada endpoint buscando N+1 — tira excepción sola en desarrollo | ✅ activo desde esta sesión |
 | **Laravel Debugbar** | Contar queries a mano por endpoint | ✅ instalado desde esta sesión |
 | **k6 (`benchmarks/`)** | "Me parece que está lento" sin número — da p50/p95/p99 reproducible | ✅ script armado, falta correrlo |
-| **CHECK constraint en Postgres** | Repetir la validación "asignado ≤ pedido" en cada controlador nuevo que toque stock — la DB la garantiza una vez, para siempre | 🔲 falta decidir expresión exacta (H-006) |
+| **CHECK constraint en Postgres** | Repetir la validación "asignado ≤ pedido" en cada controlador nuevo que toque stock — la DB la garantiza una vez, para siempre | ✅ funciones/triggers agregados, H-006 / D-020 |
 | **`unique(order_id, ean)`** | El check-then-insert manual de `OrderItemController::store` — Postgres rechaza el duplicado solo | ✅ implementado en R-04 (H-008) |
 | **CI check simple** (`grep -r "getMessage()" en respuestas json`) | No previene el bug ya existente, pero evita que se reintroduzca una vez arreglado H-019 | 🔲 se puede armar como parte del pipeline de H-031 |
 

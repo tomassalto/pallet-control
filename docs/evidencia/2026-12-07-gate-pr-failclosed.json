@@ -1,0 +1,39 @@
+{
+  "alcance": "Corrección del gate Project consistency a pull_request fail-closed, validación local, CI histórico de 9a809a2 y PR desechable de omisión de cobertura.",
+  "observado_utc": "2026-12-07T15:07:11Z",
+  "base_bloque": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+  "ci_9a809a2": {
+    "head": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+    "backend_ci_run": 47846149242,
+    "project_consistency_pr_run": 47846149354,
+    "project_consistency_push_run": 47845943244,
+    "conclusion": "success",
+    "nota": "Evidencia histórica del HEAD anterior; no se atribuye al HEAD corregido por este bloque."
+  },
+  "local": {
+    "node_test": "ok: 11/11 tests de tools/tests/coherencia.test.mjs",
+    "verificar_base_bloque": "ok: node tools/verificar-coherencia.mjs --base 9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+    "verificar_base_pr": "ok: node tools/verificar-coherencia.mjs --base 88d7136adb054e00dff6953d2a545f56de47a051",
+    "diff_check": "ok: git diff --check"
+  },
+  "fallo_intencional": {
+    "estado": "fallo_esperado_detectado",
+    "metodo": "PR desechable con gate-fallo-intencional.txt sin registro de cierre; no se alteró el verificador",
+    "pr": 5,
+    "head": "6f5a565805aa1a81d6a097ab8342bf3f482edaa1",
+    "base": "codex/project-context-guardrails@50195426ea2ae93c203d2e863ec1fd10f4d52074",
+    "check": {
+      "id": 146735436087,
+      "run": 47849883029,
+      "conclusion": "failure",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/47849883029/job/146735436087"
+    },
+    "causa": "Cambio sin registro de cierre nuevo o actualizado; Cambio sin cobertura de cierre: gate-fallo-intencional.txt",
+    "cerrado_sin_merge": true
+  },
+  "limites": [
+    "La prueba acredita detección de omisión de cobertura; no acredita bloqueo de merge ni protección de rama.",
+    "No se ejecutaron operaciones sobre DB, R2, Render ni backups productivos.",
+    "El CI remoto del HEAD corregido se verifica después de publicar y no se registra como commit adicional."
+  ]
+}

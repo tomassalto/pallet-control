@@ -1,5 +1,11 @@
 # Runbook — migración `e9af8ab` → candidato en producción
 
+**Consolidación 2026-12-07:** confirmaciones posteriores y pendientes actuales
+en PLAN y la última entrada de EJECUCION. Herramientas preparadas:
+[paquete versionado](tools/backup-produccion/INTEGRACION.md). Sus ejemplos
+conservan rutas históricas; requieren adaptación. No hay backup ni recuperación
+productivos acreditados por incorporarlos a Git.
+
 **Estado:** preparado, **no autorizado**. Ningún paso se ejecuta sin
 autorización expresa del usuario para la fase correspondiente. Este
 documento ordena el procedimiento; no define RPO/RTO, responsables,

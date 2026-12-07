@@ -992,3 +992,59 @@ Las 5 rutas de fotos/anotaciones que reciben `{base}`/`{photo}` como escalares y
 Los 2 DELETE de `/admin/storage/{pallets,orders}/{id}` eran la última forma de defecto de H-050: declaraban `int $id` y un segmento no numérico producía `TypeError` de coerción PHP → `500` en ambos motores. Adoptaron el mismo mecanismo sin trade-off nuevo: la firma quedó escalar y `Pallet::normalizeRouteId()`/`Order::normalizeRouteId()` normalizan dentro de la acción, en el punto de la consulta — después de `auth:sanctum` → `user.active` → `admin`, así que `401`/`403` siempre ganan al segmento—, y el `null` produce el mismo `404` que un id inexistente sin consultar la tabla. Contrato y precedencias en `AdminStorageIdContractTest` (SQLite + espejo `postgres`). Con esta rebanada el inventario de bindings/parámetros bigint de H-050 queda cubierto; H-052 permanece como hallazgo separado.
 
 **Referencia normativa:** `BE-API`, `BE-DATA`, `BE-ERR`, `SEC-INPUT`, `QA-CONTRACT`, `H-050`, `AUDITORIA.md`
+
+---
+
+## D-034 — Continuidad entre sesiones y cierre verificable por bloque
+
+**Fecha:** 2026-12-07
+**Estado:** vigente para el trabajo en ramas que incorporen este contrato;
+activación remota y protección del nuevo check pendientes.
+**Autorización:** usuario: «ok entonces configuremoslo asi».
+
+**Contexto:** sesiones nuevas, informes externos y planes superpuestos dificultan
+reconstruir qué se implementó, verificó o desplegó. Leer todas las biblias en cada
+prompt consume contexto y no demuestra aplicación.
+
+**Opciones:** cargar todo siempre (alto coste y ruido), confiar en resúmenes del
+chat (no persistentes), o instrucciones cortas + selección por router + evidencia
+estructurada y checks. Se elige la tercera, aplicando DO-CI, QA-GATE, QA-STATIC y
+el gobierno existente; no se introduce teoría técnica nueva.
+
+**Decisión:** AGENTS exige apertura/cierre y lectura de la skill versionada
+pallet-bloques; contexto-proyecto carga identidad, router, estado actual de PLAN y
+normas seleccionadas. PLAN es el único estado/prioridad, ROADMAP un índice;
+se conserva el roadmap anterior y el encabezado histórico de PLAN. EJECUCION
+resume sesiones y enlaza JSON por bloque con hora real, normas/evidencia, checks,
+impacto documental y continuidad. No se actualizan documentos sin impacto sólo
+para cumplir una lista. Consultas informales no generan registros.
+
+Se versiona el código reutilizable del paquete de backup aprobado, byte a byte,
+con manifiesto y límites; datos, claves, exports y runs permanecen fuera de Git.
+No se ejecutan operaciones productivas por disponer del código. Conservar el pin
+de proveniencia; cambios futuros requieren revisión y nueva evidencia.
+
+**Gate:** workflow Project consistency sólo en pull_request, tests de casos
+negativos y cobertura del diff por registros de cierre. Exige base de PR válida
+y nunca reduce el control a estructura; el mismo día se reservó el check a PR
+para evitar runs duplicados push/PR. CI valida estructura, referencias, hashes y
+algunas contradicciones concretas; no acredita veracidad ni aplicación semántica.
+DO-CI exige además comprobar CI remoto sobre el SHA exacto y protección efectiva.
+La evidencia remota sobre `9a809a2`, la detección en PR #5 y el bloqueo efectivo en
+PR #6 están en `docs/evidencia/`; la protección quedó activa sólo en
+`codex/migration-preflight-plan` (ruleset `pallet-control-stack-ci`). No se
+atribuye el CI histórico a HEADs posteriores ni se declara integración hecha.
+
+**Trade-off:** un registro por bloque añade mantenimiento, pero permite detectar
+omisiones sin cargar todo el historial. Puede ampliarse durante el mismo bloque;
+para integrar pilas antiguas se declara cobertura explícita sin inventar ensayos.
+Los cambios al propio control necesitan revisión; no hay garantía automática de
+cumplimiento total. Skill/AGENTS no amplían permisos ni sustituyen instrucciones
+del usuario. No crear commits para registrar el CI de ese mismo commit.
+
+**Modelos:** SWE-2 Flash High queda como preferencia de ejecución si está disponible;
+Gemini 3.8 Flash como alternativa de prueba/revisión. Es preferencia del usuario,
+no una norma técnica, comparación de calidad ni cambio en la cuenta de Devin.
+
+**Evidencia:** [contrato](docs/CONTRATO-BLOQUES.md),
+[registro](docs/bloques/2026-12-07-contexto-continuidad.json).

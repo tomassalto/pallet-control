@@ -1,0 +1,95 @@
+{
+  "id": "2026-12-07-gate-pr-failclosed",
+  "objetivo": "Dejar inequívoco el gate de continuidad en pull_request fail-closed y probar su fallo real en un PR desechable",
+  "alcance": "Ajuste de workflow/docs del gate D-034, validación local, PR desechable de omisión y publicación en PR #4; sin protección de rama, merge ni operaciones de servicios.",
+  "base_sha": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+  "inicio": "2026-12-07T12:01:02-03:00",
+  "cierre": "2026-12-07T12:07:30-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    ".github/workflows/project-consistency.yml",
+    "DECISIONES.md",
+    "EJECUCION.md",
+    "docs/CONTRATO-BLOQUES.md",
+    "docs/bloques/2026-12-07-gate-pr-failclosed.json",
+    "docs/evidencia/2026-12-07-gate-pr-failclosed.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Check reservado a pull_request, base válida exigida y fallo cerrado; protección y check requerido siguen pendientes.",
+      "evidencia": ".github/workflows/project-consistency.yml"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de cierre con evidencia del PR desechable y separación entre detección y bloqueo de merge.",
+      "evidencia": "tools/verificar-coherencia.mjs"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Se conservan los tests negativos del contrato; no se altera el verificador para fabricar el fallo.",
+      "evidencia": "tools/tests/coherencia.test.mjs"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia prioridad ni estado de producto; el resumen actual ya dirige a revisión/publicación e integración."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con alcance, cambio, prueba de detección y pendientes."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia H ni evidencia de hallazgos; es ajuste operativo del gate D-034."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "D-034 precisa gate sólo pull_request fail-closed y distingue detección de protección."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs --ids DO-CI,QA-GATE",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree, rama codex/project-context-guardrails, HEAD 9a809a2 y árbol limpio."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests; verificador sin cambios de comportamiento."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+      "resultado": "ok",
+      "detalle": "Cobertura del diff de este bloque y registros existentes."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 88d7136adb054e00dff6953d2a545f56de47a051",
+      "resultado": "ok",
+      "detalle": "Cobertura del diff completo del PR #4 con ambos registros de cierre."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el árbol de trabajo."
+    },
+    {
+      "comando": "PR desechable #5 con gate-fallo-intencional.txt sin cobertura de cierre",
+      "resultado": "ok",
+      "detalle": "project-consistency falló como se esperaba: 'Cambio sin registro de cierre nuevo o actualizado' y 'Cambio sin cobertura de cierre: gate-fallo-intencional.txt'; PR cerrado sin merge. Check run 146735436087 / run 47849883029."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-07-gate-pr-failclosed.json",
+      "origen": "Ejecución local y remota de este bloque",
+      "alcance": "Gates locales, CI histórico de 9a809a2 y fallo intencional del gate; no protección de rama."
+    }
+  ],
+  "siguiente_paso": "Verificar checks del HEAD final en PR #4 y entregar propuesta concreta de ramas/checks requeridos; protección de rama sigue pendiente y no se modificó."
+}

@@ -1,5 +1,38 @@
 # AGENTS.md
 
+## Contrato permanente de sesiones (D-034)
+
+Aplica a todos los bloques y sesiones de Pallet Control, incluidos Devin y otros
+agentes. Antes de planificar o cambiar archivos, leer ROUTER y usar
+`.agents/skills/pallet-bloques/SKILL.md`. Desde la raíz:
+
+```sh
+node tools/contexto-proyecto.mjs
+node tools/contexto-proyecto.mjs --ids DO-CI,QA-GATE
+```
+
+El primer comando muestra identidad Git, estado y router; el segundo añade sólo
+las normas elegidas. Seleccionar todas las rutas pertinentes, D/H afectadas y
+dominio/producto cuando aplique. No cargar las cinco biblias completas por rutina.
+
+- Respetar alcance autorizado, cambios ajenos y límites de acceso. Una skill no
+  concede permisos para operaciones remotas, merge, migración ni deploy.
+- Implementado, verificado, aprobado y desplegado son estados distintos; declarar
+  evidencia con fecha, origen, alcance y SHA. Un resumen heredado no acredita runtime.
+- Actualizar PLAN al cambiar estado/prioridad, EJECUCION al cerrar trabajo
+  significativo y AUDITORIA/DECISIONES si cambian H/D. Justificar no aplicables.
+  Registrar el cierre en `docs/bloques/` según `docs/CONTRATO-BLOQUES.md`.
+- Usar horas reales ISO 8601 con offset y `America/Argentina/Buenos_Aires`.
+  No inventar horas históricas ni cerrar H por extrapolación de ensayos.
+- Cierre: `node --test tools/tests/coherencia.test.mjs` y
+  `node tools/verificar-coherencia.mjs --base <SHA-base-del-bloque>` más gates del router.
+  Los checks mecánicos complementan la revisión semántica.
+- No versionar secretos, exports en claro, claves, dumps, fotos ni runs de backup.
+  Los scripts reutilizables sí se versionan.
+
+Las reglas persisten cuando la rama contiene estos archivos y el agente los carga;
+no equivalen a protección de rama ni a configuración de la cuenta de Devin.
+
 ## Repo structure
 
 Three-component monorepo:
@@ -62,23 +95,28 @@ Laravel backend scripts (`composer.json` scripts section) are the source of trut
 - Code comments & variable names: **Spanish** (existing codebase style)
 - Commit messages: **English**, imperative mood
 - Never add promotional signatures, co-authorship or equivalent attributions to Devin
-  in commits, PRs or other deliverables. Preserve the repository's legitimate Git
+  or other agents in commits, PRs or other deliverables (including automatic
+  Co-authored-by / Signed-off-by trailers). Review full messages before publication.
+  Preserve the repository's legitimate Git
   identity and history; do not rewrite history or impersonate another author.
 - Never commit unrelated `*.md` files. Modernization work must update the tracking
   documents required by `ROUTER.md` when their state changes.
 - Every significant action logs via `App\Helpers\ActivityLogger::log(...)`
-- No typecheck command exists — only ESLint (frontend) and Pint (backend) for linting
+- No frontend typecheck command exists. Backend CI also runs Larastan/PHPStan;
+  commands and required gates are defined by component manifests and CI.
 
 ## Testing
 
 - PHPUnit, tests in `tests/Unit/` and `tests/Feature/`
 - Runs with SQLite `:memory:`, `QUEUE_CONNECTION=sync`, `CACHE_STORE=array`
-- No frontend test runner exists yet; `QUALITY-BIBLIA.md` and `FE-GATE` define the gap
+- Frontend: `npm test` runs Vitest; CI also runs lint, build, verify-sw and npm audit.
 
 ## Deployment
 
 - Multi-stage Docker: Node 22 builds frontend → PHP 8.4-alpine runs backend
-- OnRender: `PORT` injected automatically, `RESET_ON_STARTUP=true` wipes all data
+- Render injects `PORT`. The candidate removed RESET_ON_STARTUP (D-011); the old
+  deployed code may still honor it. See PLAN and the production runbook for the
+  distinction between candidate and deployed SHA. Entrypoint runs `migrate --force`.
 - `node_modules` never reaches final image
 
 ## Existing instruction files

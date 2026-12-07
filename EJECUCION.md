@@ -1,7 +1,9 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-04
+**Última actualización:** 2026-12-07
 **Entrada obligatoria:** `ROUTER.md`
+**Último bloque:** [continuidad D-034](docs/bloques/2026-12-07-contexto-continuidad.json).
+Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
 
@@ -989,3 +991,164 @@ Seguir `DO-*`, `SEC-*` y `QA-*` indicados por router. Ninguna migración a VPS, 
 5. Confirmar que no se introdujo teoría fuera de las biblias.
 
 Frenar si se toca alcance no autorizado, se cambia un test para aceptar un bug, se propone reescritura sin evidencia o se citan mejoras de performance no medidas.
+
+---
+
+## 2026-12-07 — Continuidad, consolidación y herramientas versionadas (D-034)
+
+**Alcance:** configuración local del procedimiento de trabajo y CI; no ventana.
+**Rama:** codex/project-context-guardrails desde
+88d7136adb054e00dff6953d2a545f56de47a051, en worktree aislado. Se conserva el
+AGENTS modificado previamente en el workspace original performance/backend-baseline.
+Hora real y detalle de cierre: [registro del bloque](docs/bloques/2026-12-07-contexto-continuidad.json).
+
+**Entregado:** AGENTS permanente, skill portable, comando de apertura selectiva,
+verificador con tests negativos, workflow sin secretos y lint PHP en CI existente.
+PLAN separa candidato/producción y pendientes; ROADMAP pasa a índice conservando
+su texto anterior. No se reescriben cinco biblias ni se duplica teoría. Se corrigen
+runner frontend y reset en AGENTS y entradas ya resueltas de la tabla de tooling;
+H-031 conserva evidencia histórica de CI y no acredita el nuevo check remoto.
+
+**Consolidación de informes y confirmaciones previas del usuario:** Render master
+Live e9af8ab, Docker Free, Dockerfile raíz, healthCheckPath vacío; env r2/bucket
+pallet-control, reset false, IMPORT_BULTO ausente. Auto-deploy Off y servicio
+WhatsApp suspendido según confirmación del usuario; Telegram elegido. No hubo
+inspección nueva de consola/runtime, DB ni R2 en este bloque. Es evidencia nominal
+fechada, no demuestra congelamiento ni persistencia ante un nuevo redeploy.
+
+Inventario anterior: 13 objetos / 10.663.806 bytes, 1 referencia en las tres tablas
+consultadas / 45.752 bytes, 12 sin referencia en ese alcance. No son descartables.
+Informe externo EVIDENCIA-RESUMEN.json:
+C:/Users/tomis/Documents/pallet-prod-r2-inventory-20261205T002805Z/,
+SHA256 5d90d4e61b0be8948987df022518ff08cfc7ba48b25d275ab8124d4467882ab9,
+según entrega previa; no recalculado en esta consolidación ni repetida la consulta.
+Preflight productivo del 2026-12-04: LIMPIO puntual con app activa, no autorización.
+Se conserva su evidencia en las entradas anteriores.
+
+**Paquete:** 23 archivos importados desde pallet-prod-backup-prep más su manifiesto,
+SHA256 f78b9cecefeed16554facc0b5ad35711ba5722742b18d9c689c88c5eaf0c6195,
+recalculado aquí y 23/23 hashes coincidentes. Sólo fuente, procedimiento, ejemplos
+ficticios y mocks; se conserva su informe saneado. No se importan credenciales,
+claves, fotos, dumps, exports ni runs. Lint PHP 8.4.27 sin cargar extensiones (-n):
+17 PHP correctos. Los ensayos funcionales del paquete son evidencia heredada,
+no reejecutada aquí. No hay WINDOW_OK real ni WINDOW_OK_VALIDACION integral nuevo.
+
+**Custodia elegida, no ejecutada:** Drive privado para sobres cifrados y manifiestos
+saneados; gestor de contraseñas para claves fuera de Drive. La carpeta creada en
+la preparación anterior es Pallet Control - Backups cifrados (ID
+1TAaKeiYnil3yRwvAdXozkpg0JMnC_oGz); no se inspeccionó ni cargó ningún archivo aquí.
+RPO/RTO, retención, configuración recuperable/APP_KEY, destinos privados y atestación
+real siguen pendientes. H-029/H-038 y GAP-RETENTION no se cierran por esta sesión.
+
+**Validación local y limitaciones:** ver registro; Node local 24.19.0, workflow
+preparado para Node 22.23.5. Tests/gate no prueban cumplimiento semántico total.
+CI remoto, publicación e integración de esta rama, check requerido y primera
+sesión nueva quedan pendientes; no se cambia cuenta/modelo en Devin ni servicios.
+
+**Próxima sesión:** revisar/publicar rama, ejecutar CI sobre HEAD exacto y decidir
+integración del contrato; comprobar apertura/cierre en sesión nueva antes de
+retomar preparación de ventana del runbook. No desplegar por adoptar este contrato.
+
+---
+
+## 2026-12-07 — Gate de continuidad reservado a PR y fallo intencional (D-034)
+
+**Alcance:** corrección del check `project-consistency` y prueba de detección en PR
+desechable; sin protección de rama, merge ni operaciones remotas de servicios.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9a809a2bf3a41e81782a25e7f41cf904e5463a22` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-gate-pr-failclosed.json](docs/bloques/2026-12-07-gate-pr-failclosed.json);
+evidencia: [docs/evidencia/2026-12-07-gate-pr-failclosed.json](docs/evidencia/2026-12-07-gate-pr-failclosed.json).
+
+**Cambio:** `project-consistency` queda sólo en `pull_request`; elimina los
+disparadores `push`/`workflow_dispatch` que duplicaban el check con alcance
+distinto. El job exige `pull_request.base.sha` resoluble y ejecuta
+`verificar-coherencia --base`; si falta la base falla y nunca degrada a sólo
+estructura. CONTRATO-BLOQUES y D-034 reflejan el ajuste; Backend CI no cambia.
+
+**Prueba de detección:** se abre un PR desechable contra una rama con el workflow
+corregido y un archivo ficticio sin registro de cierre; el check debe fallar por
+esa omisión concreta y el PR se cierra sin merge. Esto acredita detección, no
+bloqueo de merge.
+
+**Estado al cierre de esta entrada:** corrección y gates locales en el registro;
+resultado del PR desechable y CI del HEAD final en la evidencia del bloque.
+Protección de rama y check requerido siguen pendientes; el CI verde ya verificado
+sobre `9a809a2` es histórico y no se atribuye al HEAD corregido.
+
+---
+
+## 2026-12-07 — Protección efectiva del stack y estado documental (D-034)
+
+**Alcance:** activar/verificar protección sólo en `codex/migration-preflight-plan`,
+actualizar PLAN/PR #4 y registrar evidencia; sin merge, deploy ni otros patrones.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`7ea9cace0c3cad6a14609eca9505d2db5ff41633`. Registro:
+[docs/bloques/2026-12-07-proteccion-stack-ci.json](docs/bloques/2026-12-07-proteccion-stack-ci.json);
+evidencia: [docs/evidencia/2026-12-07-proteccion-stack-ci.json](docs/evidencia/2026-12-07-proteccion-stack-ci.json).
+
+**Regla efectiva:** ruleset `pallet-control-stack-ci` (id 28945404), enforcement
+active, sólo `refs/heads/codex/migration-preflight-plan`. Exige checks
+`project-consistency`, `ci`, `postgres-concurrency` y `container-security` con
+`integration_id` 15368 (GitHub Actions verificado en los check runs), rama
+actualizada (`strict_required_status_checks_policy`), PR sin aprobaciones
+obligatorias (`required_approving_review_count: 0`), sin force-push ni eliminación
+y restricciones también para admin (sin bypass actors). No se tocaron `codex/**`
+ni `master`; no había reglas previas que preservar.
+
+**Verificación:** lectura posterior del ruleset y `rules/branches` confirma las
+cuatro reglas. PR desechable #6 (no draft) contra la rama protegida con
+`proteccion-fallo-sin-cobertura.txt` sin cobertura: `project-consistency` falló
+por omisión concreta y `mergeable_state=blocked` con draft=false, atribuible a la
+protección; cerrado sin merge. Distingue configuración, detección (PR #5) y
+bloqueo efectivo (PR #6).
+
+**Documentación:** PLAN refleja publicación, CI remoto y detección acreditados con
+protección efectiva e integración pendientes; PR #4 corregido a gate sólo
+`pull_request` fail-closed y prueba negativa realizada. CI del HEAD final de este
+bloque se verifica tras publicar y no se registra como commit adicional.
+
+---
+
+## 2026-12-07 — Registro de integración del paquete preflight (D-034)
+
+**Alcance:** cobertura de cierre de los 15 archivos de
+`pallet-backend/database/preflight/` heredados del PR #3, anteriores al contrato;
+actualización de PLAN y este registro. Sin cambios en SQL, fixtures, lógica del
+producto, verificador ni exclusiones; sin merge, deploy ni ejecución del preflight
+sobre datos reales.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9d8ee118c85451c51aa79aea34174abce40205d9` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-integracion-preflight.json](docs/bloques/2026-12-07-integracion-preflight.json);
+evidencia: [docs/evidencia/2026-12-07-integracion-preflight.json](docs/evidencia/2026-12-07-integracion-preflight.json).
+
+**Motivo:** `verificar-coherencia --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd`
+(base del PR #3) reportaba 15 archivos sin cobertura de cierre. El contrato ya
+prevé un registro de integración para pilas antiguas; se optó por declarar los
+archivos explícitamente en lugar de excluirlos o relajar el gate.
+
+**Verificación de contenido (ejecutada en este bloque, no retrospectiva):**
+procedencia por archivo desde los commits `924f7b2`, `d5ee909`, `613e194`,
+`1768d09` y `b22973f` (todos del PR #3, autor tomassalto); 14/15 blobs idénticos
+al SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712` acreditado en la cuarta pasada
+PG 18.7, sin commits posteriores sobre ejecutables; `GUIA.md` sólo difiere por
+los commits documentales que registran la acreditación 18.7 y el diagnóstico
+productivo; `git diff 88d7136..HEAD` vacío sobre el paquete. Detalle por archivo
+en la evidencia.
+
+**Evidencia histórica y límites:** la fuente canónica sigue siendo GUIA.md §5
+(cuatro pasadas de fixtures PG 17.12/18.7 y diagnóstico productivo 2026-12-04
+`global=LIMPIO` puntual). Los logs crudos r2/r3 existen fuera del repo; los
+informes consolidados PG 18.7 y producto referenciados en Temp ya no están en su
+ruta registrada al 2026-12-07 — limitación declarada en la evidencia. CI histórico
+de los seis commits del PR #3 verde (`ci`, `postgres-concurrency`,
+`container-security`); `project-consistency` no existía entonces. Nada de esto
+ejecuta el preflight ni acredita migración/recovery productiva.
+
+**Estado al cierre de esta entrada:** registro y gates locales en el archivo de
+bloque; CI del HEAD final de PR #4 y merge hacia `codex/migration-preflight-plan`
+quedan como paso siguiente condicionado a checks verdes, sin declarar el merge
+realizado. Después corresponde verificar el nuevo HEAD del PR #3, cuya base
+`e06dda60` queda cubierta por este registro.

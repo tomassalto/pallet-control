@@ -1,0 +1,120 @@
+{
+  "id": "2026-12-07-integracion-preflight",
+  "objetivo": "Dar cobertura de cierre explícita a los 15 archivos de pallet-backend/database/preflight/ heredados del PR #3, con inventario, procedencia, verificación de contenido contra las versiones acreditadas y evidencia histórica acotada",
+  "alcance": "Registro de integración documental del diff e06dda60..HEAD más actualización de PLAN/EJECUCION; sin cambios en SQL, fixtures, lógica del producto, verificador ni exclusiones; sin merge, deploy ni ejecución del preflight sobre datos reales.",
+  "base_sha": "9d8ee118c85451c51aa79aea34174abce40205d9",
+  "inicio": "2026-12-07T19:04:23-03:00",
+  "cierre": "2026-12-07T19:13:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-07-integracion-preflight.json",
+    "docs/evidencia/2026-12-07-integracion-preflight.json",
+    "pallet-backend/database/preflight/GUIA.md",
+    "pallet-backend/database/preflight/fixtures/alterar-estado-parcial.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-ean-duplicado.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-faltante-migracion.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-migracion-duplicada.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-rol-acotado.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-sin-order-tickets.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-sin-orders.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-sobreasignacion.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-trigger-deshabilitado.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-valido.sql",
+    "pallet-backend/database/preflight/fixtures/fixture-violaciones.sql",
+    "pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql",
+    "pallet-backend/database/preflight/preflight.sql",
+    "pallet-backend/database/preflight/run-preflight.sh"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "El gate pull_request fail-closed exige cobertura del diff completo de la pila; se registra la integración de archivos pre-D-034 sin debilitar el control ni agregar exclusiones.",
+      "evidencia": ".github/workflows/project-consistency.yml"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de integración previsto por CONTRATO-BLOQUES para pilas antiguas: cobertura explícita por archivo, evidencia histórica con límites y checks separados de ensayos anteriores.",
+      "evidencia": "tools/verificar-coherencia.mjs"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Se conservan los tests del contrato y el verificador sin modificaciones; la cobertura se resuelve declarando archivos, no relaxando reglas.",
+      "evidencia": "tools/tests/coherencia.test.mjs"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual refleja el registro de integración preflight preparado y el merge como paso siguiente condicionado a CI, sin declararlo realizado."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con inventario, verificación de contenido, límites de evidencia y pendientes."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia ningún H ni evidencia de hallazgos; es cobertura documental de trabajo ya acreditado en PR #3."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "El registro de integración ya está previsto por D-034/CONTRATO-BLOQUES; no hay trade-off nuevo que decidir."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree, rama codex/project-context-guardrails, HEAD 9d8ee118c85451c51aa79aea34174abce40205d9 y árbol limpio."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "resultado": "ok",
+      "detalle": "Antes del registro reproducidos los 15 errores 'Cambio sin cobertura de cierre' sobre database/preflight; después del registro el mismo comando pasa (verificado en este bloque)."
+    },
+    {
+      "comando": "git rev-parse/ls-tree/log por archivo + git diff --stat entre SHAs",
+      "resultado": "ok",
+      "detalle": "14/15 blobs idénticos a 613e194d1f0c3021370ac3e5aa5e95b3b3a96712 (SHA acreditado en PG 18.7); GUIA.md sólo difiere por commits documentales 1768d09/b22973f; diff 88d7136..HEAD vacío sobre el paquete; procedencia por archivo en docs/evidencia/2026-12-07-integracion-preflight.json."
+    },
+    {
+      "comando": "API GitHub check-runs y rulesets (2026-12-07)",
+      "resultado": "ok",
+      "detalle": "ci/container-security/postgres-concurrency success en los 5 commits del PR #3 y en 88d7136; ruleset pallet-control-stack-ci activo sólo en codex/migration-preflight-plan con 4 checks requeridos, strict y sin bypass."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato; verificador y tests sin modificaciones."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 88d7136adb054e00dff6953d2a545f56de47a051",
+      "resultado": "ok",
+      "detalle": "Cobertura del diff del PR #4 con los cuatro registros de cierre."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el árbol de trabajo."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-07-integracion-preflight.json",
+      "origen": "Ejecución de este bloque: inventario con blobs/SHA256, procedencia por commits, comparación contra SHAs acreditados, límites de evidencia histórica y validaciones actuales",
+      "alcance": "Cobertura y verificación de contenido del paquete preflight; no reejecución funcional ni autorización de migración."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "C:/Users/tomis/pallet-control-migration-preflight-evidence/r3/pf2_valido-preflight.log",
+      "sha256": "8473690018bba580fd288a8172b3b3740c26fd770172f787f94f9272265681b1",
+      "origen": "Log crudo de la tercera pasada de fixtures (PG 17.12) conservado fuera del repo; hash recalculado en este bloque",
+      "alcance": "Evidencia histórica de comportamiento del paquete en esa ronda; no es ejecución nueva ni preflight sobre datos reales."
+    }
+  ],
+  "siguiente_paso": "Publicar el bloque en PR #4, verificar el CI del HEAD final exacto y, si los cuatro checks requeridos pasan, ejecutar el merge autorizado de PR #4 exclusivamente hacia codex/migration-preflight-plan; después verificar el nuevo HEAD y los checks del PR #3 (cuya base e06dda60 queda cubierta por este registro). No declarar el merge antes de la evidencia y no ejecutar el preflight sobre datos reales."
+}

@@ -1,0 +1,65 @@
+{
+  "alcance": "Activación y verificación de protección de rama sólo para codex/migration-preflight-plan, estado documental del stack y PR desechable de bloqueo.",
+  "observado_utc": "2026-12-07T15:30:40Z",
+  "base_bloque": "7ea9cace0c3cad6a14609eca9505d2db5ff41633",
+  "regla": {
+    "tipo": "ruleset",
+    "id": 28945404,
+    "name": "pallet-control-stack-ci",
+    "enforcement": "active",
+    "target": "branch",
+    "ref": "refs/heads/codex/migration-preflight-plan",
+    "verificacion": "GET rulesets/28945404 y GET rules/branches/codex/migration-preflight-plan",
+    "checks": [
+      {"context": "project-consistency", "integration_id": 15368},
+      {"context": "ci", "integration_id": 15368},
+      {"context": "postgres-concurrency", "integration_id": 15368},
+      {"context": "container-security", "integration_id": 15368}
+    ],
+    "strict_required_status_checks_policy": true,
+    "pull_request": {"required_approving_review_count": 0, "require_extra_approval_for_unattributed_changes": false},
+    "deletion": true,
+    "non_fast_forward": true,
+    "bypass_actors": "ninguno; restricciones también para admin",
+    "app_gh_actions": {"id": 15368, "slug": "github-actions", "name": "GitHub Actions"},
+    "nota": "No se aplicaron patrones codex/** ni se modificó master; no había reglas previas que preservar."
+  },
+  "prueba_bloqueo": {
+    "pr": 6,
+    "url": "https://github.com/tomassalto/pallet-control/pull/6",
+    "state": "closed",
+    "merged": false,
+    "draft": false,
+    "mergeable_state": "blocked",
+    "head": "de5a6ff6acc3cdd6eae00c20e9d95f4b1e9a58d4",
+    "base_sha": "88d7136adb054e00dff6953d2a545f56de47a051",
+    "archivo_ficticio": "proteccion-fallo-sin-cobertura.txt",
+    "checks": {
+      "project-consistency": {"id": 146750133960, "conclusion": "failure", "causa": "Cambio sin cobertura de cierre: proteccion-fallo-sin-cobertura.txt"},
+      "ci": {"id": 146750136389, "conclusion": "success"},
+      "postgres-concurrency": {"id": 146750135550, "conclusion": "success"},
+      "container-security": {"id": 146750135958, "conclusion": "success"}
+    },
+    "atribucion": "mergeable_state=blocked con draft=false; el bloqueo es atribuible a la protección por check requerido fallido, no al estado draft."
+  },
+  "deteccion_previa": {
+    "pr": 5,
+    "head": "6f5a565805aa1a81d6a097ab8342bf3f482edaa1",
+    "check_id": 146735436087,
+    "conclusion": "failure",
+    "causa": "Cambio sin registro de cierre nuevo o actualizado; Cambio sin cobertura de cierre: gate-fallo-intencional.txt",
+    "nota": "Acredita detección del gate antes de protección; detalle en docs/evidencia/2026-12-07-gate-pr-failclosed.json."
+  },
+  "ci_pr4_7ea9cac": {
+    "head": "7ea9cace0c3cad6a14609eca9505d2db5ff41633",
+    "project_consistency_run": 47850248721,
+    "backend_ci_run": 47850248784,
+    "conclusion": "success",
+    "nota": "HEAD anterior al bloque de protección; el CI del HEAD final se verifica tras publicar y no se registra como commit adicional."
+  },
+  "limites": [
+    "La prueba acredita configuración, detección y bloqueo efectivo en la rama autorizada; no acredita merge ni despliegue.",
+    "No se verificó protección en codex/** ni master; no se tocaron.",
+    "No se ejecutaron operaciones sobre DB, R2, Render ni backups productivos."
+  ]
+}
