@@ -1024,11 +1024,14 @@ con manifiesto y límites; datos, claves, exports y runs permanecen fuera de Git
 No se ejecutan operaciones productivas por disponer del código. Conservar el pin
 de proveniencia; cambios futuros requieren revisión y nueva evidencia.
 
-**Gate:** workflow Project consistency, tests de casos negativos y cobertura del
-diff por registros de cierre. CI valida estructura, referencias, hashes y algunas
-contradicciones concretas; no acredita veracidad ni aplicación semántica. DO-CI
-exige además comprobar CI remoto sobre el SHA exacto y protección efectiva.
-No se afirma que esas dos cosas estén hechas en este bloque local.
+**Gate:** workflow Project consistency sólo en pull_request, tests de casos
+negativos y cobertura del diff por registros de cierre. Exige base de PR válida
+y nunca reduce el control a estructura; el mismo día se reservó el check a PR
+para evitar runs duplicados push/PR. CI valida estructura, referencias, hashes y
+algunas contradicciones concretas; no acredita veracidad ni aplicación semántica.
+DO-CI exige además comprobar CI remoto sobre el SHA exacto y protección efectiva.
+La evidencia remota sobre `9a809a2` y el fallo intencional posterior están en
+`docs/evidencia/`; no se atribuyen al HEAD corregido ni equivalen a merge bloqueado.
 
 **Trade-off:** un registro por bloque añade mantenimiento, pero permite detectar
 omisiones sin cargar todo el historial. Puede ampliarse durante el mismo bloque;

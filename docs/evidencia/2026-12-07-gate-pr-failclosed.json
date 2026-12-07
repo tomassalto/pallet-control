@@ -1,0 +1,34 @@
+{
+  "alcance": "Corrección del gate Project consistency a pull_request fail-closed, validación local, CI histórico de 9a809a2 y PR desechable de omisión de cobertura.",
+  "observado_utc": "2026-12-07T15:02:03Z",
+  "base_bloque": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+  "ci_9a809a2": {
+    "head": "9a809a2bf3a41e81782a25e7f41cf904e5463a22",
+    "backend_ci_run": 47846149242,
+    "project_consistency_pr_run": 47846149354,
+    "project_consistency_push_run": 47845943244,
+    "conclusion": "success",
+    "nota": "Evidencia histórica del HEAD anterior; no se atribuye al HEAD corregido por este bloque."
+  },
+  "local": {
+    "node_test": "pendiente de registro en el cierre del bloque",
+    "verificar_base_bloque": "pendiente de registro en el cierre del bloque",
+    "verificar_base_pr": "pendiente de registro en el cierre del bloque",
+    "diff_check": "pendiente de registro en el cierre del bloque"
+  },
+  "fallo_intencional": {
+    "estado": "pendiente",
+    "pr": null,
+    "head": null,
+    "base": null,
+    "check": null,
+    "conclusion": null,
+    "causa": null,
+    "cerrado_sin_merge": null
+  },
+  "limites": [
+    "La prueba acredita detección de omisión de cobertura; no acredita bloqueo de merge ni protección de rama.",
+    "No se ejecutaron operaciones sobre DB, R2, Render ni backups productivos.",
+    "El CI remoto del HEAD corregido se verifica después de publicar y no se registra como commit adicional."
+  ]
+}

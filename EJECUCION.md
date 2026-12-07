@@ -1048,3 +1048,31 @@ sesión nueva quedan pendientes; no se cambia cuenta/modelo en Devin ni servicio
 **Próxima sesión:** revisar/publicar rama, ejecutar CI sobre HEAD exacto y decidir
 integración del contrato; comprobar apertura/cierre en sesión nueva antes de
 retomar preparación de ventana del runbook. No desplegar por adoptar este contrato.
+
+---
+
+## 2026-12-07 — Gate de continuidad reservado a PR y fallo intencional (D-034)
+
+**Alcance:** corrección del check `project-consistency` y prueba de detección en PR
+desechable; sin protección de rama, merge ni operaciones remotas de servicios.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9a809a2bf3a41e81782a25e7f41cf904e5463a22` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-gate-pr-failclosed.json](docs/bloques/2026-12-07-gate-pr-failclosed.json);
+evidencia: [docs/evidencia/2026-12-07-gate-pr-failclosed.json](docs/evidencia/2026-12-07-gate-pr-failclosed.json).
+
+**Cambio:** `project-consistency` queda sólo en `pull_request`; elimina los
+disparadores `push`/`workflow_dispatch` que duplicaban el check con alcance
+distinto. El job exige `pull_request.base.sha` resoluble y ejecuta
+`verificar-coherencia --base`; si falta la base falla y nunca degrada a sólo
+estructura. CONTRATO-BLOQUES y D-034 reflejan el ajuste; Backend CI no cambia.
+
+**Prueba de detección:** se abre un PR desechable contra una rama con el workflow
+corregido y un archivo ficticio sin registro de cierre; el check debe fallar por
+esa omisión concreta y el PR se cierra sin merge. Esto acredita detección, no
+bloqueo de merge.
+
+**Estado al cierre de esta entrada:** corrección y gates locales en el registro;
+resultado del PR desechable y CI del HEAD final en la evidencia del bloque.
+Protección de rama y check requerido siguen pendientes; el CI verde ya verificado
+sobre `9a809a2` es histórico y no se atribuye al HEAD corregido.

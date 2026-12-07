@@ -64,9 +64,10 @@ partido de otro commit. Al integrar una pila antigua puede necesitarse un regist
 de integración que cubra el diff completo, conservando los informes originales.
 No se inventan registros retrospectivos para afirmar gates que no se ejecutaron.
 
-El workflow `Project consistency` ejecuta tests y control con la base del PR;
-en push manual sin base utilizable sólo valida estructura. No usa secretos ni
-servicios. El lint PHP de las herramientas importadas se añade al CI existente.
+El workflow `Project consistency` corre sólo en `pull_request` y ejecuta tests y
+control con `pull_request.base.sha`; si la base no resuelve a un commit, el job
+falla y nunca se reduce a sólo estructura. No usa secretos ni servicios. El lint
+PHP de las herramientas importadas se añade al CI existente.
 El pin de proveniencia del paquete sólo cambia mediante revisión explícita de una
 nueva versión, actualizando manifiesto, control y evidencia; no regenerarlo para
 ocultar diferencias.
@@ -84,11 +85,13 @@ La skill es portable en `.agents/skills/`; AGENTS ordena su lectura aunque la
 selección automática del agente no ocurra. Verificar en la primera sesión nueva
 que el comando de apertura funciona y que se cargó esa ruta.
 
-Este cambio prepara el workflow; no cambia la cuenta de Devin ni reglas GitHub.
-Después de publicar un PR y verificar su SHA exacto, configurar `project-consistency`
-como check requerido donde corresponda (DO-CI), conservar los checks existentes y
-probar un fallo intencional en PR desechable. Protección y CI remoto quedan
-pendientes hasta contar con esa evidencia; no activar despliegues por hacerlo.
+Este cambio no cambia la cuenta de Devin ni reglas GitHub. El check
+`project-consistency` queda reservado a `pull_request` para no duplicar runs con
+el mismo nombre; la detección de una omisión de cobertura ya se acreditó en un PR
+desechable cerrado sin merge. Eso demuestra detección, no bloqueo: la protección
+sigue pendiente. Configurar checks requeridos donde corresponda (DO-CI),
+conservar los checks existentes de Backend CI y verificar en la protección qué
+run `project-consistency` exige. No activar despliegues por hacerlo.
 
 Fuentes de integración: [AGENTS en Devin](https://docs.devin.ai/onboard-devin/agents-md),
 [skills de Devin](https://docs.devin.ai/product-guides/skills),
