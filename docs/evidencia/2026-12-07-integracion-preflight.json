@@ -1,0 +1,67 @@
+{
+  "alcance": "Inventario, procedencia y verificación de contenido de los 15 archivos de pallet-backend/database/preflight/ introducidos por el PR #3 antes del contrato D-034, con referencias a evidencia histórica y límites; más las validaciones ejecutadas en este bloque. No es una nueva acreditación funcional del paquete ni autorización de ejecución sobre datos reales.",
+  "observado_utc": "2026-12-07T22:10:39Z",
+  "observado_buenos_aires": "2026-12-07T19:10:39-03:00",
+  "bloque_base": "9d8ee118c85451c51aa79aea34174abce40205d9",
+  "rama": "codex/project-context-guardrails",
+  "cobertura": {
+    "comando": "node tools/verificar-coherencia.mjs --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+    "resultado_previo": "15 errores 'Cambio sin cobertura de cierre' sobre pallet-backend/database/preflight/*; reproducido en este bloque antes de crear el registro",
+    "causa": "Los archivos ingresaron con el PR #3 (base e06dda60da5feb01d5d8d719f42587c0aff2e6bd), anterior al contrato de bloques D-034; ningún registro de cierre los declaraba en 'archivos'",
+    "resolucion": "Registro de integración docs/bloques/2026-12-07-integracion-preflight.json que los cubre explícitamente; sin exclusiones en el verificador ni cambios en SQL/fixtures/lógica"
+  },
+  "inventario": [
+    {"archivo": "pallet-backend/database/preflight/GUIA.md", "blob_head": "5d3537a622c9a561fc1a5326cc53cfb1d113c98f", "sha256_worktree": "fa4349acef903358bd3c0fd6c9a36dcb33268d319273e9f1fe91523040b27745", "commits": ["924f7b2", "d5ee909", "613e194", "1768d09", "b22973f"], "ultimo_toque": "b22973f", "nota": "Documentación; difiere del blob en 613e194 sólo por 1768d09 y b22973f, que registran la acreditación PG 18.7 y el diagnóstico productivo"},
+    {"archivo": "pallet-backend/database/preflight/fixtures/alterar-estado-parcial.sql", "blob_head": "38760956b85a027df57bd030999cf2e2bec18bb4", "sha256_worktree": "6f47693f734858d2cf693ac5f8a09fd44043b55513662805f253753f28f0eb52", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-ean-duplicado.sql", "blob_head": "5f2410a2a3db839c3f28cb6e904fafc21eb97248", "sha256_worktree": "e947cef10ea5c98d6e5d052432ddc062e9dc2b24b40a1e3bd5a3a97f6af30b3d", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-faltante-migracion.sql", "blob_head": "94204e81f0ef0efa0ad86cf48c6e9273eb47811e", "sha256_worktree": "bd8604c62b5b8bbbb45017007033c1f64dfc8ae03bc4ff1d8849d130e889c6fd", "commits": ["d5ee909"], "ultimo_toque": "d5ee909", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-migracion-duplicada.sql", "blob_head": "7755c671ccacd20b244753e6640b9d79aa3a4a62", "sha256_worktree": "dfddd837487ac56deecd4c1d992b3616278af13dee239bbc0dcf772f40fbe5e0", "commits": ["d5ee909"], "ultimo_toque": "d5ee909", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-rol-acotado.sql", "blob_head": "5791e6d3acc2a0d61b0b449699aecd551d011b6e", "sha256_worktree": "af8030b393da069858a456889a79489f0746b2c35914c2d28a0673bb0c317e6d", "commits": ["d5ee909"], "ultimo_toque": "d5ee909", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-sin-order-tickets.sql", "blob_head": "acf566c69dec20c19dbf86e999301a3dc4314a43", "sha256_worktree": "06499f6c316faea2f77d91a8f9821cce13471f6ea2a975d1d8f77a15f190a3f4", "commits": ["d5ee909"], "ultimo_toque": "d5ee909", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-sin-orders.sql", "blob_head": "5a15e6d5462a71ab151f061a24e63058fadf53ec", "sha256_worktree": "2a8b99d16e1e794bacafa7a249a495bf3eed81a04979946e5ab922232c275dc1", "commits": ["d5ee909"], "ultimo_toque": "d5ee909", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-sobreasignacion.sql", "blob_head": "54a0e42e581703d1c2a8ce9403285d396e614d9b", "sha256_worktree": "5dbe963945df20fe196239f4ba7f5b0d336a9c77ef1cf2c3f6566eaa31894f14", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-trigger-deshabilitado.sql", "blob_head": "1329f93bd74bfacdc7929156b9c5d26e6f81c708", "sha256_worktree": "809a4a981dce5cc3baa040fa71c88d0b8c77fe9624138295b4fbba3634c15ab6", "commits": ["613e194"], "ultimo_toque": "613e194", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-valido.sql", "blob_head": "837edde011f54fb0330af1b3cdbed4e794c462c5", "sha256_worktree": "ad792699a27f00bb12cb3c1f455c22fe3c757c94aa591a0461c7f26a289112d0", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/fixture-violaciones.sql", "blob_head": "2595568ebf75443b7ee21109aec28b579c3830ab", "sha256_worktree": "300853ef3c5922c0c7774333c6f5fb3f23bd144e3c8bbc941f902bd40ef1cee7", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/fixtures/snapshot-verificacion.sql", "blob_head": "bef88edd8de95008495bd00505bfece68ae3464d", "sha256_worktree": "ad43f284ce0ad1e38e17b8b9a27c562b96d9a8bff282d204e11593bef396ea20", "commits": ["924f7b2"], "ultimo_toque": "924f7b2", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/preflight.sql", "blob_head": "54ea1f3402354f0a52cac27256875195c402d468", "sha256_worktree": "f1bfa5ed85b90e3ca6324faab363b874503c632f6a6e5b8031e56db08f68e9bd", "commits": ["924f7b2", "d5ee909", "613e194"], "ultimo_toque": "613e194", "identico_a_613e194": true},
+    {"archivo": "pallet-backend/database/preflight/run-preflight.sh", "blob_head": "bc05de342ffe304e4902fa57db99674ef3042e22", "sha256_worktree": "4129dab974804be8a21d2e3b97544c460c01407c8f88b6041634a6d9269ed073", "commits": ["613e194"], "ultimo_toque": "613e194", "identico_a_613e194": true}
+  ],
+  "verificacion_contenido": {
+    "metodo": "git rev-parse HEAD:<ruta> comparado con git rev-parse 613e194d1f0c3021370ac3e5aa5e95b3b3a96712:<ruta> por archivo; git log e06dda60..HEAD por ruta para procedencia; git diff --stat 88d7136..HEAD sobre el directorio",
+    "resultado": "14/15 archivos con blob idéntico al de 613e194 (SHA acreditado en la cuarta pasada PG 18.7 con datos ficticios). Los 14 incluyen preflight.sql, run-preflight.sh y los 12 fixtures restantes: ningún commit posterior a 613e194 los tocó (git log 613e194..HEAD vacío sobre ejecutables). GUIA.md difiere sólo por los commits documentales 1768d09 y b22973f, que agregan la evidencia de acreditación PG 18.7 y el diagnóstico productivo del 2026-12-04; es el mismo blob que en el head del PR #3 (88d7136).",
+    "diff_base_pr4": "git diff --stat 88d7136adb054e00dff6953d2a545f56de47a051 HEAD -- pallet-backend/database/preflight/ vacío: PR #4 no modificó el paquete",
+    "autoria": "Los cinco commits de origen son de tomassalto <tomasagustinsalto@gmail.com>, 2026-12-03/04"
+  },
+  "acreditacion_previa": {
+    "fuente_canonica": "pallet-backend/database/preflight/GUIA.md §5 (versionado en el repo): cuatro pasadas de fixtures en PG 17.12 (r2/r3) y 18.7 (cuarta pasada, SHA de paquete 613e194d1f0c3021370ac3e5aa5e95b3b3a96712) más diagnóstico productivo de sólo lectura 2026-12-04 (SHA 1768d099edf23043edde883f788395bf8179717b, Neon 17.12, global=LIMPIO puntual)",
+    "evidencia_cruda_presente": "C:/Users/tomis/pallet-control-migration-preflight-evidence/ con subdirectorios r2/ y r3/ de logs pf2_* y environment.txt; verificado su listado el 2026-12-07. Ejemplo de hash recalculado en este bloque: r3/pf2_valido-preflight.log SHA256 8473690018bba580fd288a8172b3b3740c26fd770172f787f94f9272265681b1",
+    "evidencia_no_localizada": "Los informes consolidados de la cuarta pasada PG 18.7 y del diagnóstico productivo que GUIA.md §5 referencia en C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/ y evidence-preflight-prod/ (INFORME-PG18.md SHA256 31a90812...c590, INFORME-PROD.md SHA256 958134aa...5a3e) ya no están en esas rutas: los directorios Temp existen pero están vacíos al 2026-12-07. Sus resultados permanecen descritos en GUIA.md versionado; no se recalcularon ni se reejecutaron.",
+    "ci_historica_pr3": {
+      "nota": "Check runs consultados vía API el 2026-12-07; project-consistency no existía aún en estas ramas",
+      "commits": {
+        "924f7b2e852d97221d77bdc3ea5faee0ba61dcbb": {"run": 47206157218, "ci": "success", "container-security": "success", "postgres-concurrency": "success"},
+        "d5ee909326e6775b4007c7defeb727056ad8db9e": {"run": 47216333283, "ci": "success", "container-security": "success", "postgres-concurrency": "success"},
+        "613e194d1f0c3021370ac3e5aa5e95b3b3a96712": {"run": 47222519519, "ci": "success", "container-security": "success", "postgres-concurrency": "success"},
+        "1768d099edf23043edde883f788395bf8179717b": {"run": 47230687282, "ci": "success", "container-security": "success", "postgres-concurrency": "success"},
+        "b22973f10147000d5bb6081aa25ba989358ffadc": {"run": 47425827461, "ci": "success", "container-security": "success", "postgres-concurrency": "success"},
+        "88d7136adb054e00dff6953d2a545f56de47a051": {"run": 47428636508, "ci": "success", "container-security": "success", "postgres-concurrency": "success"}
+      }
+    }
+  },
+  "limites": [
+    "Este registro da cobertura de cierre a archivos preexistentes; no reejecuta fixtures, no conecta a bases y no acredita el paquete de nuevo.",
+    "La igualdad de blobs acredita que el contenido no cambió desde los SHAs acreditados; no convierte la evidencia histórica en una ejecución retrospectiva.",
+    "Los resultados de GUIA.md §5 (fixtures PG 17.12/18.7 y diagnóstico productivo LIMPIO puntual) son evidencia fechada con sus límites declarados ahí; ninguno autoriza migrar ni acredita recuperación productiva.",
+    "La pérdida de los informes consolidados PG 18.7/producto en Temp reduce la evidencia primaria disponible; queda la descripción versionada en GUIA.md y los logs crudos r2/r3.",
+    "project-consistency no existía cuando corrieron los CI históricos del PR #3; su veredicto sobre el diff e06dda60 se produce recién con este registro."
+  ],
+  "validaciones_ejecutadas_ahora": [
+    "node tools/contexto-proyecto.mjs — apertura en worktree, rama codex/project-context-guardrails, HEAD 9d8ee118c85451c51aa79aea34174abce40205d9, árbol limpio",
+    "node tools/verificar-coherencia.mjs --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd — reproducido el fallo de cobertura (15 archivos) antes del registro",
+    "Comparaciones git de blobs/SHAs y logs de commits por archivo (resultados en verificacion_contenido)",
+    "Consulta de check runs vía API para los 6 commits del PR #3 y head del PR #4",
+    "Listados del directorio de evidencia externa r2/r3 y hash de r3/pf2_valido-preflight.log",
+    "node --test tools/tests/coherencia.test.mjs, verificar-coherencia --base 88d7136... y --base e06dda60..., git diff --check — resultados en el registro de cierre"
+  ]
+}

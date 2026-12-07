@@ -1108,3 +1108,47 @@ bloqueo efectivo (PR #6).
 protección efectiva e integración pendientes; PR #4 corregido a gate sólo
 `pull_request` fail-closed y prueba negativa realizada. CI del HEAD final de este
 bloque se verifica tras publicar y no se registra como commit adicional.
+
+---
+
+## 2026-12-07 — Registro de integración del paquete preflight (D-034)
+
+**Alcance:** cobertura de cierre de los 15 archivos de
+`pallet-backend/database/preflight/` heredados del PR #3, anteriores al contrato;
+actualización de PLAN y este registro. Sin cambios en SQL, fixtures, lógica del
+producto, verificador ni exclusiones; sin merge, deploy ni ejecución del preflight
+sobre datos reales.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9d8ee118c85451c51aa79aea34174abce40205d9` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-integracion-preflight.json](docs/bloques/2026-12-07-integracion-preflight.json);
+evidencia: [docs/evidencia/2026-12-07-integracion-preflight.json](docs/evidencia/2026-12-07-integracion-preflight.json).
+
+**Motivo:** `verificar-coherencia --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd`
+(base del PR #3) reportaba 15 archivos sin cobertura de cierre. El contrato ya
+prevé un registro de integración para pilas antiguas; se optó por declarar los
+archivos explícitamente en lugar de excluirlos o relajar el gate.
+
+**Verificación de contenido (ejecutada en este bloque, no retrospectiva):**
+procedencia por archivo desde los commits `924f7b2`, `d5ee909`, `613e194`,
+`1768d09` y `b22973f` (todos del PR #3, autor tomassalto); 14/15 blobs idénticos
+al SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712` acreditado en la cuarta pasada
+PG 18.7, sin commits posteriores sobre ejecutables; `GUIA.md` sólo difiere por
+los commits documentales que registran la acreditación 18.7 y el diagnóstico
+productivo; `git diff 88d7136..HEAD` vacío sobre el paquete. Detalle por archivo
+en la evidencia.
+
+**Evidencia histórica y límites:** la fuente canónica sigue siendo GUIA.md §5
+(cuatro pasadas de fixtures PG 17.12/18.7 y diagnóstico productivo 2026-12-04
+`global=LIMPIO` puntual). Los logs crudos r2/r3 existen fuera del repo; los
+informes consolidados PG 18.7 y producto referenciados en Temp ya no están en su
+ruta registrada al 2026-12-07 — limitación declarada en la evidencia. CI histórico
+de los seis commits del PR #3 verde (`ci`, `postgres-concurrency`,
+`container-security`); `project-consistency` no existía entonces. Nada de esto
+ejecuta el preflight ni acredita migración/recovery productiva.
+
+**Estado al cierre de esta entrada:** registro y gates locales en el archivo de
+bloque; CI del HEAD final de PR #4 y merge hacia `codex/migration-preflight-plan`
+quedan como paso siguiente condicionado a checks verdes, sin declarar el merge
+realizado. Después corresponde verificar el nuevo HEAD del PR #3, cuya base
+`e06dda60` queda cubierta por este registro.
