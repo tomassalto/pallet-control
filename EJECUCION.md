@@ -1355,3 +1355,26 @@ registro H-053 existente; no abre otro bloque funcional. La consolidación
 local no publica la rama ni actualiza PR #3: push/PR/CI remoto del cambio,
 merge y deploy siguen pendientes. Backup/migración y custodia de claves
 conservan sus pendientes.
+
+---
+
+## 2026-12-09 — Responsabilidades Git y relectura de instrucciones (D-034)
+
+**Pedido:** el usuario solicitó actualizar AGENTS y skills: Devin implementa y
+entrega sin commit; Codex revisa y gestiona Git/GitHub con aprobación del usuario.
+**Base:** 04d442e05b35f8fb3a9819e50e93d9c252e1c24e; worktree aislado
+C:/xampp/htdocs/pallet-control/.worktrees/git-coordinacion/,
+rama codex/git-coordination-contract. No se toca el trabajo de la otra sesión
+observado en codex/h053-finalize-feedback.
+**Ruta:** DO-CI, QA-GATE, QA-STATIC y gobierno §9; se amplía D-034 sin teoría nueva.
+**Cambios:** roles breves en AGENTS, dos entregas en la skill, secuencia y permisos
+concretos en el contrato; relectura al iniciar sesión o recibir cambios de normas.
+PLAN distingue preparación local de publicación. Se conserva el historial previo.
+Se corrige además la custodia pendiente: el usuario aclaró que no usa actualmente
+gestor de contraseñas; la selección anterior no acredita una configuración real.
+**Nota local adicional:** AGENTS del workspace principal recibe un aviso de roles
+y la ruta de esta preparación; conserva su modificación previa de firmas. Ese
+aviso no forma parte del diff de esta rama ni integra otras ramas automáticamente.
+**Validación y hora real:** [registro](docs/bloques/2026-12-09-coordinacion-git.json).
+**Estado:** listo para revisión y autorización de publicación por la otra sesión;
+sin commit, push, PR, merge, cambios de protección, deploy ni operaciones de datos.

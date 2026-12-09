@@ -14,6 +14,14 @@ PR #3 sigue draft con HEAD `04d442e` según la última comprobación remota
 2026-12-09. Esa evidencia no acredita el diff local posterior. La preservación
 histórica quedó documentada en
 [2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
+**Coordinación Git (D-034):** Devin implementa, documenta y ejecuta gates;
+entrega cambios sin commit. Codex revisa y presenta una propuesta concreta de
+commit/push/PR para aprobación del usuario. Merge, deploy, protecciones y
+operaciones productivas requieren autorización independiente. La revisión está
+preparada sin publicar; ver
+[coordinación Git](docs/bloques/2026-12-09-coordinacion-git.json).
+La propuesta incorpora los siete archivos sobre el commit local de H-053
+`57af348`, conservando su implementación, registros y pendientes operativos.
 **Relevamiento 2026-12-09:** informe acotado de manejo de fallos y recuperación
 en [docs/relevamientos/manejo-fallos.md](docs/relevamientos/manejo-fallos.md)
 sobre `04d442e`: matriz por cuatro recorridos, escenarios de fallo y tres

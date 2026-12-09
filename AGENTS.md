@@ -1,10 +1,37 @@
 # AGENTS.md
 
+## Responsabilidades y aprobación Git (D-034)
+
+- **Devin implementa:** trabaja en la rama/worktree indicados por Codex, actualiza
+  documentación, ejecuta gates y entrega informe y cambios **sin commit**. Puede
+  crear una rama local sólo si el prompt indica nombre y base. No hace push, no
+  crea ni actualiza PRs, no mergea ni despliega.
+- **Codex coordina y revisa:** define el bloque y su base, comprueba diff, archivos,
+  pruebas y evidencia; devuelve correcciones a Devin cuando corresponda. Antes de
+  commit/push/publicación presenta una propuesta concreta y pide autorización al
+  usuario para ese bloque. Preparar una rama local no autoriza publicarla.
+- Con aprobación, Codex ejecuta sólo las acciones Git/GitHub incluidas, comprueba
+  HEAD remoto y CI exacto y prepara el siguiente prompt de Devin. No pide de nuevo
+  permiso para la misma acción ya autorizada; si cambia el alcance, lo explicita.
+- Merge, deploy, cambios de protección y operaciones productivas requieren
+  autorización expresa independiente. No tocar `master` ni asumir que la rama
+  candidata es la versión desplegada. No reescribir historial o hacer force-push
+  sin autorización expresa.
+
+Procedimiento y entregables: `docs/CONTRATO-BLOQUES.md`, sección «Flujo Git».
+Una consulta/revisión sin cambios versionables no necesita commit ni PR.
+
 ## Contrato permanente de sesiones (D-034)
 
 Aplica a todos los bloques y sesiones de Pallet Control, incluidos Devin y otros
 agentes. Antes de planificar o cambiar archivos, leer ROUTER y usar
-`.agents/skills/pallet-bloques/SKILL.md`. Desde la raíz:
+`.agents/skills/pallet-bloques/SKILL.md`.
+
+Al abrir una sesión o recibir aviso de instrucciones actualizadas, releer AGENTS,
+ROUTER y la skill desde los archivos pertinentes; no sustituirlos por un resumen
+heredado. Confirmar qué rama/worktree contiene la revisión leída.
+
+Desde la raíz:
 
 ```sh
 node tools/contexto-proyecto.mjs
