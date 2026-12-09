@@ -1152,3 +1152,53 @@ bloque; CI del HEAD final de PR #4 y merge hacia `codex/migration-preflight-plan
 quedan como paso siguiente condicionado a checks verdes, sin declarar el merge
 realizado. Después corresponde verificar el nuevo HEAD del PR #3, cuya base
 `e06dda60` queda cubierta por este registro.
+
+---
+
+## 2026-12-07 — Consolidación de evidencia histórica fuera de Temp (D-034)
+
+**Alcance:** comprobación del contrato en sesión nueva sobre `ff8beba`,
+actualización de estado documental, inventario acotado de evidencia externa
+referenciada y preservación local verificada. Sin merge, deploy, cambios de
+protección, acceso a DB/R2/Render, cargas a Drive ni reejecución de ensayos.
+**Rama/base del bloque:** `codex/evidencia-preflight-persistente` desde
+`ff8beba422234d5c9c04411b74a73d713a51ab43` (head de
+`codex/migration-preflight-plan` tras el merge del PR #4). Registro:
+[docs/bloques/2026-12-07-evidencia-consolidada.json](docs/bloques/2026-12-07-evidencia-consolidada.json);
+evidencia: [docs/evidencia/2026-12-07-evidencia-consolidada.json](docs/evidencia/2026-12-07-evidencia-consolidada.json).
+**Instrucciones y rutas aplicadas:** AGENTS.md + ROUTER.md + skill pallet-bloques
+(leídas en este worktree); apertura con `node tools/contexto-proyecto.mjs` y
+normas `--ids DO-CI,QA-GATE,QA-STATIC,DO-DR,SEC-DATA` (ruta DevOps de
+continuidad documental + preservación/saneado de evidencia). Sin cambios de
+comportamiento: DOMINIO/PRODUCTO no aplican; ningún H ni D nuevo.
+
+**Contrato comprobado en sesión nueva:** la rama contiene AGENTS, ROUTER, skill
+y contrato; el gate `project-consistency` corre sólo en pull_request y el
+ruleset `pallet-control-stack-ci` sigue activo sólo en
+`codex/migration-preflight-plan`. PR #4 mergeado 2026-12-07 (merge
+`ff8beba`) con CI verde de los cuatro checks sobre ese HEAD; PR #3 draft con
+nuevo HEAD `ff8beba` y checks verdes, cuya base `e06dda60` queda cubierta
+por el registro de integración del PR #4.
+
+**Preservación:** copia byte a byte de 147 archivos de evidencia histórica a
+`C:/Users/tomis/Documents/pallet-evidencia-consolidada-20261207/` con
+`MANIFIESTO-SHA256.txt` propio; SHA256 origen/copia coincidente en 147/147 y
+los 12 archivos con hash registrado en EJECUCION/registros verificados contra
+sus valores acreditados. Paquetes: fixtures preflight PG 17.12 (r1/r2/r3),
+staging worker/barrido, npm audit frontend, informes DR lab referenciados,
+manifiesto backup-prep y paquete inventario R2. Excluidos .env, claves, dumps,
+runs de backup, pgdata y assets no referenciados; originales conservados.
+
+**No localizado (evidencia primaria perdida en Temp):** INFORME-PG18.md
+(31a90812…c590), INFORME-PROD.md (958134aa…5a3e), evidencia migración
+A/B/C (environment.txt fefcaaf1…, migration-inventory.txt 89454c26…),
+INFORME-DR-POSTGRESQL-2026-12-02.md (6381a967…) e
+INFORME-RECUPERACION-MIGRACION-PARCIAL-CASO-C.md (5955465c…) — directorios Temp
+vacíos o inexistentes al 2026-12-07; resultados permanecen descritos en
+documentos versionados con sus SHA, sin reconstrucción ni hash atribuido.
+Detalle y límites en el manifiesto.
+
+**Estado al cierre:** manifiesto, PLAN y este registro; gates locales en el
+archivo de bloque. PR borrador hacia `codex/migration-preflight-plan` con CI
+del HEAD final verificado tras publicar; sin commit adicional sólo para anotar
+ese CI. Esta preservación local no acredita backup productivo.

@@ -5,15 +5,15 @@ AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de eje
 
 <!-- ESTADO-ACTUAL:INICIO -->
 **Actualización:** 2026-12-07 · continuidad D-034 y protección del stack (horas en registros).
-**Trabajo actual:** PR #4 `codex/project-context-guardrails` → `codex/migration-preflight-plan`
-publicado en borrador; gate `project-consistency` sólo `pull_request` fail-closed,
-CI remoto verde en `7ea9cace0c3cad6a14609eca9505d2db5ff41633` y detección negativa
-acreditada (PR #5/#6). Protección efectiva configurada sólo en
-`codex/migration-preflight-plan`. Registro de integración
-[2026-12-07-integracion-preflight](docs/bloques/2026-12-07-integracion-preflight.json)
-preparado: cubre los 15 archivos de `database/preflight/` del PR #3 (anteriores a
-D-034) con inventario, blobs idénticos a los SHAs acreditados y evidencia histórica
-acotada; merge aún no realizado.
+**Trabajo actual:** PR #4 mergeado el 2026-12-07 hacia `codex/migration-preflight-plan`
+(merge `ff8beba422234d5c9c04411b74a73d713a51ab43`); contrato D-034, gate
+`project-consistency` sólo `pull_request` fail-closed y protección efectiva
+incorporados, con CI verde sobre `ff8beba` (4 checks). PR #3 sigue draft con HEAD
+`ff8beba` y checks verdes. El bloque actual consolida en
+`Documents/pallet-evidencia-consolidada-20261207/` la evidencia histórica
+sobreviviente (147 archivos, hashes verificados) y registra la evidencia
+primaria perdida en Temp; ver
+[2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
 **Candidato:** siete rebanadas y red de seguridad cerradas en la pila; frontend
 Vitest y CI existentes. H-050/H-052 cerrados en candidato; H-020/H-049 y las fases
 3–6 conservan sus pendientes. No confundir corrección en candidato con despliegue.
@@ -30,10 +30,10 @@ acreditados en staging. No acreditan migración ni recuperación productivas.
 previo: 13 objetos, 1 referenciado en las tres tablas consultadas; los otros 12 se
 preservan sin reinsertarlos ni considerarlos descartables. Seleccionados Drive
 privado para sobres y gestor de contraseñas para claves; sin copias reales aún.
-**Siguiente paso:** verificar CI del HEAD final de PR #4 y, si los cuatro checks
-requeridos pasan, mergear PR #4 exclusivamente hacia `codex/migration-preflight-plan`
-(autorizado; la protección ya exige checks), luego comprobar el nuevo HEAD del PR #3.
-Después: probar apertura/cierre en sesión nueva y preparar la ventana según runbook
+**Siguiente paso:** decidir la integración del PR #3 (draft, HEAD `ff8beba`,
+checks verdes) y la continuidad de la pila; la evidencia histórica ya tiene
+copia persistente verificada fuera de Temp. Después: probar apertura/cierre en
+sesión nueva y preparar la ventana según runbook
 con autorización por alcance: configuración y APP_KEY, destinos privados,
 congelamiento real, backup/restauración y custodia fuera del fallo principal.
 RPO/RTO, retención, ventana y release final siguen por definir.
