@@ -1378,3 +1378,38 @@ aviso no forma parte del diff de esta rama ni integra otras ramas automáticamen
 **Validación y hora real:** [registro](docs/bloques/2026-12-09-coordinacion-git.json).
 **Estado:** listo para revisión y autorización de publicación por la otra sesión;
 sin commit, push, PR, merge, cambios de protección, deploy ni operaciones de datos.
+
+---
+
+## 2026-12-09 — Saneamiento acotado de logs de errores de Telegram (D-034)
+
+**Pedido:** bloque acotado sobre la base `2f8259dfec0da8817a3d9c47dcc6ff6abf9d155c`
+(HEAD local de `codex/h053-finalize-feedback`, PR #8 en borrador): impedir que los
+cuatro registros de `catch (\Throwable)` de Telegram incluyan token, URLs sensibles
+o mensajes crudos de excepción, conservando comportamiento funcional y niveles.
+**Base/rama:** `2f8259d`, rama local `codex/telegram-log-redaction`, worktree
+`C:/xampp/htdocs/pallet-control/.worktrees/telegram-log-redaction`.
+**Ruta:** BE-ERR, SEC-LOG, SEC-SECRET, QA-CONTRACT, QA-SEC y relaciones
+aplicables (BE-ASYNC, SEC-ABUSE, QA-RESILIENCE, BE-GATE, QA-GATE, SEC-GATE,
+DO-CI, QA-STATIC); D-008 y D-034; relevamiento `docs/relevamientos/manejo-fallos.md`.
+**Cambios:** `TelegramNotifier::send` y los catch de `createBaseAndUpload`,
+`runUpload` y `handlePhotoWithCaption` registran mensaje estático con contexto
+mínimo (`operation`, `provider`, `exception` = clase); sin objeto de excepción,
+mensaje, traza, URL, headers ni payload. Niveles conservados (`warning`/`error`)
+y mensajes de dominio al usuario intactos. Regresión nueva
+`tests/Feature/Telegram/TelegramErrorLogRedactionTest.php` (7 tests, credenciales
+ficticias, `Http::preventStrayRequests`, logger PSR-3 de captura por `Log::swap`).
+**Evidencia ejecutada:** antes del arreglo 5/7 tests nuevos fallaban con el
+token ficticio visible en el mensaje de log; después 7/7 OK. Suite backend
+completa `php artisan test`: 494 passed, 2 skipped, 0 failed (3189 assertions).
+Pint `--test`, PHPStan (larastan), `composer audit` y `npm audit` (0 vulns, ambos
+directorios frontend), `git diff --check` y los checks documentales de cierre:
+ver [registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
+**Hallazgo:** H-057 registrado en AUDITORIA (🟡 seguridad, corregido y
+verificado localmente). Exposición productiva no acreditada: no se examinaron
+logs reales; la acreditación cubre sólo los cuatro caminos examinados, no una
+protección global de logs.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración
+conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
+APP_KEY, cifrado, Drive y custodia separada sin resolver).

@@ -1387,19 +1387,52 @@ puede coincidir con `/auth/me` lento.
 (Recorrido 1, propuesta P3; requiere decisión sobre UX del estado degradado y
 acotar la excepción a fallos sin `401`).
 
+#### H-057 — Los catch de Telegram registran `getMessage()` y pueden volcar el token del bot
+```
+Severidad:   🟡 medio · Categoría: seguridad
+Ubicación:   pallet-backend/app/Helpers/TelegramNotifier.php (catch de `send`)
+             y app/Http/Controllers/Api/TelegramBotController.php (catch de
+             `createBaseAndUpload`, `runUpload` y `handlePhotoWithCaption`)
+Referencia:  `SEC-LOG`, `SEC-SECRET`, `BE-ERR`, `QA-SEC`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09,
+             SHA 04d442e — Recorrido 4, observación de saneamiento de logs);
+             saneado en bloque posterior sobre 2f8259d
+```
+**Qué está pasando:** los cuatro `catch (\Throwable)` registraban
+`$e->getMessage()` concatenado al mensaje de log. El token del bot viaja en el
+path de la URL (`bot{token}`) y el mensaje de error cURL de Guzzle incluye la
+URI (`CurlFactory::createRejection` agrega ` for <uri>`; `redactUserInfo`
+solamente oculta userinfo, no el path). Un timeout o fallo de conexión con
+`api.telegram.org` podía escribir el token en el log de aplicación.
+**Exposición productiva no acreditada:** no se examinaron logs reales; el
+riesgo queda sustentado por lectura del camino del mensaje de excepción.
+**Impacto:** quien acceda al log podría obtener el token del bot y operar la
+cuenta de Telegram configurada. El saneamiento se limita a los cuatro caminos
+examinados; no acredita protección global de todos los logs.
+**Estado:** ✅ corregido y verificado localmente sobre la base `2f8259d`, rama
+`codex/telegram-log-redaction`, con cambios sin commit al cierre del bloque.
+Los cuatro registros usan mensaje estático y contexto mínimo permitido
+(`operation`, `provider`, `exception` = clase de la excepción); niveles
+conservados (`warning` en el notifier, `error` en el bot) y respuestas al
+usuario sin cambios. Regresión
+`tests/Feature/Telegram/TelegramErrorLogRedactionTest.php`: antes del
+arreglo 5/7 tests fallaban con el token ficticio visible en el mensaje;
+después 7/7 OK junto a la suite backend completa. Sin publicar, merge ni
+deploy.
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
 
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
-| Seguridad | 1 | 3 | 5 | 0 | 9 |
+| Seguridad | 1 | 3 | 6 | 0 | 10 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
 | Calidad | 0 | 3 | 12 | 8 | 23 |
-| **Total** | **8** | **12** | **22** | **10** | **52** |
+| **Total** | **8** | **12** | **23** | **10** | **53** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 
