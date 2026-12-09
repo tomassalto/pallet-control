@@ -1202,3 +1202,156 @@ Detalle y límites en el manifiesto.
 archivo de bloque. PR borrador hacia `codex/migration-preflight-plan` con CI
 del HEAD final verificado tras publicar; sin commit adicional sólo para anotar
 ese CI. Esta preservación local no acredita backup productivo.
+
+---
+
+## 2026-12-09 — Relevamiento acotado de fallos y recuperación (D-034)
+
+**Alcance:** diagnóstico documental de cómo se comporta la candidata ante
+fallos y propuesta de hasta tres mejoras compatibles, priorizadas y
+verificables. Sin implementación, sin cambios de runtime/dependencias/
+configuración/tests, sin merge/deploy ni operaciones DB/R2/Render/Drive.
+GitHub sólo lectura. **Rama/base del bloque:** `codex/migration-preflight-plan`
+desde `04d442e05b35f8fb3a9819e50e93d9c252e1c24e` (HEAD vigente, merge del
+PR #7 verificado con `git ls-remote`; al abrir había un `nul` untracked
+preexistente de 0 bytes — artefacto residual eliminado para cerrar el gate de
+coherencia). Registro:
+[docs/bloques/2026-12-09-relevamiento-fallos.json](docs/bloques/2026-12-09-relevamiento-fallos.json);
+informe: [docs/relevamientos/manejo-fallos.md](docs/relevamientos/manejo-fallos.md).
+**Instrucciones y rutas aplicadas:** AGENTS.md + ROUTER.md + skill pallet-bloques;
+apertura con `node tools/contexto-proyecto.mjs` y normas `--ids` en dos tandas
+(BE-ERR, BE-API, BE-ASYNC, FE-DATA, FE-MUTATION, FE-FORM, FE-SESSION, FE-UI,
+DO-OBS, SEC-LOG, SEC-SECRET, SEC-ABUSE, QA-CONTRACT, QA-RESILIENCE + FE-PWA,
+SEC-FILE, SEC-IDENTITY, SEC-AUTHZ, BE-TX, QA-INVARIANT, DO-CI, QA-GATE,
+QA-STATIC, SEC-DATA, DO-EDGE, QA-LEVELS). DOMINIO/PRODUCTO consultados para
+evidencia documental; D-008/D-017/D-018/D-019/D-022/D-024/D-025/D-030/D-034 y
+H-018/H-019/H-024/H-043/H-045/H-049/H-050/H-051/H-052 revisados sin reabrir
+cerrados.
+
+**Trabajo realizado:** relevamiento de la infraestructura común de errores
+(`bootstrap/app.php` handler 5xx con `error_id`, `client.js` timeouts/401/
+JSON inválido, `AuthContext.refreshMe`/`endSession`) y cuatro recorridos:
+arranque de sesión, escritura crítica (finalize/reopen pedido y pallet,
+ajuste de stock), foto de ticket + OCR (`OrderTicketController`,
+`TicketOcrService`, `ProcessTicketOcr`, `usePhotoOcr`, `TicketSection`) y
+notificación Telegram post-operación (`TelegramNotifier`, `TelegramBotClient`,
+compensación de uploads y cadena durable de borrados D-018/D-019).
+
+**Hallazgos nuevos (AUDITORIA):** H-053 finalize/reopen de pedido muestra
+éxito aunque la mutación falle (`await` sobre `mutate` que devuelve `void`;
+catch muerto); H-054 OCR fallido persiste `ocr_processed_at` con
+`ocr_data=null` → estado terminal indistinguible de "0 EANs" y sin reintento;
+H-055 `trigger-ocr` admite doble disparo concurrente (jobs OCR duplicados);
+H-056 un fallo transitorio de `/auth/me` destruye la sesión en el arranque.
+Observaciones menores en el informe (ocr_log con ruta del servidor,
+`TelegramNotifier` sin validar respuestas no-2xx, `TelegramBotClient` sin
+timeouts, `resolveConflictAndSave` no atómico, precheck de
+`useMyOrdersPage` silencioso).
+
+**Verificación:** 33/33 tests Vitest ejecutados en este bloque
+(`client.test.js`, `usePhotoOcr.test.jsx`, `auth-flows.test.jsx`,
+`sessionBootstrap.test.jsx`, `palletFinalizeConflict.test.jsx`). Tests
+PHPUnit **no ejecutados**: PHP no está instalado en este entorno; su
+evidencia es por lectura de los archivos de test en el SHA, declarada como
+tal en el informe. Checks de cierre del contrato en el archivo de bloque.
+
+**Decisiones y continuidad:** ninguna D nueva — las propuestas P1–P3 del
+informe son candidatas, no aprobadas. PLAN corregido con evidencia remota:
+PR #7 integrado (merge `04d442e`, 2026-12-09), HEAD vigente; registrado que
+el usuario **no** tiene gestor de contraseñas y que la custodia recuperable
+de claves está pendiente — salvedad explícita sin alterar el paquete
+importado `tools/backup-produccion` ni su pin. Objetivo de backup/migración
+sigue visible: PostgreSQL, R2 incluidos objetos sin referencia del alcance
+aprobado, configuración/APP_KEY, cifrado y claves separadas; Drive elegido;
+sin backup ni recuperación productiva acreditados; RPO/RTO/retención/ventana
+sin fijar. Siguiente bloque recomendado por el informe: P1 (corrección
+acotada de finalize/reopen de pedido), pendiente de decisión del usuario.
+
+---
+
+## 2026-12-09 — Corrección documental del relevamiento + implementación de H-053 (D-034)
+
+**Alcance:** (a) correcciones de precisión al cierre documental del bloque
+anterior y (b) implementación exclusiva de H-053 en frontend. Sin cambios
+backend, OCR, sesión, Telegram, dependencias, contratos API ni persistencia
+offline. Sin merge/deploy/push/PR ni operaciones DB/R2/Render/Drive.
+**Rama/base:** `codex/migration-preflight-plan` sobre
+`04d442e05b35f8fb3a9819e50e93d9c252e1c24e`. El diff documental del relevamiento
+previo (sin commit) se conservó y corrigió; el cambio de código es nuevo y
+distinto. Registro: [docs/bloques/2026-12-09-h053-finalize-reopen.json](docs/bloques/2026-12-09-h053-finalize-reopen.json).
+
+**Correcciones documentales aplicadas (trazabilidad: informe v1.1):**
+- PR #3: HEAD verificado `04d442e` (`refs/pull/3/head` = HEAD de la rama,
+  `git ls-remote`); el `ff8beba` de PLAN quedó desactualizado y corregido.
+- `TelegramBotClient`: no establece timeout propio; se citan los defaults de
+  Laravel `timeout=30`/`connect_timeout=10` (`PendingRequest.php:265-270`,
+  framework v12.74.0 según `composer.lock`) — cada llamada puede bloquear
+  ~30 s, no es infinito.
+- Retirado el claim de que `ConnectionException` no incluye URL/token:
+  `CurlFactory::createRejection` agrega ` for <uri>` al mensaje cURL
+  (`redactUserInfo` sólo oculta userinfo, no el path `bot{token}`) y Laravel
+  preserva `getMessage()` en `ConnectionException`
+  (`PendingRequest.php:1207-1208`); `TelegramNotifier.php:33` loguea ese
+  mensaje. Riesgo de token en logs **registrado sin afirmar exposición
+  productiva** (no se examinó ningún log real).
+- Suavizadas garantías no probadas: reintento por cantidades absolutas
+  converge sólo para reintento secuencial del mismo actor (concurrencia no
+  comprobada); retirado "sin corrupción de datos" de H-055 (última-escritura-
+  gana y posible entrelazado de `ocr_log` sin verificar consistencia final).
+- P2: separado cambio de esquema (campo nullable requiere migración) del
+  tratamiento de filas históricas.
+- P3: distinguidos `5xx` (con respuesta HTTP) de timeout/red (sin respuesta)
+  en problema, criterio y prueba futura; corregida la sección Riesgo que
+  limitaba la excepción a fallos sin respuesta — ahora cubre ambos grupos
+  distinguiéndolos (un `5xx` es el caso más benigno: servidor vivo, token
+  presumiblemente válido).
+- Sección C: cobertura leída separada de pruebas ejecutadas; PHPUnit
+  justificado como no aplicable **por alcance** al diff documental, con la
+  ausencia de PHP declarada como limitación ambiental (no como causa).
+
+**Implementación H-053:** `useOrderDetail` expone `finalizeAsync`/`reopenAsync`
+(`mutateAsync` de React Query v5; `isPending`/invalidaciones conservan su
+autoridad). `useOrderDetailPage` espera la promesa real en `handleFinalize`/
+`handleReopen`: éxito sólo tras resolver el POST, `toastError` con `message`
+del backend o fallback ante 409/500/red, `refetch()` redundante eliminado
+(las invalidaciones de `onSuccess` reconcilian), y guardia `useRef` de un solo
+envío en vuelo que cubre la ventana confirm→`isPending` (botones ya se
+deshabilitaban vía `finalizing`/`reopening`). Sin reintentos automáticos ni
+claims de idempotencia.
+
+**Verificación:** test de regresión nuevo
+`src/hooks/orderDetailFinalize.test.jsx` con React Query + fetch reales y
+respuesta diferida. Corrida inicial sobre el código previo: 8/10 tests
+fallaban (reproduce H-053: toast de éxito prematuro, catch muerto, POST
+duplicado). Post-arreglo: 10/10 OK; regresiones ampliadas a 16 tests
+cubriendo ambas acciones × éxito/409/500/red/cancelación/bloqueo durante
+la espera, `isPending` y su restablecimiento, y reenvío confirmado tras
+fallo (la guardia no queda trabada): 16/16 OK. Suite completa `npm test`
+75/75; `npm run lint`, `npm run build`, `node scripts/verify-sw.mjs` y
+`npm audit --audit-level=moderate` (0 vulns) todos OK. PHPUnit no aplicable
+por alcance (diff frontend + documental; los tests backend no son gate).
+Checks documentales de cierre en el archivo de bloque.
+
+**Decisiones y continuidad:** DECISIONES no aplica — se cumple el contrato
+existente (FE-MUTATION/FE-UI), sin decisión nueva. H-053 queda corregido en
+worktree (diff sin commit al cierre; evidencia en AUDITORIA y el registro de
+bloque). Backup/migración sigue pendiente sin cambios: PostgreSQL + R2 del
+alcance aprobado + configuración/APP_KEY, cifrado, Drive y custodia separada
+sin resolver; RPO/RTO/retención/ventana sin fijar. Siguientes candidatos del
+relevamiento sin aprobar: P2 (estado fallido de OCR; requiere D y migración)
+y P3 (sesión resiliente); observación nueva: riesgo de token de Telegram en
+logs por mensajes cURL con URI.
+
+
+**Seguimiento de cierre (2026-12-09T18:21:56-03:00):** el usuario pidió continuar los siguientes
+pasos después de la revisión favorable. Se autoriza y prepara el commit local
+del diff revisado en `codex/h053-finalize-feedback`, desde `04d442e`.
+La revisión propia ejecutó Vitest completo (75/75), coherencia (11/11), el
+verificador contra la base completa y whitespace, todos OK. Se corrigieron
+las referencias de PLAN que aún presentaban P1 como pendiente; se precisó P3:
+ni un 5xx ni la falta de respuesta acreditan validez o revocación del token.
+No hubo cambios adicionales de código productivo. Este seguimiento amplía el
+registro H-053 existente; no abre otro bloque funcional. La consolidación
+local no publica la rama ni actualiza PR #3: push/PR/CI remoto del cambio,
+merge y deploy siguen pendientes. Backup/migración y custodia de claves
+conservan sus pendientes.

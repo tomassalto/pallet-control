@@ -81,10 +81,10 @@ export function useOrderDetail(orderId) {
     attachPalletLoading: attachPalletMutation.isPending,
     detachPallet: detachPalletMutation.mutate,
     detachPalletLoading: detachPalletMutation.isPending,
-    finalize: finalizeMutation.mutate,
+    finalizeAsync: finalizeMutation.mutateAsync,
     finalizing: finalizeMutation.isPending,
     updateStatus: updateStatusMutation.mutate,
-    reopen: reopenMutation.mutate,
+    reopenAsync: reopenMutation.mutateAsync,
     reopening: reopenMutation.isPending,
   };
 }

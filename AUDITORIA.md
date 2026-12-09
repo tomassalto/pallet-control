@@ -1278,6 +1278,115 @@ Con 120 registros sobre SQLite local, el escenario reproducible pasó de 120 a 2
 
 **N+1 — candidatos identificados, sin medir todavía:** ver `benchmarks/README.md` (5 endpoints priorizados: `orders/{id}`, `public/orders/{token}`, `pallets/{id}`, `orders` listado, webhook de Telegram). `Model::preventLazyLoading()` y Debugbar ya están activos en local (`BE-PERF`) — el baseline con k6 está pendiente de correr.
 
+#### H-053 — Finalizar/reabrir pedido muestra éxito aunque la mutación falle
+```
+Severidad:   🟡 medio · Categoría: calidad / contrato frontend
+Ubicación:   pallet-frontend/src/hooks/useOrderDetail.js:84-88 (expone
+             finalizeMutation.mutate / reopenMutation.mutate) y
+             useOrderDetailPage.js:128-165 (await finalize()/await reopen())
+Referencia:  `FE-MUTATION`, `FE-UI`, `QA-CONTRACT`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** `useOrderDetail` expone `finalize`/`reopen` como
+`mutation.mutate`, que en React Query v5 devuelve `void`. Los handlers de la
+página hacen `await finalize()` / `await reopen()`: el `await` resuelve al
+instante, `toastSuccess("Pedido finalizado/reabierto correctamente")` se
+muestra siempre —incluidos `409`, `500` y cortes de red—, `refetch()` corre
+antes de la respuesta y el `catch` es código muerto. Las mutaciones no tienen
+`onError`, por lo que el fallo real nunca llega a la UI. La página de pallet
+(`usePalletDetailPage`) y la de lista (`useMyOrdersPage`) sí usan `apiPost`
+directo con `await` real: el defecto es exclusivo del detalle de pedido.
+**Impacto:** escritura crítica de negocio con feedback falso; un `409`
+"ya finalizado" o un `500` se presentan como éxito.
+**Estado:** ✅ corregido y verificado localmente sobre la base `04d442e`;
+consolidado en el commit que contiene el registro H-053 de `docs/bloques/`,
+en la rama `codex/h053-finalize-feedback`. Sin publicar, merge ni deploy.
+`useOrderDetail` ahora expone `finalizeAsync`/`reopenAsync`
+(`mutateAsync`); `useOrderDetailPage` espera la promesa real, muestra
+`toastError` ante fallo y añadió guardia de un solo envío en vuelo.
+Pruebas: `orderDetailFinalize.test.jsx` — regresión inicial de 10 tests
+que reprodujo el defecto antes del arreglo (8/10 fallaban) y pasó 10/10
+después; ampliada a 16 tests cubriendo ambas acciones ×
+éxito/409/500/red/cancelación/bloqueo durante la espera, estado
+`isPending` y su restablecimiento, y reenvío tras fallo (guardia no
+trabada). Suite Vitest 75/75, lint/build/verify-sw/audit OK. El
+`refetch()` redundante tras éxito se eliminó: la reconciliación la hacen
+las invalidaciones de `onSuccess`.
+
+#### H-054 — Un OCR fallido queda persistido como "procesado" y es irreversible sin borrar la foto
+```
+Severidad:   🟡 medio · Categoría: integridad de datos / contrato
+Ubicación:   pallet-backend/app/Services/TicketOcrService.php:106-155
+             (persiste ocr_data=null + ocr_processed_at=now() cuando
+             extractEans devuelve null) y
+             app/Http/Controllers/Api/OrderTicketController.php:368-370
+             (trigger-ocr responde 409 permanente)
+Referencia:  `BE-ERR`, `BE-ASYNC`, `QA-CONTRACT`, `DOMINIO` (evidencia documental)
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** cuando el proveedor OCR no está configurado, falla
+(cURL/HTTP/JSON inválido) o la imagen falta en disco, `processPhoto` persiste
+igual `ocr_processed_at=now()` con `ocr_data=null` y cierra `ocr_log` con
+"Listo.". El frontend ve `done` + `eansCount=0`, indistinguible de "0 EANs
+válidos"; `trigger-ocr` responde `409` para siempre. La única recuperación es
+borrar y resubir la foto. En cambio, una excepción no controlada sigue otro
+camino (reintento del job y foto re-disparable), así que el comportamiento
+depende del tipo de fallo. Además `ocr_log` incluye la ruta absoluta del
+servidor y extractos de error del proveedor (`TicketOcrService.php:85,458`),
+visibles en la UI.
+**Impacto:** fotos de ticket —evidencia documental— quedan marcadas como
+escaneadas sin datos y sin vía de reintento; el usuario no puede distinguir
+fallo de "sin resultados".
+**Estado:** 🔲 abierto — documentado en `docs/relevamientos/manejo-fallos.md`
+(Recorrido 3, propuesta P2; requiere decisión D sobre representación del
+estado fallido).
+
+#### H-055 — `trigger-ocr` admite disparo duplicado concurrente
+```
+Severidad:   🟢 bajo · Categoría: calidad / costo
+Ubicación:   pallet-backend/app/Http/Controllers/Api/OrderTicketController.php:362-402
+             (chequeo de ocr_processed_at fuera de transacción y sin lock;
+             dispatch posterior al commit sin idempotencia) y
+             app/Jobs/ProcessTicketOcr.php:30-40 (no reverifica estado)
+Referencia:  `BE-ASYNC`, `BE-ERR`, `SEC-ABUSE` (throttle:10,1 existente)
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** dos requests concurrentes a `trigger-ocr` pasan el
+chequeo `ocr_processed_at === null` antes de cualquier lock y despachan dos
+`ProcessTicketOcr` sobre la misma foto: doble request pago al proveedor OCR
+(Azure) y escrituras de `ocr_log`/`ocr_data` con última-escritura-gana. El
+throttle `10,1` limita la tasa pero no impide el par concurrente, y
+`confirmScan` del frontend no tiene guarda de "en curso".
+**Impacto:** costo duplicado por request al proveedor y `ocr_log`/
+`ocr_data` con última-escritura-gana (posible entrelazado de líneas de log).
+No se verificó si el estado persistido final puede quedar inconsistente:
+"mismo cálculo sobre la misma foto" no está probado (dos llamadas al
+proveedor pueden diferir; p.ej. respuesta transitoria distinta).
+**Estado:** 🔲 abierto — puede evaluarse dentro del bloque de H-054 (guarda
+bajo lock o marca "encolado" única) o por separado.
+
+#### H-056 — Un fallo transitorio de `/auth/me` destruye la sesión en el arranque
+```
+Severidad:   🟡 medio · Categoría: calidad / disponibilidad de sesión
+Ubicación:   pallet-frontend/src/auth/AuthContext.jsx:36-43
+             (refreshMe: catch incondicional → endSession)
+Referencia:  `FE-SESSION`, `FE-DATA`, `QA-RESILIENCE`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** `refreshMe` captura **cualquier** error de
+`GET /auth/me` —incluidos `500`, timeout de 15 s y cortes de red— y ejecuta
+`endSession()`: borra el token, limpia React Query y purga caches privadas,
+obligando a re-login aunque el token siga siendo válido en servidor. El usuario
+no distingue "sesión vencida" de "backend caído". El `401` sí corresponde a
+`endSession` (autoridad única de D-024); el problema es extenderlo a fallos
+transitorios sin respuesta de invalidación.
+**Impacto:** indisponibilidad evitables de la sesión ante inestabilidad del
+backend o de la red; en producción con Render Free (cold starts) el arranque
+puede coincidir con `/auth/me` lento.
+**Estado:** 🔲 abierto — documentado en `docs/relevamientos/manejo-fallos.md`
+(Recorrido 1, propuesta P3; requiere decisión sobre UX del estado degradado y
+acotar la excepción a fallos sin `401`).
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
@@ -1285,12 +1394,12 @@ Con 120 registros sobre SQLite local, el escenario reproducible pasó de 120 a 2
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
 | Seguridad | 1 | 3 | 5 | 0 | 9 |
-| Integridad de datos | 7 | 6 | 3 | 2 | 18 |
+| Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
-| Calidad | 0 | 3 | 10 | 7 | 20 |
-| **Total** | **8** | **12** | **19** | **9** | **48** |
+| Calidad | 0 | 3 | 12 | 8 | 23 |
+| **Total** | **8** | **12** | **22** | **10** | **52** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 

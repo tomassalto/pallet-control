@@ -1,0 +1,179 @@
+{
+  "id": "2026-12-09-h053-finalize-reopen",
+  "objetivo": "Corregir el cierre documental del relevamiento de fallos (precisiones pedidas en revisión) e implementar exclusivamente H-053: finalize/reopen del detalle de pedido deben mostrar éxito sólo tras resolver el POST y mostrar el error cuando la mutación falle",
+  "alcance": "Frontend pallet-frontend (useOrderDetail, useOrderDetailPage, test de regresión nuevo) más correcciones documentales en PLAN/AUDITORIA/EJECUCION/informe/registro del relevamiento. Sin cambios backend, OCR, sesión, Telegram, dependencias, contratos API ni persistencia offline. Sin merge, deploy, push, PR nuevo ni operaciones DB/R2/Render/Drive. Sin reintentos automáticos de escrituras ni claims de idempotencia. PHPUnit no aplicable por alcance (diff frontend + documental); PHP tampoco instalado en el entorno, declarado como limitación.",
+  "base_sha": "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+  "inicio": "2026-12-09T17:54:23-03:00",
+  "cierre": "2026-12-09T18:21:56-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-09-h053-finalize-reopen.json",
+    "docs/bloques/2026-12-09-relevamiento-fallos.json",
+    "docs/relevamientos/manejo-fallos.md",
+    "pallet-frontend/src/hooks/orderDetailFinalize.test.jsx",
+    "pallet-frontend/src/hooks/useOrderDetail.js",
+    "pallet-frontend/src/hooks/useOrderDetailPage.js"
+  ],
+  "normas": [
+    {
+      "id": "FE-MUTATION",
+      "aplicacion": "H-053 corregido: useOrderDetail expone mutateAsync (finalizeAsync/reopenAsync) en lugar de mutate; React Query conserva autoridad sobre isPending e invalidaciones; el page hook espera la promesa real en try/catch/finally.",
+      "evidencia": "pallet-frontend/src/hooks/useOrderDetail.js"
+    },
+    {
+      "id": "FE-DATA",
+      "aplicacion": "Reconciliación por invalidaciones onSuccess ([\"order\",id] y [\"orders\"]); refetch() redundante eliminado de handleFinalize/handleReopen sin duplicar llamadas HTTP.",
+      "evidencia": "pallet-frontend/src/hooks/useOrderDetailPage.js"
+    },
+    {
+      "id": "FE-UI",
+      "aplicacion": "Toast de éxito sólo tras respuesta exitosa; toastError con message del backend o fallback en 409/500/red; botones siguen deshabilitados por finalizing/reopening y se restablecen al terminar; guardia de un envío en vuelo cubre la ventana confirm→isPending.",
+      "evidencia": "pallet-frontend/src/features/orders/OrderDetailActions.jsx"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Regresión con hook/página y React Query reales y fetch mockeado (sin promesas artificiales): respuesta diferida para orden temporal, ambas acciones × éxito/409/500/red/cancelación/bloqueo de envíos duplicados, isPending y su restablecimiento, y reenvío confirmado tras fallo (guardia no trabada). Corrida inicial: 8/10 fallaban reproduciendo H-053; estado final 16/16.",
+      "evidencia": "pallet-frontend/src/hooks/orderDetailFinalize.test.jsx"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "Criterios de aceptación cubiertos: sin éxito durante el POST pendiente, éxito tras resolver, error visible en 409/500/red, cancelación sin POST, bloqueo de envíos equivalentes y restablecimiento de controles; sin reintentos ni idempotencia afirmada.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Test nuevo aditivo; ningún test existente modificado; lint del frontend en verde sobre el diff.",
+      "evidencia": "pallet-frontend/src/hooks/orderDetailFinalize.test.jsx"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de bloque separado del relevamiento cubriendo código y correcciones documentales; AUDITORIA actualizada con evidencia; checks documentales contra la base completa.",
+      "evidencia": "docs/bloques/2026-12-09-h053-finalize-reopen.json"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Gates frontend del CI ejecutados localmente: vitest completo, eslint, build, verify-sw y npm audit; sin cambios de workflows ni dependencias.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "HEAD del PR #3 corregido a 04d442e (refs/pull/3/head verificado; ff8beba desactualizado); P1 marcada como implementada; informe v1.1 referenciado. Consolidación local: H-053 ya no figura como propuesta pendiente ni como hallazgo abierto; publicación e integración separadas del trabajo local."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con correcciones documentales, implementación H-053, verificación y continuidad; enlaza este registro. Añadido seguimiento de la revisión final y consolidación local autorizada, conservando los resultados históricos."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-053 marcado corregido en worktree con evidencia y tests; H-055 sin la garantía no probada de ausencia de corrupción."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Se cumple el contrato existente (FE-MUTATION/FE-UI) con el patrón mutateAsync ya usado en el codebase; no se adopta ningún trade-off ni decisión nueva."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree documentacion-fundacional, rama codex/migration-preflight-plan, HEAD 04d442e; diff documental del relevamiento y cambios de código identificados como del bloque."
+    },
+    {
+      "comando": "git ls-remote origin refs/pull/3/head refs/heads/codex/migration-preflight-plan",
+      "resultado": "ok",
+      "detalle": "refs/pull/3/head = 04d442e05b35f8fb3a9819e50e93d9c252e1c24e = HEAD de la rama; el ff8beba registrado en PLAN quedó desactualizado y fue corregido."
+    },
+    {
+      "comando": "npx vitest run src/hooks/orderDetailFinalize.test.jsx (antes del arreglo)",
+      "resultado": "ok",
+      "detalle": "8/10 tests fallaban sobre el código previo: reproduce H-053 (toast de éxito prematuro, catch muerto, POST duplicado en segundo envío). Los 2 de cancelación pasaban."
+    },
+    {
+      "comando": "npx vitest run src/hooks/orderDetailFinalize.test.jsx (después del arreglo)",
+      "resultado": "ok",
+      "detalle": "10/10 tests OK en la primera pasada post-arreglo; regresiones ampliadas a 16 tests (ambas acciones × éxito/409/500/red/cancelación/bloqueo, isPending y restablecimiento, reenvío tras fallo) → 16/16 OK."
+    },
+    {
+      "comando": "npm test (suite completa pallet-frontend)",
+      "resultado": "ok",
+      "detalle": "12 archivos, 75/75 tests OK (Vitest 5.0.5) tras ampliar la regresión."
+    },
+    {
+      "comando": "npm run lint",
+      "resultado": "ok",
+      "detalle": "eslint . sin errores ni warnings sobre el diff."
+    },
+    {
+      "comando": "npm run build",
+      "resultado": "ok",
+      "detalle": "Build Vite + PWA generateSW OK; salida a pallet-backend/public/app."
+    },
+    {
+      "comando": "node scripts/verify-sw.mjs",
+      "resultado": "ok",
+      "detalle": "sw.js sin caches privadas, precache del shell y manifest presentes."
+    },
+    {
+      "comando": "npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades."
+    },
+    {
+      "comando": "php artisan test / PHPUnit",
+      "resultado": "no_aplica",
+      "detalle": "No aplica por alcance: el diff es frontend + documental, sin cambios backend; los tests backend no son gate de este bloque. PHP tampoco está instalado en el entorno ('php: command not found'); declarado como limitación, no como causa de no aplicabilidad.",
+      "riesgo": "Los tests backend existentes no se reejecutaron; el cambio no toca código PHP, por lo que el riesgo residual es nulo para este diff, pero cualquier bloque futuro de backend deberá ejecutarlos.",
+      "responsable": "Próximo bloque con cambios backend o CI del repositorio",
+      "vencimiento": "2026-12-23"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato OK (pass 11, fail 0)."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK sobre el diff completo (código + documentos + ambos registros de bloque cubiertos)."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el árbol de trabajo."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-frontend/src/hooks/orderDetailFinalize.test.jsx",
+      "origen": "Redacción de este bloque; reproduce H-053 sobre el código previo (8/10 fallos) y valida el arreglo (10/10 OK).",
+      "alcance": "Regresión de finalize/reopen del detalle de pedido con hook, página, React Query y fetch reales: 16 tests (ambas acciones × éxito/409/500/red/cancelación/bloqueo, isPending/restablecimiento, reenvío tras fallo)."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-frontend/src/hooks/useOrderDetailPage.js",
+      "origen": "Diff de este bloque sobre 04d442e.",
+      "alcance": "handleFinalize/handleReopen esperan mutateAsync, toast de éxito sólo tras respuesta, toastError en fallo y guardia de un envío en vuelo; refetch redundante eliminado."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/relevamientos/manejo-fallos.md",
+      "origen": "Correcciones de precisión v1.1 pedidas en revisión del bloque.",
+      "alcance": "HEAD PR #3, timeouts Laravel de TelegramBotClient, riesgo de token en logs sin afirmar exposición, garantías suavizadas, P2 esquema vs histórico, P3 5xx vs sin respuesta, sección C cobertura vs ejecución."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "AUDITORIA.md",
+      "origen": "Actualización de este bloque.",
+      "alcance": "H-053 corregido con evidencia y tests; H-055 sin garantía no probada de ausencia de corrupción."
+    }
+  ],
+  "siguiente_paso": "Consolidación local autorizada por el usuario al pedir continuar los siguientes pasos, tras revisión de H-053 y suite 75/75. Rama codex/h053-finalize-feedback desde 04d442e. Publicación de la rama, PR, CI remoto del cambio, merge y deploy siguen pendientes y no se ejecutan en este cierre. Backup/migración y custodia recuperable de claves permanecen pendientes; P2/P3 y saneamiento de logs Telegram son candidatos no aprobados."
+}
