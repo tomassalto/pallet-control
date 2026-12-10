@@ -1,0 +1,78 @@
+{
+  "id": "2026-12-09-carbon-security-audit",
+  "fecha": "2026-12-09",
+  "zona": "America/Argentina/Buenos_Aires",
+  "bloque": "carbon-security-fix",
+  "base_sha": "bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+  "proposito": "Evidencia saneada del fallo de composer audit en PR #8 y de la validacion local del parche minimo nesbot/carbon 3.15.1 -> 3.15.2. No contiene secretos, dumps ni datos de produccion.",
+  "ci_remota_reportada_por_codex": {
+    "pr": 8,
+    "estado_pr": "abierto, draft",
+    "head_sha": "bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+    "base_pr": "codex/migration-preflight-plan en 04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+    "run_url": "https://github.com/tomassalto/pallet-control/actions/runs/48446729774",
+    "job_ci_url": "https://github.com/tomassalto/pallet-control/actions/runs/48446729774/job/148812209918",
+    "jobs": {
+      "project-consistency": "ok",
+      "postgres-concurrency": "ok",
+      "container-security": "ok",
+      "ci": "fallo en el paso composer audit; los pasos anteriores (frontend lint/test/build, verify-sw, Pint, PHPStan y suite backend) pasaron sobre ese HEAD"
+    },
+    "nota": "Evidencia externa entregada por Codex el 2026-12-09; no es una ejecucion propia de Devin ni del arreglo. Los npm audits posteriores quedaron omitidos por el fallo de composer audit."
+  },
+  "advisories": [
+    {
+      "ghsa": "GHSA-2v85-79j8-g549",
+      "cve": "CVE-2026-141398",
+      "packagist_advisory": "PKSA-f7y1-63y2-26n7",
+      "paquete": "nesbot/carbon",
+      "severidad": "moderada",
+      "afectadas": ">=2.0.0, <=3.15.1",
+      "parche": "3.15.2",
+      "superficie": "Complejidad cuadratica de Carbon::isoFormat() y Carbon::translatedFormat() en la longitud del formato; relevante solo con formato controlado por el usuario.",
+      "fuente": "https://github.com/advisories/GHSA-2v85-79j8-g549 (consultada 2026-12-09/10 UTC por Devin)"
+    },
+    {
+      "ghsa": "GHSA-5m4p-gmwq-gpww",
+      "cve": "CVE-2026-140253",
+      "packagist_advisory": "PKSA-4m8w-st5d-6d84",
+      "paquete": "nesbot/carbon",
+      "severidad": "moderada",
+      "cvss_v4": "6.3",
+      "afectadas": ">=1.25.0, <=3.15.1",
+      "parche": "3.15.2",
+      "superficie": "Complejidad cuadratica de CarbonInterval::fromString() (y parseFromLocale) en la cantidad de partes; DoS por string de duracion controlado por el usuario sin limite de longitud.",
+      "fuente": "https://github.com/advisories/GHSA-5m4p-gmwq-gpww (consultada 2026-12-09/10 UTC por Devin)"
+    }
+  ],
+  "reproduccion_local": {
+    "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked --working-dir=pallet-backend",
+    "resultado_antes": "2 advisories moderadas sobre nesbot/carbon 3.15.1 (PKSA-f7y1-63y2-26n7 y PKSA-4m8w-st5d-6d84), identicas al fallo de CI",
+    "composer_json": "sin constraint directo de nesbot/carbon; dependencia transitiva de laravel/framework ^12.0 (lock v12.74.0, que requiere nesbot/carbon ^3.8.4)",
+    "disponibilidad": "nesbot/carbon 3.15.2 publicada en Packagist el 2026-12-02 (repo.packagist.org/p2/nesbot/carbon.json); source git 43b160763c066ffa86450b215fde6253e5c866b1",
+    "dry_run": "composer update nesbot/carbon --dry-run -> Lock file operations: 0 installs, 1 update, 0 removals; Upgrading nesbot/carbon (3.15.1 => 3.15.2); sin cambios en composer.json ni en otros paquetes del lock",
+    "aplicado": "composer update nesbot/carbon -> mismo resultado; composer.lock difiere solo en la entrada nesbot/carbon (version, source/dist, require-dev propios del paquete y timestamp); post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer audit posterior: 0 advisories"
+  },
+  "alcanzabilidad": {
+    "codigo_propio": "Sin usos de isoFormat, translatedFormat, CarbonInterval::fromString, parseFromLocale ni setFormatFunction en app/, routes/, config/ y database/ del backend.",
+    "framework": "vendor/laravel solo contiene anotaciones @method docblock de parseFromLocale en DateFactory y el facade Date (metodo de fecha, no CarbonInterval::parseFromLocale); no hay invocaciones de las superficies vulnerables con entrada de usuario.",
+    "evaluacion": "Ninguna ruta del codigo recibe un formato de fecha o string de duracion controlado por el usuario; el riesgo es de presencia del paquete vulnerable en la cadena de suministro, no explotacion demostrada. Se actualiza porque existe version compatible, como exige DO-SUPPLY.",
+    "uso_carbon_observado": "Carbon::parse/toIso8601String en StorageCleanupService y TelegramBotController; Carbon::parse/setTestNow en tests. Ninguno alcanza los metodos vulnerables."
+  },
+  "gates_locales": {
+    "entorno": "PHP 8.4.27 (C:/php84/php.exe), Composer 2.10.2, Node v24.19.0, npm 11.17.0, worktree aislado",
+    "composer_audit": "0 advisories tras el update (composer audit, modo instalado)",
+    "pint": "vendor/bin/pint --test -> passed",
+    "phpstan": "vendor/bin/phpstan analyse --memory-limit=1G -> No errors",
+    "backend_tests": "php artisan test -> 494 passed, 2 skipped, 0 failed (3189 assertions)",
+    "frontend": "npm ci; npm run lint OK; npm test 75/75 (12 archivos); npm run build OK; node scripts/verify-sw.mjs OK; npm audit --audit-level=moderate -> 0 vulnerabilities",
+    "backend_npm": "npm ci; npm audit -> 0 vulnerabilities",
+    "whatsapp_bot": "sin cambios; componente legado excluido de gates"
+  },
+  "fuentes_oficiales_consultadas": [
+    "https://github.com/advisories/GHSA-2v85-79j8-g549",
+    "https://github.com/advisories/GHSA-5m4p-gmwq-gpww",
+    "https://repo.packagist.org/p2/nesbot/carbon.json",
+    "https://github.com/CarbonPHP/carbon/releases/tag/3.15.2"
+  ]
+}

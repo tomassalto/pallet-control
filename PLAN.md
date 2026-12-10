@@ -4,12 +4,19 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-09 · relevamiento acotado de fallos y recuperación (D-034).
-**Trabajo actual:** consolidación local del relevamiento y de H-053 en
-`codex/h053-finalize-feedback`, desde
-`04d442e05b35f8fb3a9819e50e93d9c252e1c24e`. H-053 corregido y verificado
-localmente y publicado en PR #8 (borrador, HEAD `2f8259d`), con los cuatro
-checks verdes sobre ese SHA. Merge y deploy pendientes.
+**Actualización:** 2026-12-10 · gate de seguridad de PR #10: cambio mínimo de
+`laravel/framework` y `guzzlehttp/guzzle` (D-034).
+**Trabajo actual:** PR #10 publicado en borrador con el parche de Carbon
+(commit `4a43573a980dc2995716dbffaad15d1ddf078197`, rama
+`codex/carbon-security-fix`, base `codex/h053-finalize-feedback` en
+`bd43c901`). Sobre ese SHA, project-consistency, postgres-concurrency y
+container-security pasaron; `ci` falló en `composer audit` por 14 advisories
+sobre `laravel/framework` v12.74.0 (9) y `guzzlehttp/guzzle` 7.16.1 (5)
+(H-059); Carbon 3.15.2 quedó fuera de los avisos. La corrección mínima —
+Laravel 12.77.0, Guzzle 7.17.4 y dos transitivos forzados, sólo el lock—
+está preparada localmente en la misma rama y worktree, sin commit;
+publicación y CI remoto pendientes. PR #8 sigue sin merge. Merge y deploy
+pendientes.
 PR #7 integrado en la rama de referencia `codex/migration-preflight-plan`;
 PR #3 sigue draft con HEAD `04d442e` según la última comprobación remota
 2026-12-09. Esa evidencia no acredita el diff local posterior. La preservación
@@ -19,7 +26,7 @@ histórica quedó documentada en
 entrega cambios sin commit. Codex revisa y presenta una propuesta concreta de
 commit/push/PR para aprobación del usuario. Merge, deploy, protecciones y
 operaciones productivas requieren autorización independiente. La revisión está
-publicada en PR #8 (borrador, HEAD `2f8259d`); ver
+publicada en PR #8 (borrador, HEAD `bd43c901`); ver
 [coordinación Git](docs/bloques/2026-12-09-coordinacion-git.json).
 La ampliación documental se incorporó en `2f8259d` sobre H-053 `57af348`,
 conservando su implementación, registros y pendientes operativos.
@@ -59,10 +66,34 @@ notifier y del bot dejaban de volcar `getMessage()` al log —riesgo
 sustentado por lectura: la URI con `bot{token}` en mensajes cURL de
 Guzzle— y pasaron a mensaje estático con contexto mínimo, conservando
 niveles y respuestas al usuario. H-057 corregido y verificado localmente
-con regresiones; entrega sin commit. Ver
+con regresiones; publicado en la rama de trabajo mediante PR #9 (merge
+`bd43c901`, HEAD actual de PR #8), sin merge a candidata ni deploy. Ver
 [registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
+**Gate de seguridad de PR #8 (2026-12-09):** el job `ci` falló en
+`composer audit` sobre `bd43c901` por dos advisories moderadas de
+`nesbot/carbon` 3.15.1 (GHSA-2v85-79j8-g549 y GHSA-5m4p-gmwq-gpww, parche
+3.15.2). Bloque acotado en `codex/carbon-security-fix`: `composer update
+nesbot/carbon` mínimo (sólo el lock, 3.15.1 → 3.15.2, `composer.json`
+intacto). H-058 corregido y verificado localmente y **publicado** como PR
+#10 draft (commit `4a43573`, 2026-12-10).
+**Gate de seguridad de PR #10 (2026-12-10):** sobre `4a43573` pasaron
+project-consistency, postgres-concurrency y container-security; `ci` falló
+en `composer audit` con 14 advisories sobre `laravel/framework` v12.74.0
+(9 medias: parches en 12.75.0, 12.76.0 y 12.77.0) y `guzzlehttp/guzzle`
+7.16.1 (2 medias, 3 bajas: parches entre 7.16.3 y 7.17.4). Bloque acotado en
+la misma rama y worktree: actualización mínima a `laravel/framework`
+v12.77.0, `guzzlehttp/guzzle` 7.17.4 más `guzzlehttp/promises` 2.6.2 y
+`guzzlehttp/psr7` 2.13.7 forzados por los requires de Guzzle (0 installs,
+4 updates, 0 removals; `composer.json` intacto; `nesbot/carbon` se conserva
+en 3.15.2). Audit en 0 y gates backend/frontend en verde localmente. H-059
+corregido y verificado localmente; entrega sin commit. El backport de
+GHSA-4829 a 12.77.0 quedó verificado (advisory, release notes, Packagist);
+no se saltó a Laravel 13. Ver
+[registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json) y
+[evidencia](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
 **Siguiente paso:** decidir la publicación e integración del cambio local
-revisado, sin inferir autorización de push/PR/merge. La preparación recuperable
+revisado (Laravel/Guzzle en PR #10), sin inferir autorización de
+push/PR/merge. La preparación recuperable
 del runbook sigue pendiente: resolver custodia de claves y luego autorizar por
 alcance configuración/APP_KEY, destinos privados, congelamiento real y
 backup/restauración. P2 (OCR) y P3 (sesión) siguen como candidatos sin
@@ -71,8 +102,12 @@ RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
 H-054 a H-056 del relevamiento siguen abiertos; H-053 corregido y verificado
-localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido y verificado localmente
-en `codex/telegram-log-redaction`, sin publicar ni desplegar;
+localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido,
+verificado y publicado en la rama de trabajo vía PR #9 (`bd43c901`), sin
+merge a candidata ni deploy; H-058 corregido, verificado y publicado en PR
+#10 draft (`4a43573`), sin merge ni deploy; H-059 corregido y verificado
+localmente en `codex/carbon-security-fix` (Laravel 12.77.0 + Guzzle 7.17.4),
+sin publicar;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.
