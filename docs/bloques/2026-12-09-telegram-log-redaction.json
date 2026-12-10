@@ -1,0 +1,157 @@
+{
+  "id": "2026-12-09-telegram-log-redaction",
+  "objetivo": "Saneamiento acotado: impedir que los cuatro registros de catch (Throwable) de Telegram incluyan tokens, URLs sensibles o mensajes crudos de excepción en logs, conservando comportamiento funcional y niveles.",
+  "alcance": "TelegramNotifier::send y los catch de createBaseAndUpload, runUpload y handlePhotoWithCaption en TelegramBotController: mensaje estático + contexto mínimo (operation, provider, exception=clase). Regresión con credenciales ficticias. Sin cambios en reintentos, outbox, validación de respuestas, timeouts, OCR, sesión, handler global ni infraestructura de logging. Mensajes de dominio al usuario conservados.",
+  "base_sha": "2f8259dfec0da8817a3d9c47dcc6ff6abf9d155c",
+  "inicio": "2026-12-09T18:50:32-03:00",
+  "cierre": "2026-12-09T19:09:08-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "pallet-backend/app/Helpers/TelegramNotifier.php",
+    "pallet-backend/app/Http/Controllers/Api/TelegramBotController.php",
+    "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php",
+    "PLAN.md",
+    "EJECUCION.md",
+    "AUDITORIA.md",
+    "docs/bloques/2026-12-09-telegram-log-redaction.json"
+  ],
+  "normas": [
+    {
+      "id": "BE-ERR",
+      "aplicacion": "Los catch inesperados conservan su manejo (respuesta genérica al usuario, cleanup existente) y registran el fallo con mensaje estático y metadatos mínimos en lugar de concatenar getMessage().",
+      "evidencia": "pallet-backend/app/Http/Controllers/Api/TelegramBotController.php"
+    },
+    {
+      "id": "SEC-LOG",
+      "aplicacion": "Ningún log de los cuatro caminos registra token, URL, headers, payload ni mensaje/traza de excepción; sólo operation, provider y clase de excepción.",
+      "evidencia": "pallet-backend/app/Helpers/TelegramNotifier.php"
+    },
+    {
+      "id": "SEC-SECRET",
+      "aplicacion": "El token del bot (en el path bot{token} de la URL) ya no puede filtrarse al log por mensajes cURL de Guzzle que incluyen la URI; las regresiones usan credenciales ficticias y bloquean peticiones externas.",
+      "evidencia": "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "TelegramNotifier conserva su contrato: fallo de envío no propaga al llamador, éxito y configuración ausente sin cambios; el bot conserva respuestas, editMessage/reply de dominio y cleanup.",
+      "evidencia": "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php"
+    },
+    {
+      "id": "QA-SEC",
+      "aplicacion": "Regresión dedicada: inyecta excepciones con token ficticio dentro de URL y marcadores sensibles en mensaje, y verifica ausencia en mensaje y contexto completo de los cuatro eventos, más información diagnóstica mínima presente.",
+      "evidencia": "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Gates backend ejecutados según CI: Pint --test, PHPStan/larastan, php artisan test completo, composer audit y npm audit, sobre PHP 8.4.27 real.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Regresión roja->verde demostrada: 5/7 tests nuevos fallaban antes del arreglo con el token ficticio en el mensaje; 7/7 OK después; suite completa 494 passed/2 skipped/0 failed.",
+      "evidencia": "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "Se distingue evidencia ejecutada de lectura: el riesgo se sustentó por lectura del camino del mensaje cURL (relevamiento Recorrido 4); exposición productiva no acreditada, sin afirmar protección global.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Se ejecutaron los mismos gates que define el CI (Pint, PHPStan, PHPUnit, audits) en el worktree aislado; el resultado remoto del cambio queda pendiente de publicación.",
+      "evidencia": ".github/workflows"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Análisis estático sin errores nuevos: PHPStan 'No errors' sobre app/ y Pint --test en verde tras auto-fix de formato del test.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual: el saneamiento de logs de Telegram deja de figurar como candidato sin implementar; se registra el bloque verificado localmente y H-057 corregido sin publicar ni desplegar."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama, ruta normativa, cambios, evidencia ejecutada, hallazgo H-057 y continuidad; enlaza este registro."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-057 registrado (seguridad, medio): los cuatro catch volcaban getMessage() con riesgo sustentado de token en URI cURL; corregido y verificado localmente; resumen por categoría y nota de origen actualizados (52->53)."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Se cumple SEC-LOG/SEC-SECRET con mensajes estáticos y contexto mínimo ya admitidos por el contrato de logging; no se adopta trade-off ni decisión nueva (D-008/D-034 sin cambios)."
+    }
+  },
+  "checks": [
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpunit --filter TelegramErrorLogRedactionTest (antes del arreglo)",
+      "resultado": "ok",
+      "detalle": "Evidencia roja: 5/7 tests fallaban porque el token ficticio aparecía en el mensaje de log; los 2 de contrato del notifier ya pasaban."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpunit --filter TelegramErrorLogRedactionTest (después del arreglo)",
+      "resultado": "ok",
+      "detalle": "7/7 tests OK: ausencia de token/URL/marcadores en mensaje y contexto de los cuatro eventos, diagnóstico mínimo presente, contrato del notifier y cleanup del bot conservados."
+    },
+    {
+      "comando": "C:/php84/php.exe artisan test",
+      "resultado": "ok",
+      "detalle": "Suite backend completa: 494 passed, 2 skipped, 0 failed (3189 assertions). Requirió npm run build previo para public/app/index.html (gitignored); ExampleTest GET / en verde."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/pint --test",
+      "resultado": "ok",
+      "detalle": "Estilo conforme; se aplicó pint fix sólo al test nuevo (class_definition, line_ending, braces_position) antes del --test final."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpstan analyse (phpstan.neon, larastan)",
+      "resultado": "ok",
+      "detalle": "No errors sobre app/ (nivel CI)."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit",
+      "resultado": "ok",
+      "detalle": "Sin advisories en dependencias del backend."
+    },
+    {
+      "comando": "npm audit --audit-level=moderate (pallet-backend y pallet-frontend)",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades en ambos directorios, igual que el gate de CI."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el diff contra la base."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Pruebas del verificador de coherencia en verde."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 2f8259dfec0da8817a3d9c47dcc6ff6abf9d155c",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK: registro válido, cobertura completa del diff y enlace en EJECUCION."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/tests/Feature/Telegram/TelegramErrorLogRedactionTest.php",
+      "origen": "Redacción de este bloque; inyecta excepciones ficticias con token en URL y marcadores sensibles, captura logs vía PSR-3 + Log::swap y bloquea peticiones externas.",
+      "alcance": "7 tests: notifier (fallo sin propagación, éxito, sin config) y los cuatro caminos del bot (caption, runUpload, createBaseAndUpload, cleanup ante fallo de upload), verificando mensaje+contexto, niveles y respuestas."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/relevamientos/manejo-fallos.md",
+      "origen": "Relevamiento acotado de fallos y recuperación del 2026-12-09 (Recorrido 4, saneamiento de logs).",
+      "alcance": "Sustento del riesgo: mensajes cURL de Guzzle incluyen la URI y redactUserInfo no oculta el path bot{token}; H-057 deriva de esta observación."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff y los gates, y presenta propuesta concreta de commit/push/PR para aprobación del usuario. P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/APP_KEY, cifrado, Drive y custodia separada sin resolver; RPO/RTO/retención/ventana sin fijar)."
+}

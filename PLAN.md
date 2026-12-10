@@ -8,7 +8,8 @@ AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de eje
 **Trabajo actual:** consolidación local del relevamiento y de H-053 en
 `codex/h053-finalize-feedback`, desde
 `04d442e05b35f8fb3a9819e50e93d9c252e1c24e`. H-053 corregido y verificado
-localmente; publicación, CI remoto del cambio, merge y deploy pendientes.
+localmente y publicado en PR #8 (borrador, HEAD `2f8259d`), con los cuatro
+checks verdes sobre ese SHA. Merge y deploy pendientes.
 PR #7 integrado en la rama de referencia `codex/migration-preflight-plan`;
 PR #3 sigue draft con HEAD `04d442e` según la última comprobación remota
 2026-12-09. Esa evidencia no acredita el diff local posterior. La preservación
@@ -18,10 +19,10 @@ histórica quedó documentada en
 entrega cambios sin commit. Codex revisa y presenta una propuesta concreta de
 commit/push/PR para aprobación del usuario. Merge, deploy, protecciones y
 operaciones productivas requieren autorización independiente. La revisión está
-preparada sin publicar; ver
+publicada en PR #8 (borrador, HEAD `2f8259d`); ver
 [coordinación Git](docs/bloques/2026-12-09-coordinacion-git.json).
-La propuesta incorpora los siete archivos sobre el commit local de H-053
-`57af348`, conservando su implementación, registros y pendientes operativos.
+La ampliación documental se incorporó en `2f8259d` sobre H-053 `57af348`,
+conservando su implementación, registros y pendientes operativos.
 **Relevamiento 2026-12-09:** informe acotado de manejo de fallos y recuperación
 en [docs/relevamientos/manejo-fallos.md](docs/relevamientos/manejo-fallos.md)
 sobre `04d442e`: matriz por cuatro recorridos, escenarios de fallo y tres
@@ -51,17 +52,28 @@ de claves sigue pendiente de medio y procedimiento (la nota del paquete
 importado que asume gestor de contraseñas es una suposición no verificada —
 salvedad registrada aquí, sin alterar el paquete ni su pin de procedencia).
 Sin copias reales aún; sin backup ni recuperación productiva acreditados.
+**Saneamiento de logs de Telegram (2026-12-09):** bloque acotado en
+`codex/telegram-log-redaction` desde `2f8259d` (HEAD local de
+`codex/h053-finalize-feedback`): los cuatro `catch` de `Throwable` del
+notifier y del bot dejaban de volcar `getMessage()` al log —riesgo
+sustentado por lectura: la URI con `bot{token}` en mensajes cURL de
+Guzzle— y pasaron a mensaje estático con contexto mínimo, conservando
+niveles y respuestas al usuario. H-057 corregido y verificado localmente
+con regresiones; entrega sin commit. Ver
+[registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
 **Siguiente paso:** decidir la publicación e integración del cambio local
 revisado, sin inferir autorización de push/PR/merge. La preparación recuperable
 del runbook sigue pendiente: resolver custodia de claves y luego autorizar por
 alcance configuración/APP_KEY, destinos privados, congelamiento real y
-backup/restauración. P2 (OCR), P3 (sesión) y el saneamiento de logs de Telegram
-siguen como candidatos sin implementar ni aprobar.
+backup/restauración. P2 (OCR) y P3 (sesión) siguen como candidatos sin
+implementar ni aprobar.
 RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
 H-054 a H-056 del relevamiento siguen abiertos; H-053 corregido y verificado
-localmente, sin publicar ni desplegar; GAP-RETENTION bloquea borrados/archivados de negocio. La protección
+localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido y verificado localmente
+en `codex/telegram-log-redaction`, sin publicar ni desplegar;
+GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.
 <!-- ESTADO-ACTUAL:FIN -->

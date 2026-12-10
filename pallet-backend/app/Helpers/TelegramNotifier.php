@@ -30,7 +30,11 @@ class TelegramNotifier
                 ]
             );
         } catch (\Throwable $e) {
-            Log::warning('[Telegram] Notification failed: ' . $e->getMessage());
+            Log::warning('[Telegram] Notification failed', [
+                'operation' => 'sendMessage',
+                'provider' => 'telegram',
+                'exception' => $e::class,
+            ]);
         }
     }
 }
