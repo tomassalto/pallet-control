@@ -4,12 +4,17 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-09 · relevamiento acotado de fallos y recuperación (D-034).
+**Actualización:** 2026-12-09 · gate de seguridad de PR #8: parche mínimo de
+`nesbot/carbon` (D-034).
 **Trabajo actual:** consolidación local del relevamiento y de H-053 en
 `codex/h053-finalize-feedback`, desde
 `04d442e05b35f8fb3a9819e50e93d9c252e1c24e`. H-053 corregido y verificado
-localmente y publicado en PR #8 (borrador, HEAD `2f8259d`), con los cuatro
-checks verdes sobre ese SHA. Merge y deploy pendientes.
+localmente y publicado en PR #8 (borrador, HEAD `bd43c901` tras el merge de
+PR #9). Sobre ese SHA, project-consistency, postgres-concurrency y
+container-security pasaron; `ci` falló en `composer audit` por dos advisories
+moderadas de `nesbot/carbon` 3.15.1 (H-058). La corrección mínima a 3.15.2
+está preparada localmente en `codex/carbon-security-fix`, sin commit;
+publicación y CI remoto pendientes. Merge y deploy pendientes.
 PR #7 integrado en la rama de referencia `codex/migration-preflight-plan`;
 PR #3 sigue draft con HEAD `04d442e` según la última comprobación remota
 2026-12-09. Esa evidencia no acredita el diff local posterior. La preservación
@@ -19,7 +24,7 @@ histórica quedó documentada en
 entrega cambios sin commit. Codex revisa y presenta una propuesta concreta de
 commit/push/PR para aprobación del usuario. Merge, deploy, protecciones y
 operaciones productivas requieren autorización independiente. La revisión está
-publicada en PR #8 (borrador, HEAD `2f8259d`); ver
+publicada en PR #8 (borrador, HEAD `bd43c901`); ver
 [coordinación Git](docs/bloques/2026-12-09-coordinacion-git.json).
 La ampliación documental se incorporó en `2f8259d` sobre H-053 `57af348`,
 conservando su implementación, registros y pendientes operativos.
@@ -59,10 +64,21 @@ notifier y del bot dejaban de volcar `getMessage()` al log —riesgo
 sustentado por lectura: la URI con `bot{token}` en mensajes cURL de
 Guzzle— y pasaron a mensaje estático con contexto mínimo, conservando
 niveles y respuestas al usuario. H-057 corregido y verificado localmente
-con regresiones; entrega sin commit. Ver
+con regresiones; publicado en la rama de trabajo mediante PR #9 (merge
+`bd43c901`, HEAD actual de PR #8), sin merge a candidata ni deploy. Ver
 [registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
+**Gate de seguridad de PR #8 (2026-12-09):** el job `ci` falló en
+`composer audit` sobre `bd43c901` por dos advisories moderadas de
+`nesbot/carbon` 3.15.1 (GHSA-2v85-79j8-g549 y GHSA-5m4p-gmwq-gpww, parche
+3.15.2). Bloque acotado en `codex/carbon-security-fix` desde esa base:
+`composer update nesbot/carbon` mínimo (sólo el lock, 3.15.1 → 3.15.2,
+`composer.json` intacto); audit en 0 y gates backend/frontend en verde
+localmente. H-058 corregido y verificado localmente; entrega sin commit. Ver
+[registro](docs/bloques/2026-12-09-carbon-security-fix.json) y
+[evidencia](docs/evidencia/2026-12-09-carbon-security-audit.json).
 **Siguiente paso:** decidir la publicación e integración del cambio local
-revisado, sin inferir autorización de push/PR/merge. La preparación recuperable
+revisado y del arreglo de carbon, sin inferir autorización de
+push/PR/merge. La preparación recuperable
 del runbook sigue pendiente: resolver custodia de claves y luego autorizar por
 alcance configuración/APP_KEY, destinos privados, congelamiento real y
 backup/restauración. P2 (OCR) y P3 (sesión) siguen como candidatos sin
@@ -71,8 +87,10 @@ RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
 H-054 a H-056 del relevamiento siguen abiertos; H-053 corregido y verificado
-localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido y verificado localmente
-en `codex/telegram-log-redaction`, sin publicar ni desplegar;
+localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido,
+verificado y publicado en la rama de trabajo vía PR #9 (`bd43c901`), sin
+merge a candidata ni deploy; H-058 corregido y verificado localmente en
+`codex/carbon-security-fix` (parche `nesbot/carbon` 3.15.2), sin publicar;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.

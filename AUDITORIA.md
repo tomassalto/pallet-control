@@ -1420,19 +1420,57 @@ arreglo 5/7 tests fallaban con el token ficticio visible en el mensaje;
 después 7/7 OK junto a la suite backend completa. Sin publicar, merge ni
 deploy.
 
+#### H-058 — `nesbot/carbon` 3.15.1 con dos advisories moderadas de complejidad algorítmica
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`nesbot/carbon` 3.15.1, transitivo
+de laravel/framework v12.74.0, que requiere ^3.8.4)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      gate `ci` de PR #8 sobre `bd43c901` (run 48446729774, job
+             148812209918; evidencia externa reportada por Codex el 2026-12-09);
+             reproducido localmente con `composer audit --locked`
+```
+**Qué está pasando:** `composer audit` reportó 2 advisories moderadas sobre
+`nesbot/carbon` 3.15.1: GHSA-2v85-79j8-g549 / CVE-2026-141398
+(PKSA-f7y1-63y2-26n7; complejidad cuadrática de `isoFormat()`/`translatedFormat()`
+en la longitud del formato, `>=2.0.0, <=3.15.1`) y GHSA-5m4p-gmwq-gpww /
+CVE-2026-140253 (PKSA-4m8w-st5d-6d84; complejidad cuadrática de
+`CarbonInterval::fromString()`/`parseFromLocale()` en la cantidad de partes,
+`>=1.25.0, <=3.15.1`). Ambas están parcheadas en 3.15.2, publicada el
+2026-12-02 según Packagist y el release oficial de CarbonPHP/carbon.
+**Impacto:** el paso `composer audit` del job `ci` quedó en rojo sobre el HEAD
+de PR #8 y bloqueó el gate aunque los demás checks habían pasado; los npm audits
+posteriores quedaron omitidos por ese fallo. Las superficies vulnerables exigen
+un formato de fecha o un string de duración controlado por el usuario; no se
+encontró en `app/`, `routes/`, `config/` ni `database/` ningún uso de
+`isoFormat`, `translatedFormat`, `fromString`, `parseFromLocale` ni
+`setFormatFunction`, y en `vendor/laravel` sólo hay anotaciones `@method`
+docblock de `parseFromLocale` (método de fecha, no `CarbonInterval`). Riesgo de
+presencia en la cadena de suministro: sin explotación demostrada ni exposición
+productiva acreditada.
+**Estado:** ✅ corregido y verificado localmente sobre la base `bd43c901`, rama
+`codex/carbon-security-fix`, con cambios sin commit al cierre del bloque.
+`composer update nesbot/carbon` aplicó la actualización mínima —0 installs,
+0 removals, `composer.json` intacto— a 3.15.2 (`43b1607`); `composer audit`
+reporta 0 advisories; Pint `--test`, PHPStan, suite backend completa
+(494 passed/2 skipped) y audits npm de ambos componentes activos en verde.
+Evidencia saneada en `docs/evidencia/2026-12-09-carbon-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
+publicación de PR #8 siguen pendientes de la revisión de Codex.
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
 
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
-| Seguridad | 1 | 3 | 6 | 0 | 10 |
+| Seguridad | 1 | 3 | 7 | 0 | 11 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
 | Calidad | 0 | 3 | 12 | 8 | 23 |
-| **Total** | **8** | **12** | **23** | **10** | **53** |
+| **Total** | **8** | **12** | **24** | **10** | **54** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 

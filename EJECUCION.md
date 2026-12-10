@@ -1413,3 +1413,51 @@ protección global de logs.
 P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración
 conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
 APP_KEY, cifrado, Drive y custodia separada sin resolver).
+
+---
+
+## 2026-12-09 — Parche mínimo de seguridad Composer: nesbot/carbon 3.15.2 (D-034)
+
+**Pedido:** bloque acotado para desbloquear el gate de seguridad de PR #8:
+actualización mínima de `nesbot/carbon` preservando H-053, la coordinación Git
+y H-057 ya implementados; sin repetir esos arreglos ni iniciar OCR, sesión,
+backup o migración.
+**Base/rama:** `bd43c901e5048bcaff4ed9cfe565f14a8cd5b029` (merge de PR #9 en
+`codex/h053-finalize-feedback`, HEAD de PR #8), rama local
+`codex/carbon-security-fix`, worktree
+`C:/xampp/htdocs/pallet-control/.worktrees/carbon-security-fix`.
+**Ruta:** DO-SUPPLY, SEC-SUPPLY, QA-SEC, BE-GATE, QA-GATE, SEC-GATE y DO-CI/QA-STATIC
+por relación; D-034; PLAN y H-042/H-053/H-057 de AUDITORIA.
+**Evidencia externa:** run de CI del PR #8 reportado por Codex
+(48446729774, job ci 148812209918): project-consistency, postgres-concurrency
+y container-security OK; `ci` falló en `composer audit` sobre `nesbot/carbon`
+3.15.1 con dos advisories moderadas — GHSA-2v85-79j8-g549 / CVE-2026-141398
+(`isoFormat`/`translatedFormat` cuadráticos) y GHSA-5m4p-gmwq-gpww /
+CVE-2026-140253 (`CarbonInterval::fromString` cuadrático), ambas con parche en
+3.15.2. Reproducido localmente con `composer audit --locked`; fuentes
+oficiales (GHSA, Packagist, release 3.15.2) verificadas por Devin.
+**Cambios:** sólo `pallet-backend/composer.lock` — `nesbot/carbon` 3.15.1 →
+3.15.2 (`43b1607`), 0 installs/0 removals, `composer.json` intacto. Sin cambios
+de código funcional: la búsqueda de las superficies vulnerables en `app/`,
+`routes/`, `config/` y `database/` no encontró usos, y en `vendor/laravel` sólo
+hay anotaciones `@method` docblock; riesgo de supply chain sin explotación
+demostrada ni exposición productiva acreditada. Evidencia saneada en
+[docs/evidencia/2026-12-09-carbon-security-audit.json](docs/evidencia/2026-12-09-carbon-security-audit.json).
+**Evidencia ejecutada:** `composer audit` 0 advisories; Pint `--test`,
+PHPStan y suite backend completa (494 passed, 2 skipped, 3189 assertions)
+sobre PHP 8.4.27; frontend lint/test (75/75)/build/verify-sw y `npm audit`
+(0 vulns, ambos componentes activos). `whatsapp-bot` sin cambios.
+**Hallazgo:** H-058 registrado en AUDITORIA (🟡 seguridad/supply chain,
+corregido y verificado localmente). La evidencia histórica de H-042 se
+conserva; no se afirma cierre productivo ni CI remoto del arreglo.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-09-carbon-security-fix.json).
+**Revision de Codex:** diff real y hash de evidencia comprobados; audit del lock
+en 0, instalacion limpia de Carbon 3.15.2 en vendor aislado sin scripts,
+Pint, PHPStan y suite backend (494 passed, 2 skipped, 3189 assertions) OK.
+El registro explicita las omisiones locales de postgres-concurrency y
+container-security con riesgo, responsable y vencimiento previo al merge;
+ambos siguen siendo gates remotos obligatorios sobre el nuevo HEAD.
+P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración
+conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
+APP_KEY, cifrado, Drive y custodia separada sin resolver).
