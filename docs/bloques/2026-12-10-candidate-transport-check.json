@@ -1,0 +1,158 @@
+{
+  "id": "2026-12-10-candidate-transport-check",
+  "objetivo": "Comprobar el transporte HTTP real de Guzzle en la imagen candidata 597be49 con fixtures aislados, cerrando la compatibilidad pendiente del bloque composer-security-followup sin servicios ni datos productivos.",
+  "alcance": "Sin commit. Sync local por fast-forward de codex/carbon-security-fix a 597be4922c34743c003eb2153bb53b3ddf631a4b (ancestria verificada, checkout limpio). Nuevo tools/guzzle-transport-probe/ (probe.php cliente + fixture-server.php loopback + LEEME.md) y un paso 'Verify Guzzle transport in production image' en el job container-security de .github/workflows/backend-ci.yml (docker run --rm --network none, --entrypoint php, probe montado read-only, usuario no-root de la imagen, sin entrypoint productivo). Ronda de revisión de Codex (REVISION.json, worktree revision-candidate-transport): se corrigieron cuatro falsos positivos del probe — precondición de capacidades cURL efectivas (no aceptar fallback a streams), recuperación S5 por el mismo modo con integridad de /echo, centinela S6 con callback ejecutado y excepción reconocida, y aserción de fallo de transporte real en S4/S5 sin fijar errno — más cleanup del fixture ante fallo de arranque. Sin cambios en composer.lock/composer.json, sin deps nuevas, sin tocar master, secretos, datos productivos, backup/migracion, OCR, sesion ni tools/backup-produccion. Sin reactivar whatsapp-bot.",
+  "base_sha": "597be4922c34743c003eb2153bb53b3ddf631a4b",
+  "inicio": "2026-12-10T16:20:00-03:00",
+  "cierre": "2026-12-10T17:21:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "parcial",
+  "desplegado": false,
+  "archivos": [
+    "tools/guzzle-transport-probe/probe.php",
+    "tools/guzzle-transport-probe/fixture-server.php",
+    "tools/guzzle-transport-probe/LEEME.md",
+    ".github/workflows/backend-ci.yml",
+    "PLAN.md",
+    "EJECUCION.md",
+    "docs/bloques/2026-12-10-candidate-transport-check.json",
+    "docs/evidencia/2026-12-10-guzzle-transport-probe.json",
+    "docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CONTAINER",
+      "aplicacion": "El probe corre dentro de la imagen final con el usuario no-root www-data, montaje read-only del probe, sin entrypoint productivo ni migraciones; la imagen php:8.4-cli-alpine incluye ext-curl de fabrica (verificado en docker-library/php: --with-curl en configure).",
+      "evidencia": "tools/guzzle-transport-probe/LEEME.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Un solo paso nuevo en container-security despues del build, conservando los checks existentes, permisos y protecciones; sin nuevos actions ni secretos; el job remoto del nuevo HEAD queda pendiente de publicacion por Codex.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    },
+    {
+      "id": "DO-SUPPLY",
+      "aplicacion": "Se inspeccionaron los handlers reales (Laravel Http -> HandlerStack::create -> chooseHandler -> Proxy::wrapSync(CurlMultiHandler, CurlHandler); aws-sdk-php -> GuzzleHandler -> Client por defecto) y se revalido el changelog/diff de Guzzle 7.17.5 antes de atribuir fallos; 7.17.4 no se declara incompatible sin defecto reproducido y 7.17.5 queda como candidata, no seleccion automatica.",
+      "evidencia": "docs/evidencia/2026-12-10-guzzle-transport-probe.json"
+    },
+    {
+      "id": "SEC-SUPPLY",
+      "aplicacion": "Probe sin acceso externo (--network none), sin .env ni datos del host, sin credenciales leidas ni APIs reales llamadas; fixture y uploads ficticios con cleanup propio; el paso de CI no imprime entorno ni payloads.",
+      "evidencia": "tools/guzzle-transport-probe/probe.php"
+    },
+    {
+      "id": "QA-COMPAT",
+      "aplicacion": "Matriz implicita: PHP 8.4 + libcurl observado (local 8.23.0; el de la imagen se registra via curl_version() en el probe) + Guzzle 7.17.4; los caminos sync (curl_exec) y async (curl_multi) cubren a los dos consumidores reales del proyecto.",
+      "evidencia": "docs/evidencia/2026-12-10-guzzle-transport-probe.json"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "Escenarios de fallo controlado y recuperacion: cierre de conexion sin respuesta (/drop), upload cortado a mitad de transferencia (/upload-drop) y callback progress que lanza excepcion; en cada caso se verifica que el mismo cliente/handler siga operativo.",
+      "evidencia": "tools/guzzle-transport-probe/probe.php"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "DoD parcial: probe local 8/8 en verde con runtime registrado; ejecucion en contenedor declarada pendiente de CI con causa/riesgo/responsable/vencimiento; coherencia mecanica y diff check en verde; documentacion PLAN/EJECUDACION/registro/evidencia actualizada.",
+      "evidencia": "docs/bloques/2026-12-10-candidate-transport-check.json"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Refleja los merges PR #10 (b4298ad) y PR #8 (597be49) con evidencia externa, la candidata 597be49 con Laravel 12.77.0/Guzzle 7.17.4/Carbon 3.15.2, el nuevo probe de transporte y la ejecucion en contenedor pendiente; H-053/H-057/H-058/H-059 pasan a integrados en candidata sin deploy; siguiente paso = revision de Codex y CI del nuevo HEAD."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base, ruta normativa, evidencia externa de integracion (hash verificado), handlers inspeccionados, probe implementado, resultados locales, limites y pendientes."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No aparecio hallazgo nuevo ni cambio de evidencia de H existentes: el probe local no reprodujo defecto; la compatibilidad queda como verificacion pendiente de CI, no como hallazgo."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Sin trade-off: no hubo cambio de dependencias (7.17.5 evaluada y descartada por falta de defecto reproducido); DO-SUPPLY/SEC-SUPPLY ya cubren el patron de probe aislado; D-034 y decisiones vigentes sin cambios."
+    }
+  },
+  "checks": [
+    {
+      "comando": "git fetch origin codex/migration-preflight-plan && git merge --ff-only 597be49... (checkout limpio, merge-base --is-ancestor verificado)",
+      "resultado": "ok",
+      "detalle": "HEAD 6b52aea -> 597be49 por fast-forward; arbol identico al de 6b52aea (tree 3386771); los documentos rectores no cambiaron con el merge."
+    },
+    {
+      "comando": "hash_file sha256 de RESULTADO.json de Codex",
+      "resultado": "ok",
+      "detalle": "cc85833ba569fdcf508729fbf3f67798a815a53e8732b856a3e2bbc1d7fb5841 coincide con el informado; copia versionada en docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json."
+    },
+    {
+      "comando": "inspeccion vendor/laravel PendingRequest + vendor/aws-sdk-php GuzzleHandler/ClientResolver + composer.lock",
+      "resultado": "ok",
+      "detalle": "Laravel Http: HandlerStack::create -> chooseHandler -> Proxy::wrapSync(CurlMultiHandler, CurlHandler); sync=curl_exec, async=curl_multi. aws-sdk: default_http_handler -> GuzzleHandler -> new Client() -> sendAsync. Versiones candidatas confirmadas en lock."
+    },
+    {
+      "comando": "C:/php84/php.exe -l tools/guzzle-transport-probe/{fixture-server,probe}.php",
+      "resultado": "ok",
+      "detalle": "Sin errores de sintaxis (reverificado tras la corrección de la revisión)."
+    },
+    {
+      "comando": "C:/php84/php.exe tools/guzzle-transport-probe/probe.php",
+      "resultado": "ok",
+      "detalle": "8/8 escenarios pass, exit 0 tras la corrección. Runtime: PHP 8.4.27, libcurl 8.23.0 (OpenSSL 3.0.22), Guzzle 7.17.4.0, allow_url_fopen=1. Precondición curl_transport: missing_functions=[], handlers efectivos CurlMultiHandler+CurlHandler (StreamHandler sólo como fallback de stream/TLS). S4/S5 validan la excepción de transporte (ConnectException/RequestException sin respuesta, request esperado, errno cURL presente); S5 recupera por el mismo modo y verifica sha256 de /echo; S6 exige callback ejecutado y excepción centinela."
+    },
+    {
+      "comando": "C:/php84/php.exe -d disable_functions=curl_exec,curl_multi_exec tools/guzzle-transport-probe/probe.php pallet-backend/vendor/autoload.php",
+      "resultado": "ok",
+      "detalle": "Control negativo reproducible: registro 'precondition' fail con diagnóstico (funciones curl_exec/curl_multi_exec no disponibles + handler efectivo StreamHandler), 0 escenarios ejecutados, exit 1. Ya no valida streams como si fueran curl."
+    },
+    {
+      "comando": "copia aislada probe-negative-s6.php con LogicException antes del request en S6 (archivo temporal, eliminado tras el control)",
+      "resultado": "ok",
+      "detalle": "Control negativo reproducible del hallazgo de Codex: S6 fail 'sync: el callback progress no se ejecutó', 7/8 pass, exit 1. Las excepciones ajenas y el callback no ejecutado ya no satisfacen el escenario."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 597be4922c34743c003eb2153bb53b3ddf631a4b",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK tras registrar este bloque y EJECUCION (estado parcial: local verificado, ejecución en contenedor pendiente de CI)."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    },
+    {
+      "comando": "docker run del paso 'Verify Guzzle transport in production image'",
+      "resultado": "pendiente",
+      "detalle": "Docker no disponible localmente (docker/podman ausentes); no se instalo por consigna. La ejecucion en la imagen real queda para el job container-security del nuevo HEAD en CI.",
+      "riesgo": "Un defecto de transporte especifico del runtime de la imagen puede no reproducirse con PHP/libcurl locales; la compatibilidad en contenedor aun no esta acreditada.",
+      "responsable": "Codex: publicar lo autorizado y verificar el paso del probe y los cuatro checks remotos del nuevo SHA.",
+      "vencimiento": "Antes de considerar cerrada la comprobacion de transporte de la imagen y antes de cualquier release/deploy."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-10-guzzle-transport-probe.json",
+      "origen": "Captura propia del bloque: handlers inspeccionados en vendor, changelog/diff de Guzzle 7.17.5 verificado, runtime y 8 escenarios del probe local, limites y pendientes de CI.",
+      "alcance": "Sustenta el estado del probe y la decision de no tocar dependencias."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json",
+      "origen": "Copia verbatim de RESULTADO.json de Codex (observado_utc 2026-12-10 19:25:58 UTC), sha256 cc85833ba569fdcf508729fbf3f67798a815a53e8732b856a3e2bbc1d7fb5841 verificado antes de usarla.",
+      "alcance": "Evidencia externa de los merges PR #10/PR #8 y de los cuatro checks verdes por SHA; no es ejecucion propia de Devin."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "tools/guzzle-transport-probe/",
+      "origen": "Codigo nuevo de este bloque.",
+      "alcance": "Probe reproducible de transporte Guzzle para ejecucion local y dentro de la imagen en CI."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff actualizado (probe corregido + paso de CI + docs) y presenta propuesta concreta de commit/push/PR para aprobacion del usuario. El CI remoto del nuevo HEAD debe ejecutar el paso del probe dentro de la imagen — check remoto pendiente con causa (Docker no disponible localmente), riesgo (un defecto de transporte propio de la imagen, p. ej. libcurl 8.14/8.15, sería detectado por el propio gate), responsable (CI remoto del HEAD publicado) y vencimiento (antes de cualquier release/deploy de la candidata); su verde (o defecto detectado) es la evidencia que falta para cerrar la compatibilidad. Si el probe en imagen reproduce un defecto aplicable, se evaluara Guzzle 7.17.5 como correccion minima con dry-run de lock. Pendientes conservados: custodia de claves, backup/restauracion, RPO/RTO, retencion, ventana, OCR (H-054/H-055) y sesion (H-056)."
+}

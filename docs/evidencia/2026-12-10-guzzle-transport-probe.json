@@ -1,0 +1,179 @@
+{
+  "bloque": "candidate-transport-check",
+  "fecha_utc": "2026-12-10T19:52:00Z",
+  "actualizado_utc": "2026-12-10T20:21:00Z",
+  "zona": "America/Argentina/Buenos_Aires",
+  "base_sha": "597be4922c34743c003eb2153bb53b3ddf631a4b",
+  "proposito": "Comprobar el transporte HTTP real de Guzzle en la imagen candidata con fixtures aislados, cerrando la comprobacion de compatibilidad pendiente del bloque composer-security-followup, sin servicios ni datos productivos.",
+  "versiones_candidata": {
+    "php_requerido": "^8.2 (composer.json); imagen php:8.4-cli-alpine",
+    "laravel/framework": "v12.77.0",
+    "guzzlehttp/guzzle": "7.17.4",
+    "guzzlehttp/promises": "2.6.2",
+    "guzzlehttp/psr7": "2.13.7",
+    "nesbot/carbon": "3.15.2",
+    "aws/aws-sdk-php": "3.393.5",
+    "league/flysystem-aws-s3-v3": "3.35.3"
+  },
+  "uso_observado_en_codigo": {
+    "laravel_http_client": {
+      "archivos": [
+        "app/Services/TelegramBotClient.php",
+        "app/Helpers/TelegramNotifier.php",
+        "app/Helpers/WhatsAppNotifier.php"
+      ],
+      "metodo": "Http:: facade -> PendingRequest::buildHandlerStack() -> HandlerStack::create() -> Utils::chooseHandler(); requests sincronicas",
+      "handler_efectivo": "Proxy::wrapSync(CurlMultiHandler, CurlHandler): el camino sincrono usa CurlHandler (curl_exec); el asincrono usa CurlMultiHandler (curl_multi)",
+      "destinos": "API de Telegram (URL fija de config) y bot WhatsApp (x-api-key); URLs configuradas por env, no hardcodeadas en el cliente"
+    },
+    "aws_sdk_r2": {
+      "archivos": [
+        "config/filesystems.php (disk r2, driver s3)",
+        "app/Services/PhotoPersistenceService.php",
+        "app/Services/StorageCleanupService.php",
+        "app/Services/TicketOcrService.php",
+        "app/Services/PhotoUploadService.php",
+        "app/Helpers/ImageConverter.php",
+        "app/Models/PalletPhoto.php",
+        "app/Models/PalletBasePhoto.php",
+        "app/Models/OrderTicketPhoto.php"
+      ],
+      "metodo": "league/flysystem-aws-s3-v3 -> S3Client -> Aws\\Handler\\Guzzle\\GuzzleHandler -> new GuzzleHttp\\Client() por defecto -> sendAsync()->wait()",
+      "handler_efectivo": "CurlMultiHandler (curl_multi) via el mismo chooseHandler; un solo cliente Guzzle por S3Client reutilizado entre comandos",
+      "operaciones": "PutObject/GetObject/DeleteObject/HeadObject/ListObjects contra endpoint R2 configurado por env (R2_ENDPOINT/R2_BUCKET); credenciales por env, no leidas"
+    }
+  },
+  "escenarios_no_examinados": [
+    "TLS/HTTPS real (el fixture es HTTP plano en loopback; los destinos productivos son HTTPS)",
+    "HTTP/2 y multiplexing real",
+    "Proxies HTTP/HTTPS (ningun codigo configura proxy)",
+    "Capas por encima del transporte: firma AWS, middleware de reintento de aws-sdk-php (hasta 3 intentos), PendingRequest de Laravel (sin retry por defecto), timeouts por operacion",
+    "Comportamiento con libcurl 8.14/8.15 (bug de rewind/error 65 corregido en Guzzle 7.17.5): la version de libcurl de la imagen aun no esta acreditada; el probe registra curl_version() para contrastarla",
+    "Llamadas a APIs reales (Telegram, R2): prohibidas por el alcance; no se leyeron credenciales"
+  ],
+  "guzzle_7_17_5_revalidado": {
+    "fuente": "https://github.com/guzzle/guzzle/releases/tag/7.17.5 (release 2026-12-09, commit e69909f verificado)",
+    "changelog": [
+      "Fix every later request failing with cURL error 65 on libcurl 8.14 and 8.15",
+      "Reject a TLS 1.3 crypto_method on the stream handler when PHP lacks TLS 1.3",
+      "Free cancelled cURL multi transfers without waiting for garbage collection",
+      "Free CurlHandler transfers when a callback throws during the transfer",
+      "Fail only the cURL transfer whose sink, request body or progress throws",
+      "Stop the cURL handlers reusing a connection after an upload is cut short"
+    ],
+    "diff_verificado": "compare 7.17.4...7.17.5: CurlFactory::release() agrega guards de pool (errno 65, bodyRewindPending, callbackException) y libera handles en vez de reutilizarlos; finish() relanza callbackException; applyBody agrega opcion body_as_string; doc de crypto_method en stream handler",
+    "decision": "7.17.4 NO se declara incompatible: los fixes aplican a condiciones no acreditadas en la imagen (libcurl 8.14/8.15) o a robustez incremental; el probe decide por comportamiento. 7.17.5 queda como candidata, no seleccion automatica; no hay motivo para cambiar el lock sin defecto reproducido."
+  },
+  "probe": {
+    "archivos": [
+      "tools/guzzle-transport-probe/probe.php",
+      "tools/guzzle-transport-probe/fixture-server.php",
+      "tools/guzzle-transport-probe/LEEME.md"
+    ],
+    "integracion_ci": ".github/workflows/backend-ci.yml -> job container-security, nuevo paso 'Verify Guzzle transport in production image' despues del build y de los checks existentes",
+    "comando_ci": "docker run --rm --network none --entrypoint php -v \"$PWD/tools/guzzle-transport-probe:/probe:ro\" pallet-control:ci /probe/probe.php /app/pallet-backend/vendor/autoload.php",
+    "aislamiento": "loopback only (--network none), sin .env ni datos del host, fixture ficticio con cleanup propio, usuario no-root www-data de la imagen (config USER), montaje read-only del probe, sin entrypoint productivo ni migraciones",
+    "resultados_locales": {
+      "runtime": {
+        "php": "8.4.27",
+        "sapi": "cli",
+        "curl_ext": true,
+        "curl_version": "8.23.0",
+        "ssl_version": "OpenSSL/3.0.22",
+        "host": "x86_64-pc-win32",
+        "allow_url_fopen": true,
+        "guzzle": "7.17.4.0",
+        "curl_transport": {
+          "missing_functions": [],
+          "handlers_efectivos": [
+            "GuzzleHttp\\Handler\\CurlMultiHandler",
+            "GuzzleHttp\\Handler\\CurlHandler",
+            "GuzzleHttp\\Handler\\StreamHandler (sólo fallback de stream/TLS, no usado por los requests del probe)"
+          ]
+        }
+      },
+      "escenarios": [
+        {"id": "S0-sync-sequential", "status": "pass", "ms": 114.9, "detalle": "5 GET /ok secuenciales (curl_exec)"},
+        {"id": "S1-async-sequential+concurrent", "status": "pass", "ms": 1038.2, "detalle": "2 async secuenciales + 3 async concurrentes (curl_multi)"},
+        {"id": "S2-post-echo-bodies", "status": "pass", "ms": 1005.9, "detalle": "POST /echo sync x2 + async x1, sha256 del cuerpo verificado"},
+        {"id": "S3-upload-file-stream", "status": "pass", "ms": 1998.6, "detalle": "POST /upload 256KiB ficticio por stream, sync + async, integridad sha256"},
+        {"id": "S4-transport-failure-recovery", "status": "pass", "ms": 2018.8, "detalle": "GET /drop sync+async; excepción ConnectException/RequestException sin respuesta validada (request esperado + errno cURL); /ok posterior OK en ambos"},
+        {"id": "S5-upload-cut-recovery", "status": "pass", "ms": 2009.1, "detalle": "POST /upload-drop sync+async con excepción validada; recuperación por el mismo modo (getAsync/postAsync en async) y /echo con sha256 verificado"},
+        {"id": "S6-callback-throw-recovery", "status": "pass", "ms": 3001.4, "detalle": "progress que lanza excepción centinela (callback ejecutado + misma instancia en ambos modos); request posterior OK"},
+        {"id": "S7-final-health", "status": "pass", "ms": 1000.8, "detalle": "GET /ok final sobre el mismo cliente"}
+      ],
+      "resultado": "pass",
+      "exit_code": 0,
+      "nota_tiempos": "Cada escenario paga ~1s por alternancia sync<->async: el fixture monopuesto en loopback espera el idle timeout (1s) de la conexion keep-alive antes de aceptar la conexion del otro pool de handlers. No es un defecto del producto.",
+      "nota_revision": "Resultados del probe tras la corrección de la revisión de Codex (2026-12-10): precondición de transporte, aserciones de fallo S4/S5, recuperación S5 por modo e integridad de /echo, y centinela S6."
+    },
+    "controles_negativos": [
+      {
+        "id": "curl_deshabilitado",
+        "comando": "C:/php84/php.exe -d disable_functions=curl_exec,curl_multi_exec tools/guzzle-transport-probe/probe.php pallet-backend/vendor/autoload.php",
+        "esperado": "Fallo de precondición con diagnóstico y exit no cero; no validar transporte curl mediante streams",
+        "observado": "record {\"id\":\"precondition\",\"status\":\"fail\"} con detalle 'funciones curl no disponibles: curl_exec, curl_multi_exec; handler efectivo sin cobertura cURL completa (encontrados: StreamHandler)'; 0 escenarios ejecutados; exit 1",
+        "exit_code": 1,
+        "reproducible": true
+      },
+      {
+        "id": "s6_excepcion_ajena",
+        "archivo_aislado": "tools/guzzle-transport-probe/probe-negative-s6.php (copia temporal, eliminada tras el control)",
+        "mutacion": "throw new \\LogicException('review-negative-control-before-http') al comienzo del try de S6, antes del request; el callback progress no llega a ejecutarse",
+        "esperado": "S6 fail y exit no cero",
+        "observado": "S6 fail 'sync: el callback progress no se ejecutó'; 7/8 pass, failed 1, result fail; exit 1",
+        "exit_code": 1,
+        "reproducible": true
+      }
+    ],
+    "revision_codex_2026_12_10": {
+      "origen": "REVISION.json de Codex (worktree revision-candidate-transport): el probe normal daba 8/8 pero con falsos positivos",
+      "hallazgos_y_correcciones": [
+        "PRECONDICIONES: extension_loaded('curl') no bastaba (disable_functions deja la extensión cargada y Guzzle cae a StreamHandler). Se agregó assertCurlTransportReady(): funciones curl_* efectivas de ambos caminos, curl_version(), CURLOPT_CUSTOMREQUEST, CurlVersion::supportsCurlHandler() y desenvuelto del HandlerStack para exigir CurlMultiHandler + CurlHandler; fallo => registro 'precondition' fail y exit 1 sin escenarios.",
+        "RECUPERACION S5: tras postAsync('/upload-drop') la recuperación usaba get()/post() síncronos (pools separados de CurlHandler y CurlMultiHandler). Ahora la recuperación usa el mismo modo que falló y /echo verifica integridad sha256 del cuerpo.",
+        "CALLBACK S6: cualquier Throwable pasaba y $calls no se comprobaba. Ahora se exige $calls >= 1 y que la excepción observada sea la centinela (misma instancia o en su cadena de previous); excepciones ajenas y timeouts se rechazan.",
+        "FALLOS S4/S5: se exige ConnectException/RequestException sin respuesta HTTP, sobre el request esperado (método+path) y con errno cURL en handler_context; no se fija un único errno por diferencias legítimas Windows/Linux. Errores de opciones y respuestas HTTP de error ya no satisfacen el escenario.",
+        "CLEANUP: startFixture() ahora borra los temporales out/err también cuando proc_open falla o el fixture no arranca."
+      ]
+    },
+    "resultados_en_imagen": "pendiente: Docker no disponible localmente; el paso de CI lo ejecuta sobre la imagen real. La ejecucion en contenedor NO se afirma como realizada."
+  },
+  "gates": {
+    "ejecutados": [
+      "php -l fixture-server.php y probe.php (tras la revisión)",
+      "probe local completo tras la revisión: 8/8 escenarios pass, exit 0 (PHP 8.4.27, libcurl 8.23.0, Guzzle 7.17.4); precondición curl_transport con CurlMultiHandler+CurlHandler efectivos",
+      "control negativo cURL deshabilitado: php -d disable_functions=curl_exec,curl_multi_exec -> registro 'precondition' fail, 0 escenarios, exit 1",
+      "control negativo S6 excepción ajena: copia mutada con LogicException antes del request -> S6 fail ('el callback progress no se ejecutó'), exit 1",
+      "node --test tools/tests/coherencia.test.mjs: 11/11",
+      "node tools/verificar-coherencia.mjs --base 597be4922c34743c003eb2153bb53b3ddf631a4b",
+      "git diff --check"
+    ],
+    "no_aplica": {
+      "composer validate / install limpio / composer audit / Pint / PHPStan / suite backend / npm audits": "composer.lock y composer.json sin cambios; el diff no toca pallet-backend ni dependencias. Los gates remotos del nuevo HEAD quedan pendientes de publicacion por Codex."
+    },
+    "pendientes_remotos": {
+      "container-security (incluye el nuevo paso del probe en la imagen real)": {
+        "causa": "Docker no disponible en el entorno local de Devin; el probe en imagen requiere el build de CI.",
+        "riesgo": "Si la imagen tuviera un defecto de transporte no reproducido localmente (p. ej. libcurl 8.14/8.15), el paso de CI lo detectaria y el job fallaria; es justamente la verificacion buscada.",
+        "responsable": "Codex (publica el diff) + CI remoto",
+        "vencimiento": "Antes de cualquier release/deploy de la candidata; el paso forma parte del gate container-security requerido."
+      },
+      "ci, project-consistency, postgres-concurrency del nuevo HEAD": "pendientes de publicacion; no se reutiliza verde de SHAs anteriores."
+    }
+  },
+  "evidencia_externa": {
+    "ruta": "docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json",
+    "sha256": "cc85833ba569fdcf508729fbf3f67798a815a53e8732b856a3e2bbc1d7fb5841",
+    "origen": "RESULTADO.json de Codex (worktree revision-integracion-pr10-pr8), copia verbatim verificada por hash antes de usarla",
+    "contenido": "PR #10 mergeado en codex/h053-finalize-feedback via b4298ad y PR #8 mergeado en codex/migration-preflight-plan via 597be49; cuatro checks verdes en ambos SHAs; master intacto; sin deploy; checkout del revisor conservado",
+    "distincion": "Evidencia externa de Codex, no ejecucion propia de Devin"
+  },
+  "cambios_sin_commit": [
+    "tools/guzzle-transport-probe/probe.php (nuevo)",
+    "tools/guzzle-transport-probe/fixture-server.php (nuevo)",
+    "tools/guzzle-transport-probe/LEEME.md (nuevo)",
+    ".github/workflows/backend-ci.yml (un paso nuevo en container-security)",
+    "PLAN.md, EJECUCION.md, docs/bloques/2026-12-10-candidate-transport-check.json, docs/evidencia/2026-12-10-guzzle-transport-probe.json, docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json"
+  ],
+  "decision_dependencias": "Sin cambios en composer.lock ni composer.json: ningun defecto reproducido en el probe local; Guzzle 7.17.5 queda registrada como candidata con evidencia, no aplicada."
+}

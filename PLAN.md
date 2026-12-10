@@ -4,29 +4,44 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-10 · gate de seguridad de PR #10: cambio mínimo de
-`laravel/framework` y `guzzlehttp/guzzle` (D-034).
-**Trabajo actual:** PR #10 publicado en borrador con el parche de Carbon
-(commit `4a43573a980dc2995716dbffaad15d1ddf078197`, rama
-`codex/carbon-security-fix`, base `codex/h053-finalize-feedback` en
-`bd43c901`). Sobre ese SHA, project-consistency, postgres-concurrency y
-container-security pasaron; `ci` falló en `composer audit` por 14 advisories
-sobre `laravel/framework` v12.74.0 (9) y `guzzlehttp/guzzle` 7.16.1 (5)
-(H-059); Carbon 3.15.2 quedó fuera de los avisos. La corrección mínima —
-Laravel 12.77.0, Guzzle 7.17.4 y dos transitivos forzados, sólo el lock—
-está preparada localmente en la misma rama y worktree, sin commit;
-publicación y CI remoto pendientes. PR #8 sigue sin merge. Merge y deploy
-pendientes.
+**Actualización:** 2026-12-10 · PR #10 y PR #8 integrados en la candidata
+`codex/migration-preflight-plan`; probe de transporte Guzzle en imagen (D-034).
+**Trabajo actual:** la candidata `597be4922c34743c003eb2153bb53b3ddf631a4b`
+contiene el parche de Carbon (`4a43573`), el saneamiento de logs de Telegram
+(PR #9, `bd43c901`) y el cambio mínimo Laravel/Guzzle (PR #10, `6b52aea`
+publicado por Codex); PR #8 integró esa cadena sobre
+`codex/migration-preflight-plan` (`04d442e`). Evidencia externa de Codex:
+ambos merges con los cuatro checks en verde sobre sus SHAs
+([captura](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json),
+SHA-256 `cc85833b…5841`); master no se tocó y no hubo deploy. La rama local
+`codex/carbon-security-fix` quedó sincronizada por fast-forward a
+`597be49` en este worktree. Sobre esa base, el bloque
+`candidate-transport-check` agregó
+`tools/guzzle-transport-probe/` (fixture HTTP loopback + escenarios de
+requests sucesivas, upload, fallo de transporte y recuperación en los
+caminos síncrono/asíncrono de Guzzle) y un paso en el job
+`container-security` que lo ejecuta dentro de la imagen sin red externa,
+con el usuario no-root y el probe montado en solo lectura. La revisión de
+Codex detectó cuatro falsos positivos y el probe quedó corregido: exige
+capacidades cURL efectivas de ambos caminos (sin aceptar fallback a
+streams), recuperación S5 por el mismo modo con integridad de `/echo`,
+centinela S6 reconocido con callback ejecutado y excepción de transporte
+real validada en S4/S5 sin fijar errno; controles negativos
+reproducibles en verde (cURL deshabilitado y excepción ajena → exit 1).
+Probe local: 8/8 escenarios en verde con PHP 8.4.27, libcurl 8.23.0 y
+Guzzle 7.17.4; la ejecución dentro de la imagen queda pendiente del CI
+remoto del nuevo HEAD. Entrega sin commit; merge y deploy pendientes.
 PR #7 integrado en la rama de referencia `codex/migration-preflight-plan`;
-PR #3 sigue draft con HEAD `04d442e` según la última comprobación remota
-2026-12-09. Esa evidencia no acredita el diff local posterior. La preservación
+PR #3 sigue draft con HEAD `597be49` tras el merge de PR #8, según la
+comprobación remota del 2026-12-10. El probe posterior sigue sin publicar.
+La preservación
 histórica quedó documentada en
 [2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
 **Coordinación Git (D-034):** Devin implementa, documenta y ejecuta gates;
 entrega cambios sin commit. Codex revisa y presenta una propuesta concreta de
 commit/push/PR para aprobación del usuario. Merge, deploy, protecciones y
-operaciones productivas requieren autorización independiente. La revisión está
-publicada en PR #8 (borrador, HEAD `bd43c901`); ver
+operaciones productivas requieren autorización independiente. La revisión quedó
+integrada mediante PR #8 en la candidata `597be49`; ver
 [coordinación Git](docs/bloques/2026-12-09-coordinacion-git.json).
 La ampliación documental se incorporó en `2f8259d` sobre H-053 `57af348`,
 conservando su implementación, registros y pendientes operativos.
@@ -66,16 +81,16 @@ notifier y del bot dejaban de volcar `getMessage()` al log —riesgo
 sustentado por lectura: la URI con `bot{token}` en mensajes cURL de
 Guzzle— y pasaron a mensaje estático con contexto mínimo, conservando
 niveles y respuestas al usuario. H-057 corregido y verificado localmente
-con regresiones; publicado en la rama de trabajo mediante PR #9 (merge
-`bd43c901`, HEAD actual de PR #8), sin merge a candidata ni deploy. Ver
+con regresiones; publicado mediante PR #9 (merge `bd43c901`) e integrado
+en la candidata `597be49` mediante PR #8, sin deploy. Ver
 [registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
 **Gate de seguridad de PR #8 (2026-12-09):** el job `ci` falló en
 `composer audit` sobre `bd43c901` por dos advisories moderadas de
 `nesbot/carbon` 3.15.1 (GHSA-2v85-79j8-g549 y GHSA-5m4p-gmwq-gpww, parche
 3.15.2). Bloque acotado en `codex/carbon-security-fix`: `composer update
 nesbot/carbon` mínimo (sólo el lock, 3.15.1 → 3.15.2, `composer.json`
-intacto). H-058 corregido y verificado localmente y **publicado** como PR
-#10 draft (commit `4a43573`, 2026-12-10).
+intacto). H-058 se publicó en PR #10 (commit `4a43573`, 2026-12-10),
+después integrado vía `b4298ad` y PR #8 en la candidata `597be49`.
 **Gate de seguridad de PR #10 (2026-12-10):** sobre `4a43573` pasaron
 project-consistency, postgres-concurrency y container-security; `ci` falló
 en `composer audit` con 14 advisories sobre `laravel/framework` v12.74.0
@@ -86,28 +101,32 @@ v12.77.0, `guzzlehttp/guzzle` 7.17.4 más `guzzlehttp/promises` 2.6.2 y
 `guzzlehttp/psr7` 2.13.7 forzados por los requires de Guzzle (0 installs,
 4 updates, 0 removals; `composer.json` intacto; `nesbot/carbon` se conserva
 en 3.15.2). Audit en 0 y gates backend/frontend en verde localmente. H-059
-corregido y verificado localmente; entrega sin commit. El backport de
+se publicó como `6b52aea` en PR #10 y quedó integrado en la candidata
+`597be49` mediante PR #8, con los cuatro checks verdes de ambos merges
+acreditados en la captura externa. El backport de
 GHSA-4829 a 12.77.0 quedó verificado (advisory, release notes, Packagist);
 no se saltó a Laravel 13. Ver
 [registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json) y
 [evidencia](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
-**Siguiente paso:** decidir la publicación e integración del cambio local
-revisado (Laravel/Guzzle en PR #10), sin inferir autorización de
-push/PR/merge. La preparación recuperable
-del runbook sigue pendiente: resolver custodia de claves y luego autorizar por
-alcance configuración/APP_KEY, destinos privados, congelamiento real y
-backup/restauración. P2 (OCR) y P3 (sesión) siguen como candidatos sin
-implementar ni aprobar.
+**Siguiente paso:** Codex revisa el diff del probe y del paso de CI y
+presenta propuesta concreta de commit/push/PR para aprobación del usuario;
+el job `container-security` del nuevo HEAD debe ejecutar el probe dentro
+de la imagen (pendiente, no reutilizar verde de SHAs anteriores). La
+preparación recuperable del runbook sigue pendiente: resolver custodia de
+claves y luego autorizar por alcance configuración/APP_KEY, destinos
+privados, congelamiento real y backup/restauración. P2 (OCR) y P3 (sesión)
+siguen como candidatos sin implementar ni aprobar.
 RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
-H-054 a H-056 del relevamiento siguen abiertos; H-053 corregido y verificado
-localmente y publicado en PR #8, sin merge ni deploy; H-057 corregido,
-verificado y publicado en la rama de trabajo vía PR #9 (`bd43c901`), sin
-merge a candidata ni deploy; H-058 corregido, verificado y publicado en PR
-#10 draft (`4a43573`), sin merge ni deploy; H-059 corregido y verificado
-localmente en `codex/carbon-security-fix` (Laravel 12.77.0 + Guzzle 7.17.4),
-sin publicar;
+H-054 a H-056 del relevamiento siguen abiertos; H-053, H-057, H-058 y H-059
+corregidos y verificados, integrados en la candidata `597be49` (PR #8, PR #9
+y PR #10 mergeados; evidencia externa de checks verdes en
+[docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json)),
+sin deploy; la comprobación de transporte Guzzle/libcurl de la imagen quedó
+cubierta por `tools/guzzle-transport-probe` con verde local tras la
+corrección de aserciones de la revisión de Codex y ejecución en contenedor
+pendiente de CI;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.

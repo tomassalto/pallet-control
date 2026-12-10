@@ -1525,3 +1525,101 @@ obligatorios sobre el nuevo HEAD junto a project-consistency. P2 (OCR) y
 P3 (sesión) siguen como candidatos sin aprobar; backup/migración conserva
 sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
 APP_KEY, cifrado, Drive y custodia separada sin resolver).
+## 2026-12-10 — Probe de transporte Guzzle en la imagen candidata (D-034)
+
+**Pedido:** bloque `candidate-transport-check` para comprobar el transporte
+HTTP real de Guzzle en la imagen candidata con fixtures aislados, cerrando
+la comprobación de compatibilidad pendiente del bloque
+`composer-security-followup`, sin servicios ni datos productivos; sin
+commit.
+**Base/rama:** `597be4922c34743c003eb2153bb53b3ddf631a4b`
+(`codex/migration-preflight-plan`, con PR #10 integrado vía `b4298ad` y
+PR #8 vía `597be49`); rama local `codex/carbon-security-fix` en el worktree
+`carbon-security-fix`, sincronizada por fast-forward desde `6b52aea` con
+ancestría verificada y árbol idéntico (tree `3386771`).
+**Evidencia externa:** `RESULTADO.json` de Codex con SHA-256
+`cc85833ba569fdcf508729fbf3f67798a815a53e8732b856a3e2bbc1d7fb5841`
+verificado antes de usarla; copia versionada en
+[docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json).
+**Ruta:** DO-CONTAINER, DO-CI, DO-SUPPLY, SEC-SUPPLY, QA-COMPAT,
+QA-RESILIENCE y QA-GATE; D-034; H-058/H-059 y registros del bloque
+anterior.
+**Handlers inspeccionados:** Laravel `Http` llega a
+`HandlerStack::create()` → `Utils::chooseHandler()` →
+`Proxy::wrapSync(CurlMultiHandler, CurlHandler)`: las requests síncronas
+(TelegramBotClient, TelegramNotifier, WhatsAppNotifier) usan `curl_exec` y
+las asíncronas `curl_multi`. aws-sdk-php/R2 usa
+`Aws\Handler\Guzzle\GuzzleHandler` → `new GuzzleHttp\Client()` por
+defecto con `sendAsync()->wait()` sobre el disco `r2` de
+`config/filesystems.php` (PutObject/GetObject/DeleteObject/ListObjects).
+**Cambios:** nuevo `tools/guzzle-transport-probe/` (`probe.php`,
+`fixture-server.php`, `LEEME.md`) — fixture HTTP/1.1 en loopback
+(keep-alive, `Expect: 100-continue`, rutas `/ok`, `/echo`, `/upload`,
+`/drop`, `/upload-drop`) y 8 escenarios de comportamiento: requests
+sucesivas y concurrentes, POST con integridad sha256, upload de archivo
+ficticio de 256 KiB por stream, cierre sin respuesta y upload cortado con
+recuperación del mismo cliente, y callback `progress` que lanza excepción
+con recuperación; más un paso `Verify Guzzle transport in production
+image` en `container-security` que ejecuta el probe dentro de la imagen
+con `--network none`, usuario no-root y montaje read-only. Sin cambios en
+`composer.lock`/`composer.json`: ningún defecto reproducido.
+**Guzzle 7.17.5 revalidado:** changelog y diff `7.17.4...7.17.5`
+verificados (pool de handles tras errno 65/rewind pendiente/excepción de
+callback, propagación de `callbackException`, `body_as_string`, no
+reutilizar conexión tras upload cortado). Los fixes apuntan a libcurl
+8.14/8.15 y a robustez incremental; 7.17.4 no se declara incompatible sin
+defecto reproducido y 7.17.5 queda como candidata, no selección
+automática. El probe registra `curl_version()` para contrastar la
+libcurl real de la imagen.
+**Revisión de Codex (misma fecha, `REVISION.json` del worktree
+`revision-candidate-transport`):** el probe daba 8/8 pero con cuatro
+falsos positivos, corregidos sin tocar Guzzle (sin defecto de producto
+reproducido): (1) precondición de transporte — `extension_loaded('curl')`
+no bastaba porque `disable_functions` deja la extensión cargada y
+`chooseHandler()` cae a `StreamHandler`; ahora se exigen las funciones
+`curl_*` efectivas de ambos caminos, `curl_version()`,
+`CURLOPT_CUSTOMREQUEST`, `CurlVersion::supportsCurlHandler()` y la
+presencia de `CurlMultiHandler`+`CurlHandler` en el handler efectivo
+(desenvuelto del `HandlerStack`), con fallo y exit 1 si falta alguna;
+(2) recuperación S5 — tras `postAsync('/upload-drop')` se usaba
+`get()`/`post()` síncronos con pools separados; ahora recupera por el
+mismo modo y verifica integridad sha256 del cuerpo de `/echo`; (3)
+callback S6 — cualquier `Throwable` pasaba sin comprobar `$calls`; ahora
+se exige callback ejecutado y la excepción centinela reconocida (misma
+instancia o en su cadena `previous`), rechazando ajenas y timeouts; (4)
+fallos S4/S5 — la excepción debe ser `ConnectException`/`RequestException`
+sin respuesta HTTP, sobre el request esperado (método+path) y con `errno`
+cURL presente, sin fijar un único errno por diferencias Windows/Linux.
+Además `startFixture()` limpia sus temporales también ante fallo de
+arranque. Control negativo de Codex reproducido: `LogicException` antes
+del request en S6 ahora produce S6 fail y exit 1.
+**Evidencia ejecutada:** `php -l` en ambos scripts; probe local completo
+**8/8 escenarios pass, exit 0** con PHP 8.4.27, libcurl 8.23.0
+(OpenSSL 3.0.22), Guzzle 7.17.4.0, ya con las aserciones corregidas;
+controles negativos reproducibles: `disable_functions=curl_exec,
+curl_multi_exec` → registro `precondition` fail, exit 1; excepción ajena
+en S6 → S6 fail, exit 1; `node --test
+ tools/tests/coherencia.test.mjs` 11/11; `verificar-coherencia` y
+`git diff --check` OK. Evidencia saneada en
+[docs/evidencia/2026-12-10-guzzle-transport-probe.json](docs/evidencia/2026-12-10-guzzle-transport-probe.json).
+**Límites declarados:** Docker no disponible localmente — no se instaló y
+no se afirma haber probado la imagen; el paso de CI queda como ejecución
+pendiente del nuevo HEAD (causa: sin Docker local; riesgo: un defecto de
+transporte propio de la imagen sería detectado por el propio gate;
+responsable: CI remoto; vencimiento: antes de release/deploy). El probe
+cubre la capa de transporte curl; no ejercita TLS/HTTP2/proxy, la firma
+AWS, el retry de aws-sdk ni el arranque de la app Laravel.
+**Estado:** verificado localmente con ejecución en contenedor pendiente;
+entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-candidate-transport-check.json).
+**Segunda revisión de Codex:** probe normal 8/8, exit 0; controles negativos
+de cURL deshabilitado y excepción ajena en S6, ambos exit 1 como corresponde.
+Recuperación S5 verificada por el mismo modo; sintaxis, coherencia 11/11,
+verificador contra `597be49` y diff check OK. Se reconciliaron las referencias
+actuales de PLAN a PR #3/#8/#10 y se explicitaron riesgo, responsable y
+vencimiento en el check de imagen pendiente del registro. Sin cambios
+adicionales al código del probe ni a dependencias.
+**Pendientes:** CI remoto del nuevo HEAD (incluye el paso del probe en la
+imagen real), publicación por Codex con aprobación, merge y deploy.
+Custodia de claves, backup/restauración, RPO/RTO, retención, ventana,
+OCR (H-054/H-055) y sesión (H-056) sin cambios.
