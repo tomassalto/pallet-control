@@ -1,0 +1,113 @@
+{
+  "id": "2026-12-09-coordinacion-git",
+  "objetivo": "Explicitar el flujo acordado: Devin implementa sin commit y Codex revisa y publica con aprobación",
+  "alcance": "Actualización documental local de AGENTS, skill, contrato, D-034, PLAN y EJECUCION. Sin commit, push, PR ni integración. Nota adicional local en AGENTS del workspace principal, preservando cambios previos.",
+  "base_sha": "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+  "inicio": "2026-12-09T18:30:58-03:00",
+  "cierre": "2026-12-09T18:37:26-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    ".agents/skills/pallet-bloques/SKILL.md",
+    "AGENTS.md",
+    "DECISIONES.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/CONTRATO-BLOQUES.md",
+    "docs/bloques/2026-12-09-coordinacion-git.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "La gestión Git/GitHub corresponde a Codex; propuesta concreta y autorización antes de publicación, con CI del SHA exacto después del push.",
+      "evidencia": "docs/CONTRATO-BLOQUES.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Entregas de implementación, revisión y publicación diferenciadas; registro del bloque y documentación según impacto.",
+      "evidencia": "AGENTS.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Validación documental y mecánica proporcional, sin modificar scripts de control ni código de aplicación.",
+      "evidencia": ".agents/skills/pallet-bloques/SKILL.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Roles acordados, preparación local y continuidad hacia revisión de la otra sesión, preservando pendientes operativos. Se recoge la aclaración del usuario de que no usa gestor de contraseñas; custodia de claves pendiente. En la propuesta se conserva el resumen posterior de H-053 y se añade el reparto de responsabilidades."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Registro de la sesión y de la nota local adicional en el workspace original."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "Ampliación de D-034 solicitada por el usuario; no se crea una norma técnica nueva."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia un H ni se realiza auditoría funcional del producto; ajuste del procedimiento de coordinación."
+    }
+  },
+  "checks": [
+    {
+      "comando": "Lectura de AGENTS/ROUTER, normas y skill-creator; revisión del flujo acordado",
+      "resultado": "ok",
+      "detalle": "Base candidata 04d442e; trabajo concurrente observado en codex/h053-finalize-feedback preservado. Sin acceso a datos o servicios productivos."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests existentes en verde; no se modificó el verificador ni se añadieron tests de redacción."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+      "resultado": "ok",
+      "detalle": "Referencias normativas, frontmatter/enlaces de skill y cobertura de los 7 archivos preparados correctos."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Diff documental sin errores de whitespace; nuevo JSON parseado y validado por el contrato."
+    },
+    {
+      "comando": "Revisión del diff y aviso del workspace principal",
+      "resultado": "ok",
+      "detalle": "Roles y aprobación coherentes entre AGENTS, skill, contrato y D-034. Política de firmas preexistente conservada. Sin cambios al trabajo de codex/h053-finalize-feedback."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/CONTRATO-BLOQUES.md",
+      "origen": "Aclaración y autorización explícitas del usuario en esta sesión, 2026-12-09",
+      "alcance": "Reparto de responsabilidades, aprobación por bloque y relectura; actualización preparada sin publicación."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "C:/xampp/htdocs/pallet-control/AGENTS.md",
+      "sha256": "d8dc714f08d6e3a43de335c4207103add392a14413c4e607f707eda52e4458f3",
+      "origen": "Aviso local preparado en este bloque, conservando la modificación previa de firmas",
+      "alcance": "Instrucción visible en el workspace principal y referencia al worktree de preparación; no integra otras ramas ni forma parte del diff de esta rama."
+    }
+  ],
+  "siguiente_paso": "Aprobar integración de siete archivos sobre 57af348 en codex/h053-finalize-feedback, un commit documental nuevo, push a origin y PR borrador hacia codex/migration-preflight-plan. Sin reescribir 57af348; merge, deploy, protecciones y operaciones productivas excluidos.",
+  "nota_workspace": {
+    "ruta": "C:/xampp/htdocs/pallet-control/AGENTS.md",
+    "alcance": "Aviso de roles y ruta de la preparación local, fuera del diff de esta rama. Se conserva la política de firmas preexistente. No trasladar indiscriminadamente el AGENTS de una rama antigua sobre la candidata."
+  },
+  "limites": [
+    "Validación de skill mediante frontmatter/enlaces del control Node; Python no localizado para ejecutar quick_validate.py.",
+    "La lectura de esta preparación no integra cambios en otras ramas. CI remoto queda para después de una publicación autorizada."
+  ],
+  "propuesta_integracion": {
+    "base_preparacion": "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+    "base_integracion": "57af348a5fd2ad9e3a15a22db28a823704076757",
+    "rama_destino": "codex/h053-finalize-feedback",
+    "estado": "vista previa sin aplicar, sin commit ni publicación",
+    "preservacion": "PLAN de H-053 conservado con párrafo aditivo; EJECUCION conserva ambas sesiones; código, tests y evidencia H-053 intactos."
+  }
+}

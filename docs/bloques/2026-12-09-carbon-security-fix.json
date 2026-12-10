@@ -1,0 +1,179 @@
+{
+  "id": "2026-12-09-carbon-security-fix",
+  "objetivo": "Desbloquear el gate de seguridad de PR #8 con la actualizacion minima de nesbot/carbon (3.15.1 -> 3.15.2), preservando H-053, la coordinacion Git y H-057 ya implementados.",
+  "alcance": "Solo pallet-backend/composer.lock: nesbot/carbon 3.15.1 -> 3.15.2 via composer update nesbot/carbon (0 installs, 0 removals, composer.json intacto). Sin cambios de codigo funcional, sin ignores de advisories, sin actualizacion general de Laravel/Composer/npm, sin tocar .env real, credenciales, master, protecciones, workflows ni tools/backup-produccion. Sin OCR, sesion, backup ni migracion.",
+  "base_sha": "bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+  "inicio": "2026-12-09T22:38:32-03:00",
+  "cierre": "2026-12-09T22:48:30-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "pallet-backend/composer.lock",
+    "PLAN.md",
+    "EJECUCION.md",
+    "AUDITORIA.md",
+    "docs/bloques/2026-12-09-carbon-security-fix.json",
+    "docs/evidencia/2026-12-09-carbon-security-audit.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-SUPPLY",
+      "aplicacion": "Un lockfile por componente activo; dry-run dirigido a nesbot/carbon antes de aplicar; actualizacion minima dentro de la linea 3.x sin upgrades mayores ni audit fix --force; excepciones de CVE no aplican porque existe version compatible.",
+      "evidencia": "docs/evidencia/2026-12-09-carbon-security-audit.json"
+    },
+    {
+      "id": "SEC-SUPPLY",
+      "aplicacion": "Review del diff del lock (solo la entrada nesbot/carbon: version, source/dist, require-dev propios y timestamp), composer.json sin cambios, composer audit en 0 tras el update y revisin de alcanzabilidad de las superficies vulnerables en codigo propio y vendor/laravel.",
+      "evidencia": "pallet-backend/composer.lock"
+    },
+    {
+      "id": "QA-SEC",
+      "aplicacion": "Hallazgo reproducible con comando y evidencia: composer audit --locked reprodujo las 2 advisories del CI antes del parche y composer audit quedo en 0 despues; la alcanzabilidad se evaluo por lectura del codigo sin afirmar explotacion ni exposicion productiva.",
+      "evidencia": "docs/evidencia/2026-12-09-carbon-security-audit.json"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Gates backend segun CI sobre PHP 8.4.27: composer install desde lock, Pint --test, PHPStan/larastan, php artisan test completo (494 passed/2 skipped) y composer audit; build frontend previo para assets de tests.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Cierre con evidencia ejecutada local: todos los gates del job ci y de los audits npm en verde sobre el arbol modificado; DoD documental cumplido con PLAN/EJECUCION/AUDITORIA actualizados y registro de bloque.",
+      "evidencia": "docs/bloques/2026-12-09-carbon-security-fix.json"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "El cambio reduce superficie de supply chain sin introducir ignores ni debilitar gates; se distingue evidencia ejecutada (audit local en 0) de la evidencia externa del fallo de CI reportada por Codex, que no se declara como CI remoto del arreglo.",
+      "evidencia": "docs/evidencia/2026-12-09-carbon-security-audit.json"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Se ejecutaron localmente los mismos gates que define backend-ci.yml (Pint, PHPStan, artisan test, composer audit, npm audit backend y frontend); el resultado remoto sobre el nuevo HEAD queda pendiente de publicacion por Codex.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Sin cambios de codigo: PHPStan y Pint en verde confirman que el bump de patch no altera el analisis estatico ni el estilo; ningun test nuevo que solo verifique el numero de version.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual: PR #8 pasa a HEAD bd43c901 (merge de PR #9), el job ci quedo rojo en composer audit por H-058 y el parche minimo de carbon queda preparado localmente sin commit; se corrigen afirmaciones antiguas (HEAD 2f8259d, cuatro checks verdes, H-057 sin publicar) sin reemplazar avances concurrentes."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama, ruta normativa, evidencia externa del CI, cambio de lock, gates ejecutados, hallazgo H-058 y continuidad; enlaza este registro."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-058 registrado (seguridad/supply chain, medio): dos advisories moderadas de nesbot/carbon 3.15.1 corregidas con 3.15.2; evidencia historica de H-042 conservada; resumen por categoria y nota de origen actualizados (53->54)."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "No hay trade-off: DO-SUPPLY/SEC-SUPPLY exigen actualizacion minima con version compatible disponible; no se adoptan ignores, excepciones ni cambios de constraint. D-034 y decisiones vigentes sin cambios."
+    }
+  },
+  "checks": [
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked --working-dir=pallet-backend (antes del update)",
+      "resultado": "ok",
+      "detalle": "Reproduccion del fallo de CI: 2 advisories moderadas sobre nesbot/carbon 3.15.1 (PKSA-f7y1-63y2-26n7 / CVE-2026-141398 y PKSA-4m8w-st5d-6d84 / CVE-2026-140253), identicas al job ci de PR #8."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update nesbot/carbon --dry-run --working-dir=pallet-backend",
+      "resultado": "ok",
+      "detalle": "Lock file operations: 0 installs, 1 update, 0 removals; Upgrading nesbot/carbon (3.15.1 => 3.15.2); sin cambios en composer.json ni en otros paquetes."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update nesbot/carbon --working-dir=pallet-backend",
+      "resultado": "ok",
+      "detalle": "Mismo resultado del dry-run; post-autoload-dump y package:discover correctos; post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer.lock difiere solo en la entrada nesbot/carbon."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --working-dir=pallet-backend",
+      "resultado": "ok",
+      "detalle": "No security vulnerability advisories found (modo instalado, vendor desde lock)."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/pint --test",
+      "resultado": "ok",
+      "detalle": "Estilo conforme; sin cambios de codigo no hubo nada que corregir."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpstan analyse --memory-limit=1G",
+      "resultado": "ok",
+      "detalle": "No errors sobre la configuracion phpstan.neon (larastan)."
+    },
+    {
+      "comando": "C:/php84/php.exe artisan test",
+      "resultado": "ok",
+      "detalle": "Suite backend completa: 494 passed, 2 skipped, 0 failed (3189 assertions), igual que la evidencia previa del bloque telegram-log-redaction."
+    },
+    {
+      "comando": "npm ci && npm run lint && npm test && npm run build && node scripts/verify-sw.mjs (pallet-frontend); npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "Lint limpio, 75/75 tests (12 archivos), build e generacion PWA correctos, verify-sw OK y 0 vulnerabilidades moderadas o superiores."
+    },
+    {
+      "comando": "npm ci && npm audit (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades en el package-lock del backend; whatsapp-bot no auditado por exclusion acordada (D-001)."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el diff contra la base."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Pruebas del verificador de coherencia en verde."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+      "resultado": "ok",
+      "detalle": "Coherencia mecanica OK: registro valido, cobertura completa del diff y enlace en EJECUCION."
+    },
+    {
+      "comando": "postgres-concurrency (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de PostgreSQL/Docker. El alcance verificado del bloque es local; este gate sigue siendo obligatorio en CI remoto sobre el nuevo HEAD y no se considera aprobado por el run anterior.",
+      "riesgo": "Una regresion dependiente de PostgreSQL podria no detectarse con la suite SQLite, aunque el cambio se limita al patch de Carbon.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    },
+    {
+      "comando": "container-security (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de Docker. El build, las verificaciones de runtime y el contrato de healthcheck siguen siendo obligatorios en CI remoto sobre el nuevo HEAD; el resultado de bd43c901 no acredita el arreglo.",
+      "riesgo": "La instalacion del patch en la imagen y su compatibilidad con el runtime de contenedor aun no estan acreditadas para el nuevo arbol.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-09-carbon-security-audit.json",
+      "origen": "Captura saneada creada en este bloque: run de CI del PR #8 reportado por Codex, advisories GHSA/CVE/PKSA con fuentes oficiales verificadas por Devin (GHSA, Packagist p2, release 3.15.2), dry-run, diff de lock, alcanzabilidad y gates locales.",
+      "alcance": "sha256 793dec4ab66cc4799b52b094a61896a5d27c3b0e0770c3238b41b5a46c0107d4 sobre el archivo versionado; sustenta H-058 y la justificacion del parche minimo."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/composer.lock",
+      "origen": "composer update nesbot/carbon ejecutado en este worktree con PHP 8.4.27 y Composer 2.10.2.",
+      "alcance": "Unico cambio del diff de dependencias: nesbot/carbon 3.15.1 -> 3.15.2 (43b160763c066ffa86450b215fde6253e5c866b1), 0 installs/0 removals."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "https://github.com/tomassalto/pallet-control/actions/runs/48446729774/job/148812209918",
+      "sha256": "793dec4ab66cc4799b52b094a61896a5d27c3b0e0770c3238b41b5a46c0107d4",
+      "origen": "Run de GitHub Actions del PR #8 (HEAD bd43c901) reportado por Codex el 2026-12-09; no ejecutado por Devin. El sha256 fija el artefacto saneado versionado que captura la evidencia externa.",
+      "alcance": "Job ci fallo en composer audit con las 2 advisories de carbon; project-consistency, postgres-concurrency y container-security OK sobre ese HEAD. No acredita el estado remoto del arreglo ni un CI futuro."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff y los gates, y presenta propuesta concreta de commit/push/PR para aprobacion del usuario (publicacion del arreglo junto al estado de PR #8). CI remoto del nuevo HEAD, merge y deploy quedan pendientes de esa autorizacion. P2 (OCR) y P3 (sesion) siguen como candidatos sin aprobar; backup/migracion conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuracion/APP_KEY, cifrado, Drive y custodia separada sin resolver; RPO/RTO/retencion/ventana sin fijar)."
+}

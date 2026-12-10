@@ -1,0 +1,223 @@
+{
+  "id": "2026-12-09-relevamiento-fallos",
+  "objetivo": "Relevamiento acotado y documental de cómo se comporta la candidata ante fallos y recuperación: infraestructura común de errores y cuatro recorridos representativos (sesión, escritura crítica, foto+OCR, notificación Telegram), con matriz de escenarios, separación de evidencia y hasta tres propuestas priorizadas no implementadas",
+  "alcance": "Sólo documentación: informe versionado docs/relevamientos/manejo-fallos.md, actualización de PLAN/EJECUCION/AUDITORIA y este registro. Sin cambios de runtime, dependencias, configuración, protecciones, workflows ni tests. Sin merge, deploy, migraciones ni operaciones DB/R2/Render/Drive. GitHub sólo lectura. Tests PHPUnit no aplicables por alcance al diff documental (sin cambios backend): evidencia por lectura, ejecución pendiente como limitación para bloques que toquen backend; PHP tampoco está instalado en el entorno (limitación ambiental, no causa de no aplicabilidad). Tests Vitest seleccionados ejecutados. Correcciones de precisión aplicadas en v1.1 del informe y en este registro el mismo día (ver bloque H-053).",
+  "base_sha": "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+  "inicio": "2026-12-09T17:35:54-03:00",
+  "cierre": "2026-12-09T17:52:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-09-relevamiento-fallos.json",
+    "docs/relevamientos/manejo-fallos.md"
+  ],
+  "normas": [
+    {
+      "id": "BE-ERR",
+      "aplicacion": "Contrato de error relevado y conservado: message común + errors/datos de conflicto/error_id en 5xx (D-008); las propuestas no lo modifican.",
+      "evidencia": "pallet-backend/bootstrap/app.php"
+    },
+    {
+      "id": "BE-API",
+      "aplicacion": "Rutas y precedencia de bindings relevadas para los recorridos de fotos/OCR y finalize; no se proponen cambios de rutas.",
+      "evidencia": "pallet-backend/routes/api.php"
+    },
+    {
+      "id": "BE-ASYNC",
+      "aplicacion": "Ciclo de vida del job OCR (tries/backoff/timeout vs retry_after y worker) y despacho post-commit evaluados; doble disparo documentado como H-055.",
+      "evidencia": "pallet-backend/app/Jobs/ProcessTicketOcr.php"
+    },
+    {
+      "id": "FE-DATA",
+      "aplicacion": "Polling de ocr-status, invalidaciones y caches privadas relevadas; GAP-OFFLINE respetado (sin persistencia offline propuesta).",
+      "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+    },
+    {
+      "id": "FE-MUTATION",
+      "aplicacion": "Defecto H-053 identificado: await sobre mutate que devuelve void; propuesta P1 lo corrige con patrón existente, sin tocar contrato.",
+      "evidencia": "pallet-frontend/src/hooks/useOrderDetail.js"
+    },
+    {
+      "id": "FE-FORM",
+      "aplicacion": "Validación 422 de uploads y formularios relevada en el escenario B; sin cambios propuestos.",
+      "evidencia": "pallet-backend/app/Http/Requests/StoreTicketPhotoRequest.php"
+    },
+    {
+      "id": "FE-SESSION",
+      "aplicacion": "endSession como autoridad única (D-024) y su invocación ante cualquier fallo de /auth/me documentada como H-056.",
+      "evidencia": "pallet-frontend/src/auth/AuthContext.jsx"
+    },
+    {
+      "id": "FE-UI",
+      "aplicacion": "Mensajes mostrados por escenario releldos (toasts, OcrTerminal, login sin causa); propuestas P1/P3 incluyen criterio de UX.",
+      "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+    },
+    {
+      "id": "DO-OBS",
+      "aplicacion": "Observabilidad evaluada: error_id no llega a la UI, ocr_log expone ruta del servidor, Telegram sin validación de respuesta no-2xx; quedan como observaciones/propuestas.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "SEC-LOG",
+      "aplicacion": "Saneamiento de logs revisado: failed() del job sólo loguea clase; ProcessTicketOcr/storage cleanup no filtran mensajes; Telegram loguea getMessage — corregido en v1.1: el mensaje de error cURL de Guzzle incluye la URI (path con bot token) y Laravel la preserva en ConnectionException; riesgo de token en logs registrado sin afirmar exposición productiva.",
+      "evidencia": "pallet-backend/app/Jobs/ProcessTicketOcr.php"
+    },
+    {
+      "id": "SEC-SECRET",
+      "aplicacion": "Webhook Telegram fail-closed sin secret configurado y hash_equals; credenciales no leídas ni expuestas en el bloque.",
+      "evidencia": "pallet-backend/app/Http/Controllers/Api/TelegramBotController.php"
+    },
+    {
+      "id": "SEC-ABUSE",
+      "aplicacion": "Throttle de trigger-ocr (10/min), login/register y rutas públicas relevados; doble disparo concurrente documentado como H-055 sin recomendar reintentos ciegos.",
+      "evidencia": "pallet-backend/routes/api.php"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Tests de contrato existentes relevados y clasificados como evidencia por lectura (no ejecutados sin PHP); Vitest seleccionados ejecutados.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "Escenarios de fallo clasificados (rechazada/confirmada/desconocida/foto con OCR pendiente-fallido) y límites declarados en sección C del informe.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "FE-PWA",
+      "aplicacion": "Bootstrap con barrera de purga de caches privadas (H-051/D-030) relevado; sin caches offline nuevas ni cambios de SW.",
+      "evidencia": "pallet-frontend/src/appBootstrap.js"
+    },
+    {
+      "id": "SEC-FILE",
+      "aplicacion": "Compensación de uploads y cadena durable de borrados (PendingFileDeletion, lease, backoff) relevadas en Recorrido 4 y matriz A.",
+      "evidencia": "pallet-backend/app/Services/StorageCleanupService.php"
+    },
+    {
+      "id": "SEC-IDENTITY",
+      "aplicacion": "Token en localStorage con Bearer y cierre por endSession relevado; sin cambios de identidad propuestos.",
+      "evidencia": "pallet-frontend/src/api/client.js"
+    },
+    {
+      "id": "SEC-AUTHZ",
+      "aplicacion": "Precedencia auth:sanctum→bindings→user.active→has.role→Form Request verificada por tests de ruta (lectura); sin cambios.",
+      "evidencia": "pallet-backend/tests/Feature/Routing/TicketPhotoRouteBindingContractTest.php"
+    },
+    {
+      "id": "BE-TX",
+      "aplicacion": "Atomicidad de finalize/reopen/auditoría y locks relevadas; multi-request de resolveConflictAndSave documentado como no atómico (observación, sin propuesta de parche).",
+      "evidencia": "pallet-backend/app/Services/FinalizationService.php"
+    },
+    {
+      "id": "QA-INVARIANT",
+      "aplicacion": "Inmutabilidad de entidades finalizadas verificada en el flujo OCR (writePhotoWhileOrderOpen) y en escrituras bajo lock; respetada en propuestas.",
+      "evidencia": "pallet-backend/app/Services/TicketOcrService.php"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Sin cambios de CI ni workflows; el diff es documental y los checks del contrato se ejecutan localmente al cierre.",
+      "evidencia": "docs/CONTRATO-BLOQUES.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de bloque creado para cubrir el diff documental completo; INFORME distingue implementado/observado/verificado/pendiente.",
+      "evidencia": "docs/bloques/2026-12-09-relevamiento-fallos.json"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Ningún test modificado ni agregado; los existentes se usaron sólo como evidencia.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "SEC-DATA",
+      "aplicacion": "Caches privadas y evidencia documental relevadas (H-051/D-030); ocr_log con ruta del servidor registrado como observación de exposición menor.",
+      "evidencia": "pallet-frontend/src/auth/privateCaches.js"
+    },
+    {
+      "id": "DO-EDGE",
+      "aplicacion": "Render/OnRender Free y cold starts considerados en H-056 (disponibilidad de sesión); sin operaciones remotas.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    },
+    {
+      "id": "QA-LEVELS",
+      "aplicacion": "Separación explícita entre pruebas ejecutadas (Vitest), tests existentes no ejecutados (PHPUnit) y lectura de código.",
+      "evidencia": "docs/relevamientos/manejo-fallos.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Resumen corregido con evidencia remota: PR #7 integrado (merge 04d442e, 2026-12-09) y HEAD vigente; registrado que el usuario NO tiene gestor de contraseñas y que la custodia recuperable está pendiente (salvedad sin alterar tools/backup-produccion); objetivo de backup/migración mantenido visible; relevamiento y siguiente paso P1 añadidos."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con alcance, hallazgos H-053 a H-056, verificación y continuidad."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Cuatro hallazgos sustentados por lectura de código con archivo:línea: H-053 (await sobre mutate), H-054 (OCR fallido persistido como procesado), H-055 (doble disparo trigger-ocr), H-056 (fallo transitorio de /auth/me cierra sesión); tabla resumen actualizada (48→52)."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Las propuestas P1–P3 del informe son candidatas y no están aprobadas; no se adopta ningún trade-off nuevo en este bloque."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs (+ --ids en dos tandas)",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree documentacion-fundacional, rama codex/migration-preflight-plan, fast-forward a 04d442e (reflog 17:35:54 -03:00), normas seleccionadas cargadas por ID."
+    },
+    {
+      "comando": "git status / git log / git ls-remote origin codex/migration-preflight-plan",
+      "resultado": "ok",
+      "detalle": "HEAD local 04d442e05b35f8fb3a9819e50e93d9c252e1c24e = remoto; merge del PR #7; único untracked preexistente 'nul'."
+    },
+    {
+      "comando": "npx vitest run src/api/client.test.js src/hooks/usePhotoOcr.test.jsx src/auth/auth-flows.test.jsx src/auth/sessionBootstrap.test.jsx src/hooks/palletFinalizeConflict.test.jsx",
+      "resultado": "ok",
+      "detalle": "33/33 tests OK (Vitest 5.0.5, Node 24) en pallet-frontend; ejecutados en este bloque sobre el código del SHA examinado."
+    },
+    {
+      "comando": "php artisan test (seleccionados)",
+      "resultado": "no_aplica",
+      "detalle": "No aplicable por alcance: el diff del bloque es exclusivamente documental (sin cambios backend), por lo que los tests backend no son gate. Además PHP no está instalado en este entorno ('php: command not found'); los tests citados quedaron como evidencia por lectura de diseño, declarada en el informe sección C. La ejecución queda como limitación pendiente para cualquier bloque que toque backend — no se afirma ejecución ni se usa la ausencia del ejecutable como justificación.",
+      "riesgo": "Los comportamientos de backend relevados (handler 5xx, transacciones, OCR, storage cleanup) no se reejecutaron; un defecto residual sólo detectable en runtime podría quedar fuera del diagnóstico.",
+      "responsable": "Próximo bloque con runtime PHP disponible o CI del repositorio",
+      "vencimiento": "2026-12-23"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato ejecutados en este bloque (pass 11, fail 0)."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+      "resultado": "ok",
+      "detalle": "Ejecutado al cierre tras registrar este archivo; primera pasada detectó cronología/omisiones del propio registro y el archivo residual 'nul' (0 bytes, artefacto preexistente eliminado); segunda pasada sin errores sobre el diff documental."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el árbol de trabajo."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/relevamientos/manejo-fallos.md",
+      "origen": "Redacción de este bloque a partir de lectura de código y tests en 04d442e",
+      "alcance": "Diagnóstico de fallos y recuperación con matriz por recorrido, escenarios, separación de evidencia y propuestas P1–P3 no implementadas; evidencia archivo:línea por afirmación."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "AUDITORIA.md",
+      "origen": "Registro de hallazgos sustentados H-053 a H-056 en este bloque",
+      "alcance": "Cuatro defectos observados por lectura de código con severidad y estado abierto; sin cierre ni reapertura de hallazgos previos."
+    }
+  ],
+  "siguiente_paso": "El usuario eligió P1 y la ejecutó en el bloque siguiente del mismo día (corrección de H-053 en useOrderDetail/useOrderDetailPage con mutateAsync + guardia de envío en vuelo, tests de regresión y gates frontend en verde — ver docs/bloques del bloque H-053). Candidatos sin aprobar: P2 (estado fallido de OCR; requiere D nueva y cambio de esquema) y P3 (sesión resiliente). El riesgo de token de Telegram en logs (Recorrido 4) queda como observación registrada candidata a endurecimiento. Tests PHPUnit del dominio relevado pendientes de ejecución en bloque que toque backend."
+}

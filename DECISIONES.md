@@ -999,7 +999,9 @@ Los 2 DELETE de `/admin/storage/{pallets,orders}/{id}` eran la última forma de 
 
 **Fecha:** 2026-12-07
 **Estado:** vigente para el trabajo en ramas que incorporen este contrato;
-activación remota y protección del nuevo check pendientes.
+contrato y gate incorporados en la candidata, con protección acreditada en los
+registros del stack. La revisión de responsabilidades Git del 2026-12-09 queda
+preparada localmente hasta su publicación autorizada.
 **Autorización:** usuario: «ok entonces configuremoslo asi».
 
 **Contexto:** sesiones nuevas, informes externos y planes superpuestos dificultan
@@ -1048,3 +1050,24 @@ no una norma técnica, comparación de calidad ni cambio en la cuenta de Devin.
 
 **Evidencia:** [contrato](docs/CONTRATO-BLOQUES.md),
 [registro](docs/bloques/2026-12-07-contexto-continuidad.json).
+
+
+### Revisión 2026-12-09 — responsabilidades Git de Devin y Codex
+
+**Origen:** aclaración expresa del usuario y pedido de actualizar AGENTS y skills.
+Devin implementa, documenta y ejecuta gates en la rama/worktree indicados; entrega
+cambios sin commit. Sólo crea una rama local si el prompt define nombre y base.
+Codex revisa el diff real y prepara la propuesta de commit/push/PR para aprobación
+del usuario, ejecuta lo autorizado y verifica CI sobre el HEAD final. Merge,
+deploy, protecciones y operaciones productivas requieren autorización independiente.
+No repetir una aprobación ya concedida para el mismo alcance. Detalle único del
+procedimiento: docs/CONTRATO-BLOQUES.md, sección Flujo Git; AGENTS fija los roles
+y la skill aplica las dos entregas. Las publicaciones históricas autorizadas de
+Devin se conservan; no se modifica autoría, firma ni historial.
+
+**Estado de esta revisión:** preparada y verificada localmente; sin commit, push,
+PR ni integración. No concede acceso GitHub ni altera configuración de agentes.
+**Trade-off:** revisión/publicación centralizadas en Codex añaden una entrega
+explícita, con autorización sobre un resultado revisable; mantienen implementación
+separada de publicación. Consultas sin cambios no generan commits.
+**Evidencia:** docs/bloques/2026-12-09-coordinacion-git.json.

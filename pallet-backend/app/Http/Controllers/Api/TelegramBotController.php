@@ -371,7 +371,11 @@ class TelegramBotController extends Controller
         } catch (ModelNotFoundException) {
             $this->editMessage($chatId, $messageId, '❌ Pallet no encontrado.');
         } catch (\Throwable $e) {
-            Log::error('[TelegramBot] createBaseAndUpload: ' . $e->getMessage());
+            Log::error('[TelegramBot] createBaseAndUpload failed', [
+                'operation' => 'createBaseAndUpload',
+                'provider' => 'telegram',
+                'exception' => $e::class,
+            ]);
             $this->editMessage($chatId, $messageId, '❌ Ocurrió un error inesperado. Intentá nuevamente.');
         } finally {
             if ($uploadedFile instanceof UploadedFile) {
@@ -435,7 +439,11 @@ class TelegramBotController extends Controller
         } catch (ModelNotFoundException) {
             $this->editMessage($chatId, $messageId, '❌ No encontrado. Puede que el destino haya sido cerrado.');
         } catch (\Throwable $e) {
-            Log::error('[TelegramBot] runUpload: ' . $e->getMessage());
+            Log::error('[TelegramBot] runUpload failed', [
+                'operation' => 'runUpload',
+                'provider' => 'telegram',
+                'exception' => $e::class,
+            ]);
             $this->editMessage($chatId, $messageId, '❌ Ocurrió un error inesperado. Intentá nuevamente.');
         } finally {
             if ($uploadedFile instanceof UploadedFile) {
@@ -534,7 +542,11 @@ class TelegramBotController extends Controller
         } catch (ModelNotFoundException) {
             $this->reply($chatId, '❌ No encontrado. Verificá el código.');
         } catch (\Throwable $e) {
-            Log::error('[TelegramBot] handlePhotoWithCaption: ' . $e->getMessage());
+            Log::error('[TelegramBot] handlePhotoWithCaption failed', [
+                'operation' => 'handlePhotoWithCaption',
+                'provider' => 'telegram',
+                'exception' => $e::class,
+            ]);
             $this->reply($chatId, '❌ Ocurrió un error inesperado. Intentá nuevamente.');
         } finally {
             if ($uploadedFile instanceof UploadedFile) {
