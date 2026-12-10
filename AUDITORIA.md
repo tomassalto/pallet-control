@@ -1458,19 +1458,77 @@ Evidencia saneada en `docs/evidencia/2026-12-09-carbon-security-audit.json`.
 Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
 publicación de PR #8 siguen pendientes de la revisión de Codex.
 
+#### H-059 — `laravel/framework` 12.74.0 y `guzzlehttp/guzzle` 7.16.1 con 14 advisories
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`laravel/framework` v12.74.0;
+             `guzzlehttp/guzzle` 7.16.1 transitivo; `nesbot/carbon` ya en
+             3.15.2 y fuera de los avisos)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      gate `ci` de PR #10 sobre `4a43573` (run 48613763370, job
+             149392887410; evidencia externa reportada por Codex el
+             2026-12-10, captura saneada
+             `docs/evidencia/2026-12-10-pr10-publicacion-codex.json`);
+             reproducido localmente con `composer audit --locked`
+```
+**Qué está pasando:** `composer audit` reportó 14 advisories sobre 2 paquetes:
+9 medias sobre `laravel/framework` v12.74.0 y 5 sobre `guzzlehttp/guzzle`
+7.16.1 (2 medias, 3 bajas). Las de Laravel se agrupan en tres tandas de
+parche: 12.75.0 (tres advisories de la regla `distinct`: bypass con claves
+UTF-8 inválidas, DoS y bypass con claves vacías), 12.76.0 (cinco: dos de
+`X-Forwarded-Prefix` vía proxies confiables, una de agotamiento de memoria
+en mensajes de validación, una de inyección HTML en tags `@vite` y un open
+redirect en `enforceSameOrigin()`) y 12.77.0 (inyección de operador en la
+forma de dos argumentos de `whereRelation()`/`wherePivot()`/`whereNot()`,
+GHSA-4829-mfp9-g3rr). Las de Guzzle cubren parseo de headers/host/fragmentos
+y credenciales de proxy, con parches entre 7.16.3 y 7.17.4.
+**Impacto:** el paso `composer audit` del job `ci` quedó en rojo sobre el HEAD
+de PR #10 y bloqueó el gate; los npm audits posteriores quedaron omitidos.
+Evaluación de alcanzabilidad por lectura (sin afirmar explotación ni
+exposición productiva): `whereRelation`/`wherePivot`/`whereNot` no se usan
+en `app/`; los advisories de `X-Forwarded-Prefix` exigen proxies confiables
+y el checkout examinado no configura `trustProxies()` ni `trustedproxy`.
+Con esos valores y sin activarse la detección automática de Laravel
+Cloud/Forge/Vapor, no se confiaría en esos headers. No se inspeccionaron
+la configuración efectiva ni el entorno de Render: la lectura local no
+acredita ausencia de exposición productiva. `redirect()`/
+`RedirectResponse` no se usa en rutas ni controladores; la regla `distinct`
+sí se usa en `StorePalletBaseRequest` y `MigratePalletBaseRequest` sobre
+`items.*.order_item_id` (entrada autenticada); Guzzle se alcanza vía Laravel
+HTTP client (URLs fijas de Telegram) y aws-sdk-php (R2), sin proxy
+configurado en código y sin verificación de variables de entorno productivas.
+Riesgo de presencia en la cadena de suministro: se actualiza porque existe
+versión compatible, como exige `DO-SUPPLY`.
+**Estado:** ✅ corregido y verificado localmente sobre la base `4a43573`,
+rama `codex/carbon-security-fix`, con cambios sin commit al cierre del
+bloque. `composer update laravel/framework "guzzlehttp/guzzle:7.17.4"
+guzzlehttp/promises guzzlehttp/psr7` aplicó el cambio mínimo —0 installs,
+4 updates, 0 removals, `composer.json` intacto— a `laravel/framework`
+v12.77.0, `guzzlehttp/guzzle` 7.17.4, `guzzlehttp/promises` 2.6.2 y
+`guzzlehttp/psr7` 2.13.7 (éstos dos forzados por los requires de Guzzle);
+`nesbot/carbon` se conserva en 3.15.2. `composer audit` y
+`composer audit --locked` reportan 0 advisories; instalación limpia desde
+lock en entorno aislado OK; Pint `--test`, PHPStan, suite backend completa
+(494 passed/2 skipped) y audits npm de ambos componentes activos en verde.
+El backport de GHSA-4829 a 12.77.0 quedó verificado en el advisory, el
+release notes y Packagist (no se asumió ni se saltó a Laravel 13). Evidencia
+saneada en `docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
+publicación en PR #10 siguen pendientes de la revisión de Codex.
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
 
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
-| Seguridad | 1 | 3 | 7 | 0 | 11 |
+| Seguridad | 1 | 3 | 8 | 0 | 12 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
 | Calidad | 0 | 3 | 12 | 8 | 23 |
-| **Total** | **8** | **12** | **24** | **10** | **54** |
+| **Total** | **8** | **12** | **25** | **10** | **55** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 

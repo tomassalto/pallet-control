@@ -1,0 +1,170 @@
+{
+  "observado_utc": "2026-12-10 18:18:09 UTC",
+  "origen": "Codex: lecturas de GitHub API y logs del job ci; captura saneada de la publicacion autorizada",
+  "alcance": "Commit/push/PR draft de carbon-security-fix y checks del HEAD exacto. Sin merge ni deploy.",
+  "commit": "4a43573a980dc2995716dbffaad15d1ddf078197",
+  "pr": {
+    "url": "https://github.com/tomassalto/pallet-control/pull/10",
+    "number": 10,
+    "state": "open",
+    "draft": true,
+    "merged": false,
+    "head": "4a43573a980dc2995716dbffaad15d1ddf078197",
+    "base": "bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+    "head_branch": "codex/carbon-security-fix",
+    "base_branch": "codex/h053-finalize-feedback",
+    "commits": 1,
+    "files": 6
+  },
+  "checks": [
+    {
+      "name": "postgres-concurrency",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392888237"
+    },
+    {
+      "name": "container-security",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392888216"
+    },
+    {
+      "name": "ci",
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392887410"
+    },
+    {
+      "name": "project-consistency",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763332/job/149392887335"
+    }
+  ],
+  "principal": {
+    "nombre": "master",
+    "sha": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+    "fecha_ultimo_commit_utc": "2026-06-02T08:53:58Z",
+    "modificada": false
+  },
+  "ramas_remotas": {
+    "antes": 59,
+    "despues": 60
+  },
+  "audit": {
+    "resultado": "fallo",
+    "url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392887410",
+    "cantidad": 14,
+    "paquetes_instalados": {
+      "nesbot/carbon": "3.15.2",
+      "laravel/framework": "v12.74.0",
+      "guzzlehttp/guzzle": "7.16.1"
+    },
+    "carbon_en_avisos": false,
+    "avisos": [
+      {
+        "package": "guzzlehttp/guzzle",
+        "severity": "low",
+        "id": "PKSA-3vmw-783p-b41f",
+        "url": "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq",
+        "affected": "<7.17.4|>=8.0.0,<8.6.4"
+      },
+      {
+        "package": "guzzlehttp/guzzle",
+        "severity": "low",
+        "id": "PKSA-qbjw-g7cw-56zd",
+        "url": "https://github.com/guzzle/guzzle/security/advisories/GHSA-fhrc-5gm6-wm85",
+        "affected": ">=7.3.0,<7.17.1|>=8.0.0,<8.6.1"
+      },
+      {
+        "package": "guzzlehttp/guzzle",
+        "severity": "medium",
+        "id": "PKSA-3rbx-zm6m-g9fw",
+        "url": "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8h8-pjjq-cq2h",
+        "affected": "<7.16.5|>=8.0.0,<8.5.4"
+      },
+      {
+        "package": "guzzlehttp/guzzle",
+        "severity": "medium",
+        "id": "PKSA-ts7w-qjfc-3p2g",
+        "url": "https://github.com/guzzle/guzzle/security/advisories/GHSA-hpvq-6rrx-pc47",
+        "affected": "<7.16.3"
+      },
+      {
+        "package": "guzzlehttp/guzzle",
+        "severity": "low",
+        "id": "PKSA-w3q2-571g-f8mk",
+        "url": "https://github.com/guzzle/guzzle/security/advisories/GHSA-gqx6-m769-3x35",
+        "affected": "<7.16.3|>=8.0.0,<8.5.2"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-t3j2-z489-s8s7",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr",
+        "affected": ">=13.0.0,<13.46.0|<12.77.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-3hwq-8887-7jyg",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-mgcq-m6gm-6rf9",
+        "affected": "<12.76.0|>=13.0.0,<13.46.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-5dj2-fd25-jhbd",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-95r9-r7qm-3h5q",
+        "affected": "<12.76.0|>=13.0.0,<13.46.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-wc5q-4dzj-9kcd",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-584h-q53v-xhgf",
+        "affected": "<12.76.0|>=13.0.0,<13.46.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-xdzw-wz88-g4fr",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-ghf7-h74p-xxrm",
+        "affected": "<12.76.0|>=13.0.0,<13.46.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-h3t8-9js4-fnmt",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-fm9p-5jp3-v552",
+        "affected": "<12.76.0|>=13.0.0,<13.46.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-8xww-thk8-8pd2",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-c7rh-m4h3-jw44",
+        "affected": "<12.75.0|>=13.0.0,<13.45.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-72qz-99bg-gc1h",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-jrc9-gpx2-4p3r",
+        "affected": "<12.75.0|>=13.0.0,<13.45.0"
+      },
+      {
+        "package": "laravel/framework",
+        "severity": "medium",
+        "id": "PKSA-9k58-88tz-n56v",
+        "url": "https://github.com/laravel/framework/security/advisories/GHSA-w89r-9vfr-qfrm",
+        "affected": "<12.75.0|>=13.0.0,<13.45.0"
+      }
+    ],
+    "npm_audits_posteriores": "skipped",
+    "backend_tests": "494 passed, 2 skipped, 3189 assertions",
+    "otros_pasos_ci": "Frontend lint/test/build/verify-sw, Pint y PHPStan pasaron"
+  },
+  "siguiente_paso": "Correccion acotada de Laravel/Guzzle en la misma rama y worktree, sin nuevos commits ni publicacion por Devin; Codex revisa y propone cualquier publicacion adicional."
+}

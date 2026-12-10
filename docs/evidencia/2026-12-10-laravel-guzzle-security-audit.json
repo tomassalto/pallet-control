@@ -1,0 +1,245 @@
+{
+  "id": "2026-12-10-laravel-guzzle-security-audit",
+  "fecha": "2026-12-10",
+  "zona": "America/Argentina/Buenos_Aires",
+  "bloque": "composer-security-followup",
+  "base_sha": "4a43573a980dc2995716dbffaad15d1ddf078197",
+  "proposito": "Evidencia saneada del fallo de composer audit en PR #10 (14 advisories sobre laravel/framework v12.74.0 y guzzlehttp/guzzle 7.16.1) y de la validacion local del cambio minimo a Laravel 12.77.0 y Guzzle 7.17.4. No contiene secretos, dumps ni datos de produccion.",
+  "ci_remota_reportada_por_codex": {
+    "pr": 10,
+    "estado_pr": "abierto, draft",
+    "head_sha": "4a43573a980dc2995716dbffaad15d1ddf078197",
+    "base_pr": "codex/h053-finalize-feedback en bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+    "run_url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370",
+    "job_ci_url": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392887410",
+    "jobs": {
+      "project-consistency": "ok",
+      "postgres-concurrency": "ok",
+      "container-security": "ok",
+      "ci": "fallo en el paso composer audit con 14 advisories; frontend lint/test/build, verify-sw, Pint, PHPStan y suite backend (494 passed, 2 skipped, 3189 assertions) pasaron sobre ese HEAD; los npm audits posteriores quedaron skipped"
+    },
+    "captura_saneada_versionada": "docs/evidencia/2026-12-10-pr10-publicacion-codex.json",
+    "captura_sha256": "215d37526d8ae51e4eff4630e38d3928c69dc6a3ec3e0d920c1062102110baf7",
+    "nota": "Evidencia externa entregada por Codex el 2026-12-10 (observado_utc 2026-12-10 18:18:09 UTC); copia saneada versionada con su SHA-256. No es una ejecucion propia de Devin ni del arreglo."
+  },
+  "advisories": [
+    {
+      "packagist_advisory": "PKSA-3vmw-783p-b41f",
+      "ghsa": "GHSA-q8xj-qg45-4pvq",
+      "paquete": "guzzlehttp/guzzle",
+      "severidad": "baja",
+      "afectadas": "<7.17.4|>=8.0.0,<8.6.4",
+      "parche": "7.17.4 / 8.6.4",
+      "titulo": "Lineas de respuesta de headers malformadas leidas como headers separados",
+      "publicada": "2026-12-07",
+      "fuente": "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq"
+    },
+    {
+      "packagist_advisory": "PKSA-qbjw-g7cw-56zd",
+      "ghsa": "GHSA-fhrc-5gm6-wm85",
+      "paquete": "guzzlehttp/guzzle",
+      "severidad": "baja",
+      "afectadas": ">=7.3.0,<7.17.1|>=8.0.0,<8.6.1",
+      "parche": "7.17.1 / 8.6.1",
+      "titulo": "Credenciales de proxy reveladas a origenes tunneled por el stream handler",
+      "publicada": "2026-12-01",
+      "fuente": "https://github.com/guzzle/guzzle/security/advisories/GHSA-fhrc-5gm6-wm85"
+    },
+    {
+      "packagist_advisory": "PKSA-3rbx-zm6m-g9fw",
+      "ghsa": "GHSA-q8h8-pjjq-cq2h",
+      "paquete": "guzzlehttp/guzzle",
+      "severidad": "media",
+      "afectadas": "<7.16.5|>=8.0.0,<8.5.4",
+      "parche": "7.16.5 / 8.5.4",
+      "titulo": "URL de proxy malformada puede bypassear silenciosamente el proxy configurado",
+      "publicada": "2026-11-20",
+      "fuente": "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8h8-pjjq-cq2h"
+    },
+    {
+      "packagist_advisory": "PKSA-ts7w-qjfc-3p2g",
+      "ghsa": "GHSA-hpvq-6rrx-pc47",
+      "paquete": "guzzlehttp/guzzle",
+      "severidad": "media",
+      "afectadas": "<7.16.3",
+      "parche": "7.16.3",
+      "titulo": "Host con corchetes malformado puede bypassear chequeos basados en host",
+      "publicada": "2026-11-17",
+      "fuente": "https://github.com/guzzle/guzzle/security/advisories/GHSA-hpvq-6rrx-pc47"
+    },
+    {
+      "packagist_advisory": "PKSA-w3q2-571g-f8mk",
+      "ghsa": "GHSA-gqx6-m769-3x35",
+      "paquete": "guzzlehttp/guzzle",
+      "severidad": "baja",
+      "afectadas": "<7.16.3|>=8.0.0,<8.5.2",
+      "parche": "7.16.3 / 8.5.2",
+      "titulo": "Fragmentos URI revelados en request targets del stream handler",
+      "publicada": "2026-11-17",
+      "fuente": "https://github.com/guzzle/guzzle/security/advisories/GHSA-gqx6-m769-3x35"
+    },
+    {
+      "packagist_advisory": "PKSA-t3j2-z489-s8s7",
+      "ghsa": "GHSA-4829-mfp9-g3rr",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": ">=13.0.0,<13.46.0|<12.77.0",
+      "parche": "12.77.0 / 13.46.0",
+      "titulo": "Inyeccion de operador en la forma de dos argumentos de whereRelation(), wherePivot() y whereNot()",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr"
+    },
+    {
+      "packagist_advisory": "PKSA-3hwq-8887-7jyg",
+      "ghsa": "GHSA-mgcq-m6gm-6rf9",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.76.0|>=13.0.0,<13.46.0",
+      "parche": "12.76.0 / 13.46.0",
+      "titulo": "TrustProxies acepta valores X-Forwarded-Prefix que no son path; URLs generadas y links de reset pueden apuntar a otro host",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-mgcq-m6gm-6rf9"
+    },
+    {
+      "packagist_advisory": "PKSA-5dj2-fd25-jhbd",
+      "ghsa": "GHSA-95r9-r7qm-3h5q",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.76.0|>=13.0.0,<13.46.0",
+      "parche": "12.76.0 / 13.46.0",
+      "titulo": "Agotamiento de memoria en el formateo de mensajes de validacion via placeholders en claves wildcard de arrays",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-95r9-r7qm-3h5q"
+    },
+    {
+      "packagist_advisory": "PKSA-wc5q-4dzj-9kcd",
+      "ghsa": "GHSA-584h-q53v-xhgf",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.76.0|>=13.0.0,<13.46.0",
+      "parche": "12.76.0 / 13.46.0",
+      "titulo": "X-Forwarded-Prefix no validado de proxies confiables permite inyeccion de URL en URLs generadas y mail de reset",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-584h-q53v-xhgf"
+    },
+    {
+      "packagist_advisory": "PKSA-xdzw-wz88-g4fr",
+      "ghsa": "GHSA-ghf7-h74p-xxrm",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.76.0|>=13.0.0,<13.46.0",
+      "parche": "12.76.0 / 13.46.0",
+      "titulo": "Atributos de tags de assets Vite sin escapar con X-Forwarded-Prefix confiable permiten inyeccion HTML",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-ghf7-h74p-xxrm"
+    },
+    {
+      "packagist_advisory": "PKSA-h3t8-9js4-fnmt",
+      "ghsa": "GHSA-fm9p-5jp3-v552",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.76.0|>=13.0.0,<13.46.0",
+      "parche": "12.76.0 / 13.46.0",
+      "titulo": "Bypass de open redirect en RedirectResponse::enforceSameOrigin() por mismatch de parser con backslash",
+      "publicada": "2026-12-09",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-fm9p-5jp3-v552"
+    },
+    {
+      "packagist_advisory": "PKSA-8xww-thk8-8pd2",
+      "ghsa": "GHSA-c7rh-m4h3-jw44",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.75.0|>=13.0.0,<13.45.0",
+      "parche": "12.75.0 / 13.45.0",
+      "titulo": "Bypass de la regla de validacion distinct con claves de array UTF-8 invalido",
+      "publicada": "2026-12-02",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-c7rh-m4h3-jw44"
+    },
+    {
+      "packagist_advisory": "PKSA-72qz-99bg-gc1h",
+      "ghsa": "GHSA-jrc9-gpx2-4p3r",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.75.0|>=13.0.0,<13.45.0",
+      "parche": "12.75.0 / 13.45.0",
+      "titulo": "Denegacion de servicio usando la regla de validacion distinct",
+      "publicada": "2026-12-02",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-jrc9-gpx2-4p3r"
+    },
+    {
+      "packagist_advisory": "PKSA-9k58-88tz-n56v",
+      "ghsa": "GHSA-w89r-9vfr-qfrm",
+      "paquete": "laravel/framework",
+      "severidad": "media",
+      "afectadas": "<12.75.0|>=13.0.0,<13.45.0",
+      "parche": "12.75.0 / 13.45.0",
+      "titulo": "Bypass de validacion de entrada usando claves vacias con distinct",
+      "publicada": "2026-12-02",
+      "fuente": "https://github.com/laravel/framework/security/advisories/GHSA-w89r-9vfr-qfrm"
+    }
+  ],
+  "seleccion_de_versiones": {
+    "laravel_framework": {
+      "constraint_composer_json": "^12.0 (sin cambio; composer.json intacto)",
+      "instalada_antes": "v12.74.0 (2026-11-24)",
+      "elegida": "v12.77.0 (Packagist 2026-12-10T17:29:40Z; ultima 12.x disponible)",
+      "justificacion": "Minimo que cubre las 9 advisories: 3 parcheadas en 12.75.0, 5 en 12.76.0 y GHSA-4829-mfp9-g3rr en 12.77.0. No se salta a Laravel 13 (upgrade mayor fuera de alcance). El release v12.77.0 incluye el PR #62883 '[12.x] Backport short-form where operator fix', backport oficial del fix de GHSA-4829.",
+      "reconciliacion_ghsa_4829": "La observacion previa senalaba que la pagina upstream de GHSA-4829-mfp9-g3rr mostraba solo el parche de Laravel 13. Al 2026-12-10 la pagina del advisory lista explicitamente afectadas '>=13.0.0,<13.46.0|<12.77.0' y parcheadas '>=13.46.0' y '12.77.0'; el changelog 12.x y el release v12.77.0 confirman el backport #62883. No se asumio el backport sin evidencia: quedo verificado en advisory, release notes y Packagist."
+    },
+    "guzzlehttp_guzzle": {
+      "constraint": "transitiva: laravel/framework requiere ^7.8.2; no hay constraint directo en composer.json",
+      "instalada_antes": "7.16.1 (2026-10-25)",
+      "elegida": "7.17.4 (Packagist 2026-12-07T03:06:33Z)",
+      "justificacion": "Minimo que cubre las 5 advisories (parches 7.16.3, 7.16.5, 7.17.1 y 7.17.4). El release 7.17.4 es el release de seguridad explicito (GHSA-q8xj-qg45-4pvq). 7.17.5 (2026-12-09) es bugfix de cURL/TLS sin componente de seguridad y 7.18.0 (2026-12-10T17:25Z, menos de 24h) es hardening/cambios clasificados como Changed/Fixed, no Security; ninguno se requiere para el conjunto reportado."
+    },
+    "dependencias_forzadas": {
+      "guzzlehttp/promises": "2.6.0 -> 2.6.2 (guzzle 7.17.4 requiere ^2.6.2; forzado por el solver)",
+      "guzzlehttp/psr7": "2.13.2 -> 2.13.7 (guzzle 7.17.4 requiere ^2.13.7; forzado por el solver)"
+    },
+    "sin_cambios": "composer.json intacto; nesbot/carbon se conserva en 3.15.2 (parche del bloque anterior); ningun otro paquete del lock se modifico."
+  },
+  "reproduccion_local": {
+    "comando_antes": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked --working-dir=pallet-backend",
+    "resultado_antes": "14 advisories sobre 2 paquetes: laravel/framework v12.74.0 (9 medias) y guzzlehttp/guzzle 7.16.1 (2 medias, 3 bajas); identicas al job ci de PR #10",
+    "dry_run_amplio": "composer update laravel/framework \"guzzlehttp/guzzle:7.17.4\" --with-all-dependencies --dry-run -> 0 installs, 38 updates, 0 removals (bump transitivo amplio de symfony/*, monolog, league/*, ramsey, etc.); descartado por no ser el cambio minimo",
+    "dry_run_minimo": "composer update laravel/framework \"guzzlehttp/guzzle:7.17.4\" --dry-run (sin -W) -> primero fallo exigiendo whitelistar guzzlehttp/promises (^2.6.2) y guzzlehttp/psr7 (^2.13.7); con ambos -> Lock file operations: 0 installs, 4 updates, 0 removals",
+    "comando_aplicado": "composer update laravel/framework \"guzzlehttp/guzzle:7.17.4\" guzzlehttp/promises guzzlehttp/psr7",
+    "resultado_aplicado": "0 installs, 4 updates, 0 removals; post-autoload-dump y package:discover correctos; post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer audit posterior: 0 advisories",
+    "diff_lock": "Solo las 4 entradas de paquete (version, source/dist, require propias y timestamp): laravel/framework v12.74.0->v12.77.0 (ref 13b943329224ce9908dc72fadf34c1d4f90c07b9), guzzlehttp/guzzle 7.16.1->7.17.4 (ref 12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3), guzzlehttp/promises 2.6.0->2.6.2 (ref 72e93ed2b1f3d8c09d1460c950bd5726face7ccd), guzzlehttp/psr7 2.13.2->2.13.7 (ref efbd6638fa19e42cefbe89ed4f3467ed473991bb). git diff --stat: 25 inserciones, 25 eliminaciones."
+  },
+  "alcanzabilidad": {
+    "metodo": "Lectura del codigo propio (app/, routes/, config/, bootstrap/) y de vendor/laravel; sin afirmar explotacion ni exposicion productiva.",
+    "where_relation_where_pivot_where_not": "GHSA-4829-mfp9-g3rr: sin coincidencias de whereRelation/wherePivot/whereNot( en app/; la superficie no se alcanza desde codigo propio.",
+    "x_forwarded_prefix": "GHSA-mgcq-m6gm-6rf9, GHSA-584h-q53v-xhgf y GHSA-ghf7-h74p-xxrm exigen proxies confiables. En el checkout examinado, bootstrap/app.php no llama a trustProxies() y no existe config/trustedproxy.php. Si trustedproxy.proxies sigue null y no se activan los casos automaticos de Laravel Cloud/Forge/Vapor, TrustProxies no establece proxies confiables. No se inspeccionaron configuracion efectiva, cache de configuracion ni variables del runtime de Render: esta lectura local no acredita ausencia de exposicion productiva. welcome.blade.php usa @vite, sujeto a esas precondiciones.",
+    "distinct_validation": "GHSA-c7rh-m4h3-jw44, GHSA-jrc9-gpx2-4p3r y GHSA-w89r-9vfr-qfrm: la regla 'distinct' se usa en StorePalletBaseRequest y MigratePalletBaseRequest sobre 'items.*.order_item_id' (integer + distinct + exists), entrada autenticada; los casos borde (claves UTF-8 invalidas, claves vacias, costo) quedan corregidos por el parche.",
+    "validation_messages_memory": "GHSA-95r9-r7qm-3h5q: la app usa validacion extensivamente; la explotacion requiere claves wildcard manipuladas en mensajes de validacion; superficie teorica, corregida por el parche.",
+    "open_redirect": "GHSA-fm9p-5jp3-v552: no hay uso de redirect()/RedirectResponse en routes/ ni en controladores (API JSON + SPA servida por catch-all); superficie no alcanzada desde codigo propio.",
+    "guzzle": "Laravel HTTP client (TelegramBotClient, TelegramNotifier, WhatsAppNotifier) contra URLs fijas de api.telegram.org y file URLs devueltas por Telegram; aws-sdk-php para R2. Los advisories de proxy exigen configuracion de proxy que el codigo no define; las variables de entorno del entorno productivo no se verificaron localmente. Los de parseo de host/fragmentos/headers exigen respuestas o URLs controladas por el atacante; los endpoints son configurados/fijos. Riesgo de presencia en la cadena de suministro: se actualiza porque existe version compatible, como exige DO-SUPPLY."
+  },
+  "gates_locales": {
+    "entorno": "PHP 8.4.27 (C:/php84/php.exe), Composer 2.10.2, worktree codex/carbon-security-fix sobre 4a43573",
+    "composer_validate": "composer.json valid",
+    "instalacion_limpia": "Directorio aislado con composer.json+composer.lock copiados: composer install --prefer-dist --no-scripts -> 126 installs, 0 errores, autoload generado (los scripts artisan se ejercitaron en la instalacion real del worktree)",
+    "composer_audit": "composer audit y composer audit --locked -> 0 advisories tras el update",
+    "pint": "vendor/bin/pint --test -> passed",
+    "phpstan": "vendor/bin/phpstan analyse --memory-limit=1G -> No errors",
+    "backend_tests": "php artisan test -> 494 passed, 2 skipped, 0 failed (3189 assertions)",
+    "frontend": "npm ci; npm run lint OK; npm test 75/75 (12 archivos); npm run build OK; node scripts/verify-sw.mjs OK; npm audit --audit-level=moderate -> 0 vulnerabilities",
+    "backend_npm": "npm ci; npm audit -> 0 vulnerabilities",
+    "whatsapp_bot": "sin cambios; componente legado excluido de gates",
+    "gates_no_ejecutados_localmente": "postgres-concurrency y container-security requieren PostgreSQL/Docker no disponibles en este entorno; siguen siendo gates remotos obligatorios sobre el nuevo HEAD. project-consistency remoto tambien queda pendiente del nuevo HEAD."
+  },
+  "fuentes_oficiales_consultadas": [
+    "https://github.com/laravel/framework/security/advisories/GHSA-4829-mfp9-g3rr",
+    "https://github.com/laravel/framework/security/advisories/GHSA-MGCQ-M6GM-6RF9",
+    "https://github.com/guzzle/guzzle/security/advisories/GHSA-q8xj-qg45-4pvq",
+    "https://github.com/guzzle/guzzle/releases/tag/7.17.4",
+    "https://github.com/guzzle/guzzle/releases/tag/7.17.5",
+    "https://github.com/guzzle/guzzle/releases/tag/7.18.0",
+    "https://github.com/laravel/framework/releases/tag/v12.75.0",
+    "https://github.com/laravel/framework/releases/tag/v12.76.0",
+    "https://github.com/laravel/framework/releases/tag/v12.77.0",
+    "https://repo.packagist.org/p2/laravel/framework.json",
+    "https://repo.packagist.org/p2/guzzlehttp/guzzle.json"
+  ]
+}

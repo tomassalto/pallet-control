@@ -1,0 +1,209 @@
+{
+  "id": "2026-12-10-laravel-guzzle-security-fix",
+  "objetivo": "Desbloquear el gate de seguridad de PR #10 con el cambio minimo de laravel/framework (v12.74.0 -> v12.77.0) y guzzlehttp/guzzle (7.16.1 -> 7.17.4), preservando el parche de Carbon ya publicado en 4a43573.",
+  "alcance": "Solo pallet-backend/composer.lock: laravel/framework v12.74.0 -> v12.77.0, guzzlehttp/guzzle 7.16.1 -> 7.17.4, guzzlehttp/promises 2.6.0 -> 2.6.2 y guzzlehttp/psr7 2.13.2 -> 2.13.7 (estos dos forzados por los requires de Guzzle 7.17.4), via composer update parcial (0 installs, 4 updates, 0 removals, composer.json intacto). Sin cambios de codigo funcional, sin ignores de advisories, sin actualizacion general de dependencias (el dry-run con -W de 38 updates se descarto), sin upgrade a Laravel 13, sin tocar .env real, credenciales, master, protecciones, workflows ni tools/backup-produccion. Sin OCR, sesion, backup ni migracion.",
+  "base_sha": "4a43573a980dc2995716dbffaad15d1ddf078197",
+  "inicio": "2026-12-10T15:37:30-03:00",
+  "cierre": "2026-12-10T15:47:40-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "pallet-backend/composer.lock",
+    "PLAN.md",
+    "EJECUCION.md",
+    "AUDITORIA.md",
+    "docs/bloques/2026-12-10-laravel-guzzle-security-fix.json",
+    "docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json",
+    "docs/evidencia/2026-12-10-pr10-publicacion-codex.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-SUPPLY",
+      "aplicacion": "Un lockfile por componente activo; dry-run dirigido a laravel/framework y guzzlehttp/guzzle antes de aplicar; actualizacion minima dentro de Laravel 12 y Guzzle 7 sin upgrades mayores ni audit fix --force; excepciones de CVE no aplican porque existe version compatible.",
+      "evidencia": "docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json"
+    },
+    {
+      "id": "SEC-SUPPLY",
+      "aplicacion": "Review del diff del lock (solo las 4 entradas: version, source/dist, require propias y timestamp), composer.json sin cambios, composer audit en 0 tras el update y revision de alcanzabilidad de las superficies vulnerables en codigo propio y vendor/laravel.",
+      "evidencia": "pallet-backend/composer.lock"
+    },
+    {
+      "id": "QA-SEC",
+      "aplicacion": "Hallazgo reproducible con comando y evidencia: composer audit --locked reprodujo las 14 advisories del CI antes del parche y composer audit quedo en 0 despues; la alcanzabilidad se evaluo por lectura del codigo sin afirmar explotacion ni exposicion productiva.",
+      "evidencia": "docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Gates backend segun CI sobre PHP 8.4.27: composer validate, instalacion limpia desde lock en entorno aislado, composer audit, Pint --test, PHPStan/larastan, php artisan test completo (494 passed/2 skipped) y build frontend previo para assets de tests.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Cierre con evidencia ejecutada local: todos los gates del job ci y de los audits npm en verde sobre el arbol modificado; DoD documental cumplido con PLAN/EJECUCION/AUDITORIA actualizados y registro de bloque.",
+      "evidencia": "docs/bloques/2026-12-10-laravel-guzzle-security-fix.json"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "El cambio reduce superficie de supply chain sin introducir ignores ni debilitar gates; se distingue evidencia ejecutada (audit local en 0) de la evidencia externa del fallo de CI reportada por Codex (captura saneada versionada con SHA-256), que no se declara como CI remoto del arreglo.",
+      "evidencia": "docs/evidencia/2026-12-10-pr10-publicacion-codex.json"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Se ejecutaron localmente los mismos gates que define backend-ci.yml (install, Pint, PHPStan, artisan test, composer audit, npm audit backend y frontend, build y verify-sw del frontend); el resultado remoto sobre el nuevo HEAD queda pendiente de publicacion por Codex.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Sin cambios de codigo: PHPStan y Pint en verde confirman que los bumps de version no alteran el analisis estatico ni el estilo; ningun test nuevo que solo verifique el numero de version.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual: PR #10 publicado en draft (4a43573, Carbon) con ci rojo en composer audit por H-059; el cambio minimo Laravel/Guzzle queda preparado localmente sin commit; H-058 pasa a publicado y se agregan H-059 y el nuevo gate de PR #10 sin reemplazar avances concurrentes."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama, ruta normativa, evidencia externa del CI, cambio de lock, gates ejecutados, hallazgo H-059 y continuidad; enlaza este registro."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-059 registrado (seguridad/supply chain, medio): 14 advisories de laravel/framework 12.74.0 y guzzlehttp/guzzle 7.16.1 corregidas con 12.77.0/7.17.4; evidencia historica de H-042 conservada; resumen por categoria y nota de origen actualizados (54->55)."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "No hay trade-off: DO-SUPPLY/SEC-SUPPLY exigen actualizacion minima con version compatible disponible dentro de Laravel 12 y Guzzle 7; no se adoptan ignores, excepciones, constraints nuevos ni upgrade mayor a Laravel 13. D-034 y decisiones vigentes sin cambios."
+    }
+  },
+  "checks": [
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked --working-dir=pallet-backend (antes del update)",
+      "resultado": "ok",
+      "detalle": "Reproduccion del fallo de CI: 14 advisories sobre 2 paquetes (laravel/framework v12.74.0: 9 medias; guzzlehttp/guzzle 7.16.1: 2 medias, 3 bajas), identicas al job ci de PR #10."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update laravel/framework \"guzzlehttp/guzzle:7.17.4\" --with-all-dependencies --dry-run",
+      "resultado": "ok",
+      "detalle": "Descartado por amplitud: 0 installs, 38 updates, 0 removals (bump transitivo amplio de symfony/*, monolog, league/*, ramsey, etc.)."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update laravel/framework \"guzzlehttp/guzzle:7.17.4\" guzzlehttp/promises guzzlehttp/psr7 --dry-run",
+      "resultado": "ok",
+      "detalle": "Lock file operations: 0 installs, 4 updates, 0 removals; sin -W el solver exigio whitelistar promises (^2.6.2) y psr7 (^2.13.7) requeridos por guzzle 7.17.4; sin cambios en composer.json."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update laravel/framework \"guzzlehttp/guzzle:7.17.4\" guzzlehttp/promises guzzlehttp/psr7 --working-dir=pallet-backend",
+      "resultado": "ok",
+      "detalle": "Mismo resultado del dry-run; post-autoload-dump y package:discover correctos; post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer.lock difiere solo en las 4 entradas."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar validate --no-check-publish (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "composer.json valido."
+    },
+    {
+      "comando": "composer install --prefer-dist --no-interaction --no-progress --no-scripts en directorio aislado con composer.json+composer.lock copiados",
+      "resultado": "ok",
+      "detalle": "126 installs desde lock en C:/Users/tomis/AppData/Local/Temp/pallet-lock-check; plataforma PHP 8.4.27 verificada; autoload generado. Los scripts artisan se ejercitaron en la instalacion real del worktree."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked y composer audit (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "No security vulnerability advisories found en ambos modos tras el update."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/pint --test",
+      "resultado": "ok",
+      "detalle": "Estilo conforme; sin cambios de codigo no hubo nada que corregir."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpstan analyse --memory-limit=1G",
+      "resultado": "ok",
+      "detalle": "No errors sobre la configuracion phpstan.neon (larastan)."
+    },
+    {
+      "comando": "C:/php84/php.exe artisan test",
+      "resultado": "ok",
+      "detalle": "Suite backend completa: 494 passed, 2 skipped, 0 failed (3189 assertions), igual que la evidencia del CI sobre 4a43573."
+    },
+    {
+      "comando": "npm ci && npm run lint && npm test && npm run build && node scripts/verify-sw.mjs (pallet-frontend); npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "Lint limpio, 75/75 tests (12 archivos), build y generacion PWA correctos, verify-sw OK y 0 vulnerabilidades moderadas o superiores."
+    },
+    {
+      "comando": "npm ci && npm audit (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades en el package-lock del backend; whatsapp-bot no auditado por exclusion acordada (D-001)."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el diff contra la base."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Pruebas del verificador de coherencia en verde."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 4a43573a980dc2995716dbffaad15d1ddf078197",
+      "resultado": "ok",
+      "detalle": "Coherencia mecanica OK: registro valido, cobertura completa del diff y enlace en EJECUCION."
+    },
+    {
+      "comando": "postgres-concurrency (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de PostgreSQL/Docker. El alcance verificado del bloque es local; este gate sigue siendo obligatorio en CI remoto sobre el nuevo HEAD y no se considera aprobado por el run anterior.",
+      "riesgo": "Una regresion dependiente de PostgreSQL podria no detectarse con la suite SQLite, aunque el cambio se limita a versiones de paquetes del lock.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    },
+    {
+      "comando": "container-security (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de Docker. El build, las verificaciones de runtime y el contrato de healthcheck siguen siendo obligatorios en CI remoto sobre el nuevo HEAD; el resultado de 4a43573 no acredita el arreglo.",
+      "riesgo": "La instalacion del cambio en la imagen y su compatibilidad con el runtime de contenedor aun no estan acreditadas para el nuevo arbol.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    },
+    {
+      "comando": "Compatibilidad de transporte Guzzle/libcurl en el contenedor candidato",
+      "resultado": "no_aplica",
+      "detalle": "Fuera de la verificacion local acreditada: PHP local usa libcurl 8.23.0; no se obtuvo el libcurl de la imagen ni se ensayaron requests reales en ella. El changelog oficial de Guzzle 7.17.5 incluye correcciones de transporte, entre ellas reutilizacion de handles tras errores de rewind con libcurl 8.14/8.15. La eleccion de 7.17.4 cubre los advisories reportados, sin acreditar compatibilidad de esos escenarios en la imagen.",
+      "riesgo": "Un runtime o flujo de transporte alcanzado por las correcciones de 7.17.5 podria fallar aunque los tests con HTTP fake y el audit esten verdes.",
+      "responsable": "Codex: revisar la evidencia del runtime candidato y coordinar la verificacion aislada antes de proponer release; Devin implementa una correccion si se confirma aplicabilidad.",
+      "vencimiento": "Antes de autorizar release/deploy; no ejecutar este ensayo contra servicios productivos sin autorizacion."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json",
+      "origen": "Captura saneada creada en este bloque: run de CI del PR #10 reportado por Codex, las 14 advisories GHSA/PKSA con rangos y fuentes oficiales verificadas por Devin (GHSA, Packagist p2, releases de Laravel y Guzzle), reconciliacion del backport 12.77.0, dry-runs, diff de lock, alcanzabilidad y gates locales.",
+      "alcance": "Sustenta H-059 y la justificacion del cambio minimo de dependencias."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-10-pr10-publicacion-codex.json",
+      "origen": "Copia saneada de la captura PUBLICACION.json entregada por Codex el 2026-12-10 (observado_utc 2026-12-10 18:18:09 UTC), sha256 215d37526d8ae51e4eff4630e38d3928c69dc6a3ec3e0d920c1062102110baf7.",
+      "alcance": "Evidencia externa del estado de PR #10 y del fallo de ci sobre 4a43573; no es ejecucion propia de Devin."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/composer.lock",
+      "origen": "composer update parcial ejecutado en este worktree con PHP 8.4.27 y Composer 2.10.2.",
+      "alcance": "Unico cambio del diff de dependencias: laravel/framework v12.74.0 -> v12.77.0 (ref 13b943329224ce9908dc72fadf34c1d4f90c07b9), guzzlehttp/guzzle 7.16.1 -> 7.17.4 (ref 12219cc5a3dbfa40f1795d1aefc8a610c2be2dc3), guzzlehttp/promises 2.6.0 -> 2.6.2 (ref 72e93ed2b1f3d8c09d1460c950bd5726face7ccd), guzzlehttp/psr7 2.13.2 -> 2.13.7 (ref efbd6638fa19e42cefbe89ed4f3467ed473991bb); 0 installs/0 removals."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "https://github.com/tomassalto/pallet-control/actions/runs/48613763370/job/149392887410",
+      "sha256": "215d37526d8ae51e4eff4630e38d3928c69dc6a3ec3e0d920c1062102110baf7",
+      "origen": "Run de GitHub Actions del PR #10 (HEAD 4a43573) reportado por Codex el 2026-12-10; no ejecutado por Devin. El sha256 fija el artefacto saneado versionado que captura la evidencia externa.",
+      "alcance": "Job ci fallo en composer audit con las 14 advisories de Laravel/Guzzle; project-consistency, postgres-concurrency y container-security OK sobre ese HEAD. No acredita el estado remoto del arreglo ni un CI futuro."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff y los gates, y presenta propuesta concreta de commit/push/PR para aprobacion del usuario (publicacion del arreglo sobre PR #10). CI remoto del nuevo HEAD, merge y deploy quedan pendientes de esa autorizacion. P2 (OCR) y P3 (sesion) siguen como candidatos sin aprobar; backup/migracion conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuracion/APP_KEY, cifrado, Drive y custodia separada sin resolver; RPO/RTO/retencion/ventana sin fijar)."
+}
