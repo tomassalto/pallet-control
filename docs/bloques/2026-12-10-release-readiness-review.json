@@ -1,0 +1,160 @@
+{
+  "id": "2026-12-10-release-readiness-review",
+  "objetivo": "Reconciliar el roadmap/runbook con la candidata real 6e2c126 y dejar preparada una publicación controlada: corregir en PLAN los pendientes ya terminados (merge del probe, CI y coordinación Git), alinear RUNBOOK-MIGRACION-PRODUCCION con el código candidato, reflejar los cuatro checks vigentes, revisar el orden de la ventana, documentar límites concretos del rollback y separar preparación local, lectura remota y operaciones productivas. Sin ejecutar la ventana.",
+  "alcance": "Sin commit. Rama local nueva codex/release-readiness-review creada por Devin desde 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e en worktree propio (nombre y base autorizados en el prompt; git fetch ejecutado, cambios ajenos preservados, sin reset/rebase/force). Cambios sólo documentales: PLAN.md, RUNBOOK-MIGRACION-PRODUCCION.md, AUDITORIA.md (caveat H-031), EJECUCION.md, copia verbatim de la evidencia externa en docs/evidencia/2026-12-10-pr11-merge-codex.json y este registro. Sin tocar código, workflows, tools/backup-produccion (pin y manifiesto intactos), master, PRs #1-#3 ni protecciones. Sin acceso a DB/R2/Render/Drive, sin lectura de .env/credenciales/dumps/fotos/backups, sin backups ni restores, sin arranque del entrypoint productivo. Entregas paralelas H-056/OCR no incorporadas. Custodia de claves (KeePassXC elegido, bóveda/recuperación no acreditadas) queda pausada por el usuario: no se configuró nada ni se cerró la dependencia. Continuación 2026-12-11: tres correcciones documentales de la revisión de Codex aplicadas sólo al runbook — orden de propagación de PRs corregido a #3→#2→#1 como propuesta pendiente de autorización, distinción del entrypoint desplegado e9af8ab (RESET_ON_STARTUP→app:reset --confirm, IMPORT_BULTO→app:import-bulto, sin USER/HEALTHCHECK, supervisord de dos programas) con precondición de lectura de variables antes de cualquier rollback, y separación del ensayo del procedimiento de restauración frente a la verificación del artefacto concreto de recuperación en §5 paso 3.",
+  "base_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+  "inicio": "2026-12-10T19:20:00-03:00",
+  "cierre": "2026-12-11T00:45:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "PLAN.md",
+    "RUNBOOK-MIGRACION-PRODUCCION.md",
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "docs/evidencia/2026-12-10-pr11-merge-codex.json",
+    "docs/bloques/2026-12-10-release-readiness-review.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Los cuatro checks vigentes (ci, postgres-concurrency, container-security del pipeline Backend CI y project-consistency sólo en pull_request) se distinguen por alcance; la evidencia externa del PR #11 se trata como tal y no como ejecución propia; CI verde no se extrapola a recuperación productiva; protección efectiva sigue limitada a codex/migration-preflight-plan.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "DO-RELEASE",
+      "aplicacion": "Orden de ventana explícito de siete pasos (congelar escritores, backup consistente, comprobar recuperación del backup, preflight final, migración, validación, reapertura); readiness /ready verificado como ping a DB 200/503; rollback de código documentado como decisión de riesgo con forward-fix preferible, nunca revert gratis; artefacto candidato identificado por SHA exacto 6e2c126.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "DO-DR",
+      "aplicacion": "Un backup sólo cuenta si es restaurable: la secuencia de ventana incorpora la comprobación de recuperación en destino aislado como paso propio y criterio go/no-go; RPO/RTO, retención y responsables se conservan sin inventar valores; PITR/branching de Neon quedan como opción complementaria no verificada.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "DO-ENV",
+      "aplicacion": "Configuración y secretos se tratan por inventario de nombres sin leer .env ni valores; la custodia de claves queda como dependencia pausada por el usuario (KeePassXC elegido, bóveda y recuperación no acreditadas); IMPORT_BULTO ausente sigue siendo confirmación del usuario, no lectura de runtime.",
+      "evidencia": "PLAN.md"
+    },
+    {
+      "id": "SEC-DATA",
+      "aplicacion": "El alcance del respaldo distingue DB (Neon), objetos R2 y configuración/APP_KEY con clasificación propia; la evidencia incorporada es un JSON saneado sin secretos, dumps, fotos ni datos productivos; las claves se exigen separadas de los datos.",
+      "evidencia": "docs/evidencia/2026-12-10-pr11-merge-codex.json"
+    },
+    {
+      "id": "SEC-SECRET",
+      "aplicacion": "Secretos fuera del repo y de la evidencia: la copia del RESULTADO.json sólo contiene SHAs, estados de checks y URLs públicas de Actions; inventario de credenciales con canal de rotación pendiente dentro de la preparación local.",
+      "evidencia": "docs/evidencia/2026-12-10-pr11-merge-codex.json"
+    },
+    {
+      "id": "BE-DATA",
+      "aplicacion": "Las 8 migraciones candidatas son aditivas con down() implementado; git diff e06dda6..6e2c126 sobre database/migrations verificado vacío; las históricas difieren de e9af8ab sólo en formato Pint y están registradas en producción; preflight.sql sigue válido (31+8) y cualquier migración nueva exigiría regenerarlo.",
+      "evidencia": "pallet-backend/database/migrations/2026_10_31_000001_add_claim_lease_to_pending_file_deletions.php"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "La tabla de recuperación por punto alcanzado se conserva y se refuerza: lote incompleto, deploy fallido con contenedor anterior escribiendo, verificación fallida y restauración completa distinguen control de escritores previo a cualquier restore; no se declaran RPO/RTO observados.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "DoD documental del bloque: diff revisable, evidencia externa con hash verificado, documentos de impacto actualizados o justificados, gates mecánicos ejecutados y pendientes operativos explícitos sin declarar WINDOW_OK ni release aprobado.",
+      "evidencia": "docs/bloques/2026-12-10-release-readiness-review.json"
+    },
+    {
+      "id": "DO-GATE",
+      "aplicacion": "Gates de infraestructura/release evaluados de forma proporcional: verificación local de Dockerfile, entrypoint, supervisord, scheduler ausente, /ready y migraciones; la ejecución del runbook en entorno representativo queda declarada pendiente con criterio go/no-go, no como evidencia.",
+      "evidencia": "docker-entrypoint.sh"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "Revisión de riesgo del rollback: código viejo sobre esquema nuevo puede ser rechazado por CHECK/triggers validados, pedidos nuevos quedan sin public_token y la vista pública vuelve a resolver por code (D-006 revertido de facto); efectos externos (Telegram, R2, cola) no se deshacen.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual reconciliado con la candidata real 6e2c126 (PR #11 mergeado, cuatro checks y probe 8/8 en imagen según evidencia externa con hash verificado), custodia KeePassXC reflejada sin cerrar la dependencia, casillas H-031 y automatización GitHub Actions corregidas y siguientes pasos/abiertos alineados."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama, evidencia externa verificada, verificación local del candidato, cambios documentales, límites declarados y estado sin commit; continuación 2026-12-11 con entrada de las tres correcciones de revisión Codex."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Sólo el caveat de H-031: el gate D-034 ya no está 'pendiente remoto' porque project-consistency registró success en el PR #11 sobre 6e2c126 (evidencia externa); la protección efectiva sigue limitada a codex/migration-preflight-plan. Sin cambios en severidades ni en otros H."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Sin trade-off nuevo: el bloque reconcilia documentación con normas vigentes (DO-RELEASE/DO-DR/BE-DATA/D-034); la elección de KeePassXC es del usuario y ya quedó registrada en PLAN; no se adoptó ni modificó ninguna D."
+    },
+    "RUNBOOK-MIGRACION-PRODUCCION.md": {
+      "estado": "actualizado",
+      "motivo": "Reconciliación completa con el código candidato 6e2c126 y la evidencia del PR #11, más las correcciones de revisión Codex 2026-12-11: cuatro checks, PRs #1-#3 con HEADs reales y orden de propagación #3→#2→#1 propuesto (pendiente de autorización, no ejecutado), tabla comparativa del artefacto desplegado e9af8ab vs candidato (entrypoint con RESET_ON_STARTUP/IMPORT_BULTO, Dockerfile sin USER/HEALTHCHECK, supervisord de dos programas) con precondición de lectura de variables antes de rollback, secuencia de ventana con verificación del artefacto concreto de recuperación, límites concretos de rollback y clasificación de acciones con criterios go/no-go."
+    }
+  },
+  "checks": [
+    {
+      "comando": "git fetch --all --prune && git worktree add <worktree> -b codex/release-readiness-review 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Fetch sin novedades destructivas; worktree creado en la base exacta autorizada sobre codex/migration-preflight-plan; cambios del checkout principal (AGENTS.md modificado, .worktrees/) intactos."
+    },
+    {
+      "comando": "Get-FileHash SHA256 de RESULTADO.json (fuente y copia versionada)",
+      "resultado": "ok",
+      "detalle": "3a6e9da4dd29e645424718775bb80b9f42f1adf72e49b777837a2beef9cf510b coincide con el informado por Codex; la copia docs/evidencia/2026-12-10-pr11-merge-codex.json conserva el mismo hash por ser verbatim."
+    },
+    {
+      "comando": "git log/rev-list/branch -a --contains/ls-remote sobre 6e2c126 y ramas remotas",
+      "resultado": "ok",
+      "detalle": "6e2c126 es merge de 597be49 + 3d37450 (PR #11); codex/migration-preflight-plan remota = 6e2c126; master = e9af8ab sin tocar; PR #3 draft con HEAD 6e2c126 según evidencia externa; ramas paralelas h056/ocr-recovery no incorporadas."
+    },
+    {
+      "comando": "Lectura de Dockerfile, docker-entrypoint.sh, supervisord.conf, routes/console.php, routes/web.php, config/queue.php, .env.example, app/Console/Commands y listado/diff de migraciones",
+      "resultado": "ok",
+      "detalle": "Runtime candidato confirmado: USER www-data, HEALTHCHECK /ready (select 1 -> 200/503), migrate --force + storage:link + IMPORT_BULTO opcional en cada arranque, tres programas supervisord (worker sin --force, file-cleanup --watch 600s), sin scheduler, pallet:archive sólo lectura (D-028), QUEUE_CONNECTION default database, 39 migraciones (31+8 con down()), diff e06dda6..6e2c126 de migraciones vacío."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Suite de coherencia en verde tras los cambios documentales."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK: cobertura de todos los archivos del diff por este registro, enlaces, normas, timestamps y manifiesto del paquete importado intactos."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el diff del bloque."
+    },
+    {
+      "comando": "git show e9af8ab:docker-entrypoint.sh / supervisord.conf / Dockerfile y git diff e9af8ab..6e2c126 sobre esos archivos",
+      "resultado": "ok",
+      "detalle": "Corrección Codex 2 verificada: el entrypoint desplegado conserva RESET_ON_STARTUP=true → app:reset --confirm e IMPORT_BULTO=true → app:import-bulto, no tiene . /deploy-env.sh (archivo inexistente en ese SHA); el Dockerfile viejo no tiene USER ni HEALTHCHECK y corre como root; supervisord viejo tiene 2 programas sin user= ni file-cleanup. Documentado como tabla comparativa §1 y precondición de lectura de variables en §7."
+    },
+    {
+      "comando": "Edición documental de RUNBOOK §2/§5/§7/§8 + re-ejecución de node --test tools/tests/coherencia.test.mjs, node tools/verificar-coherencia.mjs --base 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e y git diff --check",
+      "resultado": "ok",
+      "detalle": "Correcciones Codex 1 y 3 aplicadas: orden de propagación #3→#2→#1 como propuesta pendiente de autorización; §5 paso 3 separa ensayo del procedimiento de la verificación del artefacto concreto (snapshot/run y punto de recuperación), alternativas sujetas a RPO aprobado. Gates re-ejecutados en verde tras la edición (coherencia 11/11, verificador OK, diff --check limpio)."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-10-pr11-merge-codex.json",
+      "origen": "Copia verbatim de RESULTADO.json de Codex (observado_utc 2026-12-10 21:20:04 UTC), sha256 3a6e9da4dd29e645424718775bb80b9f42f1adf72e49b777837a2beef9cf510b verificado antes de usarla; el archivo versionado conserva idéntico hash.",
+      "alcance": "Evidencia externa del merge del PR #11 en 6e2c126, los cuatro checks en verde, el probe 8/8 dentro de la imagen con runtime y límites declarados, y estado de PRs #1-#3 y master; no es ejecución propia de Devin."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "RUNBOOK-MIGRACION-PRODUCCION.md",
+      "origen": "Revisión documental de este bloque contra el código del candidato 6e2c126 (lectura local de Dockerfile, entrypoint, supervisord, rutas, config de cola y migraciones).",
+      "alcance": "Sustenta la reconciliación del runbook: hechos de runtime, orden de ventana, límites de rollback y criterios go/no-go."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff documental y presenta propuesta concreta de commit/push/PR para aprobación del usuario. Condiciones ordenadas para autorizar una ventana (RUNBOOK §8): (1) decisión de SHA/ref de release con los cuatro checks verdes sobre ese SHA exacto; (2) custodia de claves recuperable acreditada — trabajo pausado por el usuario, no configurar ni cerrar; (3) backup real ejecutado y restauración verificada en destino aislado; (4) RPO/RTO, retención, ventana y responsables definidos; (5) estrategia de escritores elegida; (6) acciones remotas de lectura pendientes (Render, Neon, R2, estado de PRs); (7) preflight final LIMPIO dentro de la ventana. Sin WINDOW_OK, sin backup/restauración productiva acreditada y sin release aprobado."
+}

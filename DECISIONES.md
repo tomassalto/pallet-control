@@ -1089,6 +1089,20 @@ explícita, con autorización sobre un resultado revisable; mantienen implementa
 separada de publicación. Consultas sin cambios no generan commits.
 **Evidencia:** docs/bloques/2026-12-09-coordinacion-git.json.
 
+**Revisión aprobada por el usuario 2026-12-11 — nombres de ramas:** usar
+nombres descriptivos sin asistentes, modelos ni marcas de IA. Se renombraron
+21 ramas locales y 13 remotas, conservando sus SHAs y los contenidos de los
+worktrees. Por el comportamiento nativo de GitHub, el usuario autorizó cerrar
+y reemplazar los PR #1–#3: sus equivalentes son #14–#16, todos en borrador
+y con los mismos commits. Las conversaciones/revisiones originales quedan
+en los PR cerrados. Se trasladó únicamente el destino del ruleset
+`pallet-control-stack-ci` a `release/migration-preflight-plan`, conservando
+reglas, checks y bloqueo de force-push/borrado. Sin merge ni deploy.
+**Trade-off aceptado:** cambian números/URLs de los PR abiertos; se conserva
+la historia en los originales y se enlaza desde sus reemplazos. La norma
+persistente está en AGENTS, la skill y el contrato; no se reescribe evidencia
+histórica para eliminar los nombres anteriores.
+
 ---
 
 ## D-035 — Sesión resiliente ante fallos transitorios de `/auth/me` (H-056)

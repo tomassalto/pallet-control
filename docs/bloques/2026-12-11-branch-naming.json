@@ -1,0 +1,184 @@
+{
+  "id": "2026-12-11-branch-naming",
+  "objetivo": "Aplicar la preferencia explícita del usuario: nombres de ramas descriptivos sin referencias a asistentes, agentes o modelos, para ramas futuras y existentes.",
+  "alcance": "21 ramas locales y 13 remotas renombradas; mismos commits y trabajo pendiente preservado. Usuario autorizó reemplazo de PR #1–#3 y traslado únicamente del destino del ruleset manteniendo todas sus reglas. Regla permanente en AGENTS/skill/contrato y revisión D-034. Incluye actualización de nombres y pila en PLAN, RUNBOOK y EJECUCION; sin implementación de producto, merge ni deploy. La publicación documental de release ya está autorizada y conserva la base 24f85c0.",
+  "base_sha": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+  "inicio": "2026-12-11T04:42:12-03:00",
+  "cierre": "2026-12-11T04:44:52-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "AGENTS.md",
+    ".agents/skills/pallet-bloques/SKILL.md",
+    "docs/CONTRATO-BLOQUES.md",
+    "DECISIONES.md",
+    "PLAN.md",
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "RUNBOOK-MIGRACION-PRODUCCION.md",
+    "docs/bloques/2026-12-11-release-readiness-integration.json",
+    "docs/bloques/2026-12-11-branch-naming.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Ruleset mantiene mismas reglas y cuatro checks, destino renombrado sin reducir cobertura durante el cambio.",
+      "evidencia": "EJECUCION.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Verificación de todos los SHAs de ramas, contenidos de worktrees y ausencia de nombres de agentes en refs activas.",
+      "evidencia": "docs/bloques/2026-12-11-branch-naming.json"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Gates de coherencia para cambios normativos/documentales; CI del nuevo commit de release se verifica tras publicación.",
+      "evidencia": "PLAN.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Nombres actuales, pila #14–#16, publicación autorizada con rama descriptiva."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Autorización, ejecución, preservación y límites del renombrado."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-031 actualiza sólo el nombre del destino protegido; mismos checks y límites."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "Revisión D-034 aprobada por el usuario y trade-off de reemplazar números de PR conservando historia."
+    }
+  },
+  "checks": [
+    {
+      "comando": "Inventario git for-each-ref y GitHub branches/pulls/rulesets",
+      "resultado": "ok",
+      "detalle": "73 ramas locales y 62 remotas al inicio; afectadas 21 locales y 13 remotas. Tres PR abiertos identificados antes de mutar."
+    },
+    {
+      "comando": "git branch -m y comparación de cada SHA y contenido de worktrees",
+      "resultado": "ok",
+      "detalle": "21 renombres; todos los SHAs locales y contenidos de worktrees preservados, incluidos diffs y archivos nuevos."
+    },
+    {
+      "comando": "POST branches/{branch}/rename y verificación del SHA remoto",
+      "resultado": "ok",
+      "detalle": "13 renombres nativos con los mismos SHAs; master intacto y mismo total de ramas."
+    },
+    {
+      "comando": "GET/PUT rulesets/28945404 y comparación de reglas",
+      "resultado": "ok",
+      "detalle": "Mismas reglas, enforcement, bypass y checks; protección temporal de ambos nombres y destino final release/migration-preflight-plan."
+    },
+    {
+      "comando": "Recrear PRs #1–#3 como borradores #14–#16",
+      "resultado": "ok",
+      "detalle": "Mismos head/base commits y títulos; originales cerrados sin merge y su historia preservada."
+    },
+    {
+      "comando": "git fetch --prune y actualización de upstreams",
+      "resultado": "ok",
+      "detalle": "13 upstreams actualizados; ningún nombre de agente queda en refs locales o origin. No se avanzaron ramas locales para igualarlas al remoto."
+    },
+    {
+      "comando": "PHPUnit/frontend/build",
+      "resultado": "no_aplica",
+      "detalle": "Sólo nombres y documentación; los commits de producto no cambian. El nuevo commit documental tendrá sus propios checks remotos.",
+      "riesgo": "No acredita release ni recuperación productiva.",
+      "responsable": "Codex verifica CI del nuevo HEAD publicado",
+      "vencimiento": "Antes de cualquier merge de la publicación documental"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tras cambios de norma y nombres."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK, referencias y cobertura documental del diff completo."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/bloques/2026-12-11-branch-naming.json",
+      "origen": "Verificación propia de Git/REST y autorización del usuario; detalle completo saneado fuera del checkout en .worktrees/branch-naming",
+      "alcance": "Mapeo completo de nombres y reemplazos de PR; no contiene secretos."
+    }
+  ],
+  "mapeo": {
+    "codex/carbon-security-fix": "security/carbon-security-fix",
+    "codex/commonmark-security-fix": "security/commonmark-security-fix",
+    "codex/evidencia-preflight-persistente": "docs/evidencia-preflight-persistente",
+    "codex/frontend-dependency-security": "security/frontend-dependency-security",
+    "codex/git-coordination-contract": "docs/git-coordination-contract",
+    "codex/h020-customer-validation": "refactor/h020-customer-validation",
+    "codex/h038-runtime-path-review": "docs/h038-runtime-path-review",
+    "codex/h049-validation-language-design": "docs/h049-validation-language-design",
+    "codex/h053-finalize-feedback": "fix/h053-finalize-feedback",
+    "codex/h056-session-integration": "fix/h056-session-integration",
+    "codex/h056-session-resilience": "fix/h056-session-resilience",
+    "codex/migration-preflight-plan": "release/migration-preflight-plan",
+    "codex/ocr-recovery-design": "docs/ocr-recovery-design",
+    "codex/project-context-guardrails": "docs/project-context-guardrails",
+    "codex/release-readiness-integration": "docs/release-readiness-integration",
+    "codex/release-readiness-review": "docs/release-readiness-review",
+    "codex/staging-operational-evidence": "docs/staging-operational-evidence",
+    "codex/telegram-log-redaction": "security/telegram-log-redaction",
+    "codex/test-gate-fallo-intencional": "test/gate-fallo-intencional",
+    "codex/test-proteccion-fallo": "test/proteccion-fallo",
+    "hardening/devin-review-fixes": "hardening/review-fixes"
+  },
+  "prs_reemplazados": [
+    {
+      "old": 1,
+      "new": 14,
+      "url": "https://github.com/tomassalto/pallet-control/pull/14",
+      "head": "docs/staging-operational-evidence",
+      "head_sha": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "base": "hardening/remove-dead-email-verification",
+      "base_sha": "9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9",
+      "draft": true
+    },
+    {
+      "old": 2,
+      "new": 15,
+      "url": "https://github.com/tomassalto/pallet-control/pull/15",
+      "head": "security/frontend-dependency-security",
+      "head_sha": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "base": "docs/staging-operational-evidence",
+      "base_sha": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "draft": true
+    },
+    {
+      "old": 3,
+      "new": 16,
+      "url": "https://github.com/tomassalto/pallet-control/pull/16",
+      "head": "release/migration-preflight-plan",
+      "head_sha": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "base": "security/frontend-dependency-security",
+      "base_sha": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "draft": true
+    }
+  ],
+  "ruleset": {
+    "id": 28945404,
+    "name": "pallet-control-stack-ci",
+    "destino": "refs/heads/release/migration-preflight-plan",
+    "mismas_reglas": true
+  },
+  "siguiente_paso": "Publicar la integración documental ya autorizada mediante docs/release-readiness-integration contra release/migration-preflight-plan y verificar cuatro checks y probe del nuevo SHA. Mantener todos los PR nuevos en borrador. Sin merge, propagación de pila ni deploy.",
+  "ci_de_pila_recreada": {
+    "PR14": "ci falla en Security audit (composer audit), container-security y postgres-concurrency pasan; SHA 3de6e2e sin cambios",
+    "PR15": "ci falla en Security audit (composer audit), container-security y postgres-concurrency pasan; SHA e06dda6 sin cambios",
+    "PR16": "Backend CI y Project consistency success sobre 24f85c0",
+    "limite": "Los PR14/15 conservan dependencias anteriores a los parches de la candidata. El renombrado no modifica código ni autoriza propagar la pila para corregirlos."
+  }
+}

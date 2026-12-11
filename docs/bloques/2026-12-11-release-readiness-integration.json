@@ -1,0 +1,134 @@
+{
+  "id": "2026-12-11-release-readiness-integration",
+  "objetivo": "Integrar la entrega documental revisada de preparación de release sobre la candidata vigente, sin repetir análisis terminado ni ejecutar operaciones productivas. Incluye la nueva preferencia de nombres y conserva la trazabilidad del renombrado autorizado en su registro separado.",
+  "alcance": "Sólo documentación: traslado del runbook, registro original y evidencia de PR #11, reconciliación selectiva de PLAN/AUDITORIA/EJECUCION, captura de PR #13 y este registro. Worktree original de Devin intacto. No cambios de código, esquema, workflows, dependencias, tools/backup-produccion, PR #1–#3, master o protecciones. Custodia pausada. Sin acceso productivo ni ventana, backup/restore, migración o deploy. Consultadas docs públicas de Render, no dashboard de cuenta.",
+  "base_sha": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+  "inicio": "2026-12-11T04:25:59-03:00",
+  "cierre": "2026-12-11T04:42:12-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "PLAN.md",
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "RUNBOOK-MIGRACION-PRODUCCION.md",
+    "docs/bloques/2026-12-10-release-readiness-review.json",
+    "docs/bloques/2026-12-11-release-readiness-integration.json",
+    "docs/evidencia/2026-12-10-pr11-merge-codex.json",
+    "docs/evidencia/2026-12-11-pr13-integracion-codex.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Cuatro checks y probe del merge PR #13 diferenciados de futuros SHAs; protección limitada a candidata.",
+      "evidencia": "docs/evidencia/2026-12-11-pr13-integracion-codex.json"
+    },
+    {
+      "id": "DO-RELEASE",
+      "aplicacion": "Orden de integración propuesto sin autorización, secuencia de ventana y límites de rollback con entrypoint antiguo.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "DO-DR",
+      "aplicacion": "Ensayo del procedimiento separado del artefacto concreto de recuperación; RPO/RTO, retención y custodia no inventados.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "BE-DATA",
+      "aplicacion": "Lectura y diff de migraciones y runtime sin cambios desde 6e2c126; no se ejecuta migración.",
+      "evidencia": "RUNBOOK-MIGRACION-PRODUCCION.md"
+    },
+    {
+      "id": "SEC-SECRET",
+      "aplicacion": "Sin lectura de secretos; capturas saneadas y paquete importado intacto; custodia pausada.",
+      "evidencia": "PLAN.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Verificación mecánica documental y revisión semántica; no acredita operación productiva.",
+      "evidencia": "EJECUCION.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Candidata 24f85c0 y PR #13 integrados; siguiente paso documental, prioridades recuperables sin autorización operativa."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-031 conserva resolución y se actualiza caveat del gate D-034; H-029, H-038 y H-062 siguen abiertos."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Importación histórica de la entrega original y entrada de integración sobre la base nueva."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Sin nuevo trade-off adoptado. D-035 aprobada preservada; ruta de release, escritores y parámetros de ventana pendientes."
+    }
+  },
+  "checks": [
+    {
+      "comando": "git diff 6e2c126..24f85c0 -- Dockerfile docker-entrypoint.sh supervisord.conf routes/console.php routes/web.php config/queue.php database/migrations",
+      "resultado": "ok",
+      "detalle": "Diff vacío para las rutas reales de backend y runtime: se conservan los hechos del informe original."
+    },
+    {
+      "comando": "SHA-256 de evidencias PR #11 y PR #13",
+      "resultado": "ok",
+      "detalle": "Copias verbatim; hashes 3a6e9da4…510b y abe59c38…eaba verificados antes de uso."
+    },
+    {
+      "comando": "Consulta docs públicas de Render: docker, deploys y health-checks",
+      "resultado": "ok",
+      "detalle": "Dockerfile o imagen preconstruida, health checks TCP/HTTP y secuencia genérica de deploy documentados; no se infiere configuración de cuenta."
+    },
+    {
+      "comando": "PHPUnit/frontend/build local",
+      "resultado": "no_aplica",
+      "detalle": "Diff exclusivamente documental. No se modifican componentes ni ejecutables; checks del futuro HEAD se verifican tras publicación.",
+      "riesgo": "El documento no acredita runtime ni recuperación productiva por sí solo.",
+      "responsable": "Codex verifica CI del futuro PR y el usuario autoriza operación por alcance",
+      "vencimiento": "Antes de merge de este bloque y antes de cualquier release, respectivamente"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato documental."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK, referencias y cobertura de los ocho archivos; pin del paquete importado intacto."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/bloques/2026-12-10-release-readiness-review.json",
+      "origen": "Entrega histórica de Devin, copiada sin modificar",
+      "alcance": "Revisión original y correcciones sobre 6e2c126; no acredita acciones futuras."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "docs/evidencia/2026-12-10-pr11-merge-codex.json",
+      "sha256": "3a6e9da4dd29e645424718775bb80b9f42f1adf72e49b777837a2beef9cf510b",
+      "origen": "Captura Codex original importada por Devin; copia verbatim",
+      "alcance": "PR #11 en 6e2c126 con cuatro checks y probe 8/8, evidencia histórica."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "docs/evidencia/2026-12-11-pr13-integracion-codex.json",
+      "sha256": "abe59c380d8799f6e9f339349eb5f19c620f41fc7a3ac0c72ea1f25450b8eaba",
+      "origen": "Codex: .worktrees/revision-merge-pr13/RESULTADO.json, copia verbatim",
+      "alcance": "PR #13 mergeado en 24f85c0, cuatro checks y probe 8/8, PR #1–#3 sin editar y master intacto; sin deploy."
+    }
+  ],
+  "siguiente_paso": "Publicación documental autorizada por el usuario, con nombres descriptivos actualizados y regla permanente en el registro de nomenclatura. Rama docs/release-readiness-integration, base 24f85c0; mensaje Reconcile release readiness with the current candidate, sin trailers; push origin refs/heads/docs/release-readiness-integration; PR draft contra release/migration-preflight-plan. Verificar cuatro checks y probe del nuevo HEAD tras publicación. Merge, ruta de pila, ventana y deploy requieren autorización independiente. Custodia pausada; las otras cuatro entregas no se incorporan."
+}

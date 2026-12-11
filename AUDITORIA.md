@@ -1202,7 +1202,7 @@ Severidad:   🟠 alto · Categoría: calidad / proceso
 Ubicación:   sin .github/workflows propio del proyecto
 Referencia:  `DO-CI`, `QA-GATE`
 ```
-**Estado:** ✅ implementado en `e431642`; runs posteriores registrados en EJECUCION acreditan el CI existente (incluido 47428636508 sobre 88d7136 según la entrega previa). La espera del primer run quedó superada. El nuevo gate de continuidad D-034 aún requiere validación remota y protección efectiva.
+**Estado:** ✅ implementado en `e431642`; runs posteriores registrados en EJECUCION acreditan el CI existente (incluido 47428636508 sobre 88d7136 según la entrega previa). La espera del primer run quedó superada. El gate D-034 (`project-consistency`) tiene verde remoto acreditado en PR #11 (`6e2c126`) y PR #13 (`24f85c0`), según las capturas externas versionadas. La protección efectiva sigue limitada a la candidata, renombrada `release/migration-preflight-plan` el 2026-12-11 (ruleset `pallet-control-stack-ci`, mismas reglas); no cubre `master` ni se amplía por este documento.
 
 #### H-032 — `pallet-frontend/.env` trackeado en git
 ```

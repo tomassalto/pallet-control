@@ -1,8 +1,8 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-07
+**Última actualización:** 2026-12-11
 **Entrada obligatoria:** `ROUTER.md`
-**Último bloque:** [continuidad D-034](docs/bloques/2026-12-07-contexto-continuidad.json).
+**Último bloque:** [integración de preparación de release](docs/bloques/2026-12-11-release-readiness-integration.json).
 Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -1837,3 +1837,136 @@ acordado: Preserve keyboard focus during session retries, sin trailers.
 Conservar borrador y base; comprobar cuatro checks y probe del nuevo SHA.
 Sin merge ni deploy. Resultados remotos se entregarán como evidencia de
 publicación, sin crear otro commit para registrar su propio CI.
+
+
+## 2026-12-10 — Revisión de preparación de release y reconciliación del runbook (D-034)
+
+**Pedido:** bloque `release-readiness-review` — reconciliar el
+roadmap/runbook con la candidata real y dejar preparada una publicación
+controlada. Trabajo documental y de inspección local; NO ejecutar la
+ventana; sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(`codex/migration-preflight-plan`, merge del PR #11); rama local nueva
+`codex/release-readiness-review` en worktree propio, creada por Devin con
+nombre y base indicados en el prompt; `git fetch` ejecutado, base y
+cambios ajenos preservados, sin reset/rebase/force.
+**Evidencia externa:** `RESULTADO.json` de Codex (observado_utc
+2026-12-10 21:20:04 UTC), SHA-256
+`3a6e9da4dd29e645424718775bb80b9f42f1adf72e49b777837a2beef9cf510b`
+verificado antes de usarla; copia verbatim versionada en
+[docs/evidencia/2026-12-10-pr11-merge-codex.json](docs/evidencia/2026-12-10-pr11-merge-codex.json)
+(mismo hash). Acredita el merge del PR #11 en `6e2c126`, los cuatro checks
+en verde y el probe 8/8 dentro de la imagen; no es ejecución propia.
+**Verificación local del candidato (lectura, sin servicios):**
+`Dockerfile` en la raíz (multi-stage, digests, `USER www-data`,
+`HEALTHCHECK /ready`); `docker-entrypoint.sh` con `migrate --force` en
+cada arranque, `storage:link` e `IMPORT_BULTO` opcional;
+`supervisord.conf` con `web`/`worker` (`queue:work` sin `--force`)/
+`file-cleanup --watch`; `routes/console.php` sin scheduler;
+`pallet:archive` sólo lectura (D-028); `/ready` = `select 1` → 200/503;
+`QUEUE_CONNECTION` default `database`; 39 archivos de migración (31
+históricas + 8 candidatas `2026_10_29`–`2026_10_31`, todas con `down()`);
+`git diff e06dda6..6e2c126 -- database/migrations` vacío; las migraciones
+históricas difieren de `e9af8ab` sólo en formato Pint.
+**Cambios documentales:** PLAN estado actual reconciliado (candidata
+`6e2c126`, probe publicado vía PR #11 y ejecutado en imagen, custodia
+KeePassXC elegida pero bóveda/recuperación no acreditadas y trabajo
+pausado por el usuario, casillas H-031/automatización actualizadas);
+RUNBOOK §1–§8 reconciliado (cuatro checks vigentes con distinción
+histórico/candidato/producción, orden de ventana con comprobación de
+recuperación explícita, límites concretos del rollback —volver a imagen
+anterior no revierte esquema, datos ni efectos externos—, clasificación
+preparación local / lectura remota / operaciones productivas y criterios
+go/no-go visibles); AUDITORIA H-031 con caveat actualizado por la nueva
+evidencia remota; DECISIONES sin cambios (no_aplica). `tools/backup-produccion`
+intacto con su pin; sin tocar código, workflows, master ni PRs #1–#3.
+**Límites declarados:** sin acceso a DB/R2/Render/Drive, sin backups ni
+restores, sin arranque del entrypoint productivo, sin lectura de `.env` ni
+datos sensibles; RPO/RTO, retención, ventana y responsables siguen sin
+definir; H-029/H-038/H-054–H-056 y GAP-RETENTION abiertos; las entregas
+paralelas H-056/OCR no se incorporaron.
+**Estado:** verificado localmente (gates documentales); entrega sin
+commit/push/PR/merge/deploy. Ver
+[registro](docs/bloques/2026-12-10-release-readiness-review.json).
+
+## 2026-12-11 — Continuación release-readiness-review: correcciones de revisión Codex (D-034)
+
+**Pedido:** aplicar tres correcciones documentales de la revisión de
+Codex sobre el runbook reconciliado; sólo documentación, sin commit ni
+operaciones remotas/productivas.
+**Correcciones aplicadas:** (1) RUNBOOK §2 — el orden de propagación de
+la candidata hacia `hardening/remove-dead-email-verification` es **PR
+#3 → #2 → #1** por la pila existente, con re-verificación de los cuatro
+checks sobre el SHA resultante de cada etapa; declarado como propuesta
+pendiente de autorización, sin ejecutar merges ni modificar PRs. (2)
+RUNBOOK §1/§7 — diff verificado `e9af8ab`→`6e2c126` por `git show`:
+el entrypoint desplegado conserva `RESET_ON_STARTUP=true` →
+`app:reset --confirm` (borrado) e `IMPORT_BULTO=true` →
+`app:import-bulto`, la imagen vieja corre sin `USER www-data` ni
+`HEALTHCHECK` y con un supervisord de dos programas sin `file-cleanup`;
+agregada la lectura de ambas variables del servicio como precondición
+obligatoria antes de cualquier rollback (la confirmación del usuario no
+es inspección de la configuración vigente). (3) RUNBOOK §5 paso 3 —
+separado el ensayo previo del procedimiento de restauración de la
+verificación del artefacto concreto elegido como punto de recuperación,
+con snapshot/run y punto de recuperación identificados; cualquier
+alternativa sujeta a RPO aprobado y evidencia específica. Criterio
+go/no-go de §8 ajustado en consecuencia.
+**Estado:** gates de coherencia y `git diff --check` re-ejecutados;
+entrega sin commit. Ver
+[registro](docs/bloques/2026-12-10-release-readiness-review.json).
+
+
+## 2026-12-11 — Integración preparada del runbook sobre la candidata vigente
+
+Codex trasladó la entrega documental revisada de Devin a un worktree separado,
+`codex/release-readiness-integration`, base `24f85c0`. El worktree original y
+sus registros quedan intactos. PLAN/AUDITORIA/EJECUCION se reconcilian por
+impacto, conservando CommonMark, H-056 y H-062. No hay cambios de código,
+esquema, workflows, dependencias ni al paquete pinneado de backup.
+Se verificaron hashes de las capturas PR #11 y PR #13; el diff de runtime y
+migraciones desde 6e2c126 está vacío. El runbook conserva las distinciones
+del artefacto viejo, exige un punto de retorno concreto verificable y mantiene
+PR #3 → #2 → #1 como propuesta sin autorización. Se precisa el origen de la
+imagen en Render (Dockerfile o imagen preconstruida), sin asumir un selector
+Nixpacks ni cerrar H-038; se citan docs públicas oficiales. La configuración
+productiva sigue sin inspección. No hay custodia recuperable, backup real,
+restauración productiva, ventana ni release acreditados; custodia pausada.
+Validación y límites en
+[registro](docs/bloques/2026-12-11-release-readiness-integration.json).
+Sin commit, push, PR, merge, deploy ni operaciones productivas de este bloque.
+
+Gates propios: coherencia 11/11, verificador contra 24f85c0 y diff check
+OK. Se comprobó además que e06dda6..24f85c0 no cambia migraciones.
+El inventario de ocho archivos es exclusivamente documental; DECISIONES
+y el paquete tools/backup-produccion no se modifican. Se retiró de la
+prioridad inmediata la integración de D-034, ya acreditada. La publicación
+de esta integración requiere aprobación; no autoriza la ventana.
+
+
+## 2026-12-11 — Nombres descriptivos y renombrado autorizado de ramas
+
+El usuario rechazó nombres de agentes/IA en ramas nuevas y existentes. Se
+renombraron 21 ramas locales y 13 remotas por la API nativa de GitHub, sin
+reescribir commits, sin borrar ramas de trabajo y sin modificar sus contenidos.
+Los SHAs locales divergentes de sus remotos se conservaron. Se actualizaron
+los upstreams y se verificó que no quedan nombres de agentes en refs locales
+ni remotas. Master sigue en e9af8ab. El usuario autorizó expresamente el
+impacto de las tres ramas de la pila y el cambio de destino del ruleset:
+#1→#14, #2→#15, #3→#16, reemplazos draft con los mismos commits.
+La protección cubrió ambos nombres durante el cambio y queda sobre
+release/migration-preflight-plan, con reglas y cuatro checks idénticos.
+La regla permanente se agrega a AGENTS, la skill, el contrato y D-034; el
+AGENTS del checkout principal conserva el cambio preexistente y suma sólo
+la preferencia de nombres. Los registros históricos y las capturas se
+conservan con los nombres originales. La publicación de preparación de
+release, ya autorizada, usa docs/release-readiness-integration contra la
+candidata renombrada. Sin merge ni deploy.
+[Registro de nomenclatura](docs/bloques/2026-12-11-branch-naming.json).
+
+CI relanzado por la recreación de PRs: #14 y #15 fallan en composer audit
+sobre sus SHAs conservados (dependencias anteriores a los parches de la
+candidata); container-security y PostgreSQL pasan. #16 registra Backend CI
+y Project consistency success en 24f85c0. No se declara verde toda la pila
+ni se propagan cambios sin autorización. La nueva publicación documental
+se verificará sobre su propio SHA. Coherencia local 11/11 y verificador OK.
