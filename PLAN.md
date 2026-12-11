@@ -4,18 +4,30 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-10 · PR #10 y PR #8 integrados en la candidata
-`codex/migration-preflight-plan`; probe de transporte Guzzle en imagen (D-034).
-**Trabajo actual:** la candidata `597be4922c34743c003eb2153bb53b3ddf631a4b`
-contiene el parche de Carbon (`4a43573`), el saneamiento de logs de Telegram
-(PR #9, `bd43c901`) y el cambio mínimo Laravel/Guzzle (PR #10, `6b52aea`
-publicado por Codex); PR #8 integró esa cadena sobre
-`codex/migration-preflight-plan` (`04d442e`). Evidencia externa de Codex:
-ambos merges con los cuatro checks en verde sobre sus SHAs
+**Actualización:** 2026-12-11 · PR #11 integró el probe de transporte
+Guzzle; bloque `commonmark-security-fix` sobre la base `6e2c126` (D-034).
+**Trabajo actual:** la base `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(merge del PR #11: probe de transporte `3d37450` sobre la candidata
+`597be49`) contiene el parche de Carbon (`4a43573`), el saneamiento de
+logs de Telegram (PR #9, `bd43c901`), el cambio mínimo Laravel/Guzzle
+(PR #10, `6b52aea` publicado por Codex), la integración de PR #8 y el
+probe `tools/guzzle-transport-probe/`. Sobre esa base, el bloque
+`commonmark-security-fix` corrigió las tres advisories de
+`league/commonmark` 2.10.4 (PKSA-2bmm-q557-5vc9/GHSA-jj45-w5cj-2hc8 media,
+PKSA-m1cp-gj4q-vmzp/GHSA-h4px-59g8-q37c baja, PKSA-r8hh-2rbv-9n38/
+GHSA-8q9g-2c37-97xp media) con el cambio mínimo del lock —0 installs,
+1 update, 0 removals, `composer.json` intacto— a 2.10.9, versión que
+cubre el advisory más restrictivo (`<=2.10.8` → parche 2.10.9).
+Alcanzabilidad por lectura: sin consumidor de la librería en `app/`,
+correos ni notificaciones; los `parse_mode` de Telegram/WhatsApp son de
+la Bot API. `composer audit`/`--locked` en 0, instalación limpia desde
+lock, Pint, PHPStan, suite backend (494 passed/2 skipped), frontend
+lint/test/build/verify-sw y audits npm en verde localmente; H-061
+registrado. Entrega sin commit; CI remoto, merge y deploy pendientes.
+Evidencia externa de Codex del 2026-12-10: ambos merges con los cuatro
+checks en verde sobre sus SHAs
 ([captura](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json),
-SHA-256 `cc85833b…5841`); master no se tocó y no hubo deploy. La rama local
-`codex/carbon-security-fix` quedó sincronizada por fast-forward a
-`597be49` en este worktree. Sobre esa base, el bloque
+SHA-256 `cc85833b…5841`); master no se tocó y no hubo deploy. La preparación inicial del probe partió de `597be49`; el bloque
 `candidate-transport-check` agregó
 `tools/guzzle-transport-probe/` (fixture HTTP loopback + escenarios de
 requests sucesivas, upload, fallo de transporte y recuperación en los
@@ -29,11 +41,12 @@ centinela S6 reconocido con callback ejecutado y excepción de transporte
 real validada en S4/S5 sin fijar errno; controles negativos
 reproducibles en verde (cURL deshabilitado y excepción ajena → exit 1).
 Probe local: 8/8 escenarios en verde con PHP 8.4.27, libcurl 8.23.0 y
-Guzzle 7.17.4; la ejecución dentro de la imagen queda pendiente del CI
-remoto del nuevo HEAD. Entrega sin commit; merge y deploy pendientes.
-PR #7 integrado en la rama de referencia `codex/migration-preflight-plan`;
-PR #3 sigue draft con HEAD `597be49` tras el merge de PR #8, según la
-comprobación remota del 2026-12-10. El probe posterior sigue sin publicar.
+Guzzle 7.17.4. El probe quedó publicado e integrado mediante PR #11
+(6e2c126); el nuevo árbol con CommonMark aún requiere su propio CI remoto,
+incluido el probe dentro de la imagen. No hubo deploy.
+PR #7 está integrado en la candidata, cuya ref remota se confirmó en
+6e2c126 el 2026-12-11. Esa rama alimenta el PR #3; su último estado
+observado era draft.
 La preservación
 histórica quedó documentada en
 [2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
@@ -108,10 +121,10 @@ GHSA-4829 a 12.77.0 quedó verificado (advisory, release notes, Packagist);
 no se saltó a Laravel 13. Ver
 [registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json) y
 [evidencia](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
-**Siguiente paso:** Codex revisa el diff del probe y del paso de CI y
-presenta propuesta concreta de commit/push/PR para aprobación del usuario;
-el job `container-security` del nuevo HEAD debe ejecutar el probe dentro
-de la imagen (pendiente, no reutilizar verde de SHAs anteriores). La
+**Siguiente paso:** Codex presenta la propuesta concreta de commit/push/PR
+del parche CommonMark para aprobación del usuario. Tras su publicación,
+verifica los cuatro checks sobre el nuevo SHA y el probe dentro de la
+imagen; los resultados anteriores no acreditan ese árbol. La
 preparación recuperable del runbook sigue pendiente: resolver custodia de
 claves y luego autorizar por alcance configuración/APP_KEY, destinos
 privados, congelamiento real y backup/restauración. P2 (OCR) y P3 (sesión)
@@ -123,10 +136,13 @@ H-054 a H-056 del relevamiento siguen abiertos; H-053, H-057, H-058 y H-059
 corregidos y verificados, integrados en la candidata `597be49` (PR #8, PR #9
 y PR #10 mergeados; evidencia externa de checks verdes en
 [docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json)),
-sin deploy; la comprobación de transporte Guzzle/libcurl de la imagen quedó
+sin deploy; H-061 corregido y verificado localmente sobre `6e2c126` en
+`codex/commonmark-security-fix`, sin commit ni integración;
+la comprobación de transporte Guzzle/libcurl de la imagen quedó
 cubierta por `tools/guzzle-transport-probe` con verde local tras la
-corrección de aserciones de la revisión de Codex y ejecución en contenedor
-pendiente de CI;
+corrección de aserciones de la revisión de Codex e integración en PR #11
+(6e2c126); la ejecución en imagen del parche CommonMark sigue pendiente
+de su nuevo CI;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.

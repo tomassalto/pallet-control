@@ -1516,19 +1516,70 @@ saneada en `docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json`.
 Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
 publicación en PR #10 siguen pendientes de la revisión de Codex.
 
+#### H-061 — `league/commonmark` 2.10.4 con tres advisories de denegación de servicio
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`league/commonmark` 2.10.4,
+             transitivo de laravel/framework v12.77.0, que requiere ^2.8.1)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      estado comprobado por Codex en el prompt del bloque
+             `commonmark-security-fix` (2026-12-11) sobre la base
+             `6e2c126`; reproducido localmente con `composer audit
+             --locked`
+```
+**Qué está pasando:** `composer audit --locked` reportó 3 advisories sobre
+`league/commonmark` 2.10.4: GHSA-jj45-w5cj-2hc8 / PKSA-2bmm-q557-5vc9
+(media; expresiones regulares ineficientes con DoS especialmente con PCRE
+JIT deshabilitado, afectadas `<=2.10.8`, parche 2.10.9), GHSA-h4px-59g8-q37c
+/ PKSA-m1cp-gj4q-vmzp (baja; `max_delimiters_per_line` subcontaba rachas
+largas de delimitadores, afectadas `>=2.6.0,<2.10.8`, parche 2.10.8) y
+GHSA-8q9g-2c37-97xp / PKSA-r8hh-2rbv-9n38 (media; backtracking excesivo en
+`AttributesExtension`, afectadas `>=2.0.0,<2.10.8`, parche 2.10.8). Las tres
+están verificadas en las páginas oficiales de GitHub Security Advisories;
+la más restrictiva (GHSA-jj45-w5cj-2hc8) declara parche en 2.10.9.
+**Impacto:** las tres son de disponibilidad (complejidad algorítmica sobre
+Markdown no confiable); GHSA-8q9g-2c37-97xp exige además la extensión
+opt-in `AttributesExtension`, que ningún código propio ni configuración de
+Laravel registra. Evaluación de alcanzabilidad por lectura (sin afirmar
+explotación ni exposición productiva): `composer why` muestra que sólo
+`laravel/framework` requiere la librería; en Illuminate sus únicos
+consumidores son `Str::markdown()`/`Stringable::markdown()` y
+`Illuminate\Mail\Markdown` (correos/notificaciones markdown). No hay
+llamadas `Str::markdown()`, `->markdown()`, `->notify()`, `Notification::`
+ni `Mail::` en `app/`; no existen `app/Notifications` ni `app/Mail`; el
+trait `Notifiable` de `User` no es invocado; `MAIL_MAILER=log` y
+`resources/views` sólo contiene `welcome.blade.php`. Los `parse_mode`
+`Markdown` de Telegram/WhatsApp son marcado de la Bot API interpretado del
+lado del proveedor, no de esta librería. Riesgo de presencia en la cadena
+de suministro: se actualiza porque existe versión compatible, como exige
+`DO-SUPPLY`.
+**Estado:** ✅ corregido y verificado localmente sobre la base `6e2c126`,
+rama `codex/commonmark-security-fix`, con cambios sin commit al cierre del
+bloque. `composer update "league/commonmark:2.10.9"` aplicó el cambio
+mínimo —0 installs, 1 update, 0 removals, `composer.json` intacto— a
+2.10.9 (`ab5ff8c8`); `composer audit` y `composer audit --locked` reportan
+0 advisories; instalación limpia desde lock en directorio aislado OK;
+Pint `--test`, PHPStan, suite backend completa (494 passed/2 skipped) y
+audits npm de ambos componentes activos en verde. En Packagist existen
+2.10.10–2.10.12, fuera del cambio mínimo indicado; ninguna advisory
+publicada afecta a 2.10.9. Evidencia saneada en
+`docs/evidencia/2026-12-11-commonmark-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo sigue
+pendiente de la revisión de Codex.
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
 
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
-| Seguridad | 1 | 3 | 8 | 0 | 12 |
+| Seguridad | 1 | 3 | 9 | 0 | 13 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
 | Calidad | 0 | 3 | 12 | 8 | 23 |
-| **Total** | **8** | **12** | **25** | **10** | **55** |
+| **Total** | **8** | **12** | **26** | **10** | **56** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`. H-060 queda reservado por la entrega de clientes.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 
