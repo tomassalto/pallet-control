@@ -141,11 +141,22 @@ versión); suite frontend 99/99, lint, build, verify-sw y audit en verde.
 Adaptación de D-024/D-030 aprobada en D-035 por el usuario el 2026-12-11.
 Commit/push/PR draft autorizados; merge y deploy pendientes. Ver
 [registro](docs/bloques/2026-12-10-h056-session-resilience.json).
-**Siguiente paso:** ejecutar el commit/push/PR draft autorizado del diff preparado en
-`codex/h056-session-integration` sobre `1d19593`. La entrega original de Devin
+El 2026-12-11 Codex publicó el diff como PR #13 draft en `b32247a` sobre
+`1d19593`, con los cuatro checks y el probe 8/8 verificados sobre ese SHA.
+La revisión UI/accesibilidad posterior (harness loopback, evidencia
+externa `h056-ui-review`) confirmó los recorridos y detectó la pérdida de
+foco de «Reintentar»; la corrección acotada (`aria-disabled` + guard)
+queda implementada y verificada localmente sin commit. H-062 registra el
+hallazgo preexistente del drawer móvil, pendiente de bloque separado.
+Publicación del nuevo diff, CI remoto del nuevo HEAD, merge y deploy
+siguen pendientes de Codex.
+Ver [registro UI](docs/bloques/2026-12-11-h056-session-focus.json).
+**Siguiente paso:** ejecutar el commit/push autorizado del diff revisado
+de corrección de foco sobre `codex/h056-session-integration`, actualizar
+el PR #13 manteniéndolo en borrador y verificar
+de los cuatro checks y el probe del nuevo HEAD. La entrega original de Devin
 en `codex/h056-session-resilience` queda intacta; la preparación preserva
-CommonMark 2.10.9 y las evidencias existentes. Los checks y el probe del
-futuro HEAD de H-056 deben comprobarse de nuevo; no se hereda el verde de PR #12.
+CommonMark 2.10.9 y las evidencias existentes.
 Custodia pausada; backup y recuperación productiva siguen pendientes de
 autorización por alcance. OCR (H-054/H-055) conserva su propuesta de diseño
 sin aprobar, sin implementación. Las otras cinco entregas revisadas permanecen
@@ -154,7 +165,10 @@ RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
 H-054/H-055 siguen abiertos; H-056 está corregido y verificado localmente,
-D-035 aprobada y publicación autorizada, CI del nuevo SHA pendiente; H-053, H-057, H-058 y H-059
+D-035 aprobada y publicación autorizada; publicado como PR #13 draft en
+`b32247a` con cuatro checks y probe 8/8 verificados por Codex, corrección
+de foco H-UI-1 pendiente de commit/publicación y H-062 abierto como
+hallazgo separado; H-053, H-057, H-058 y H-059
 corregidos y verificados, integrados en la candidata `597be49` (PR #8, PR #9
 y PR #10 mergeados; evidencia externa de checks verdes en
 [docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json)),

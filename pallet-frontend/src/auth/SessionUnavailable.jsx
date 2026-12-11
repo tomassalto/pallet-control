@@ -26,9 +26,17 @@ export default function SessionUnavailable({ checking = false, onRetry }) {
       <div className="mt-5 flex flex-col items-center gap-3">
         <Button
           text={checking ? "Verificando…" : "Reintentar"}
-          disabled={checking}
-          onClick={onRetry}
-          className="w-full"
+          // H-UI-1: aria-disabled en lugar de disabled — un botón disabled
+          // pierde el foco al activarse por teclado y no lo recupera. Con
+          // aria-disabled sigue enfocable y anunciado; el guard bloquea
+          // reactivaciones mientras la verificación está en vuelo.
+          aria-disabled={checking}
+          onClick={() => {
+            if (!checking) onRetry?.();
+          }}
+          className={
+            checking ? "w-full opacity-60 cursor-not-allowed" : "w-full"
+          }
         />
         <Link
           to="/login"

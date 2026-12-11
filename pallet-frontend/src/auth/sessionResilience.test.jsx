@@ -7,6 +7,7 @@ import { ToastContainer } from "react-toastify";
 import { ThemeProvider } from "../context/ThemeContext";
 import Login from "../pages/Login";
 import RequireAuth from "./RequireAuth";
+import SessionUnavailable from "./SessionUnavailable";
 import { AuthProvider } from "./AuthContext";
 import { useAuth } from "../hooks/useAuth";
 import { createTestQueryClient } from "../test/renderWithClient";
@@ -459,4 +460,97 @@ describe("H-056: errores HTTP fuera de la excepción conservan el cierre previo"
       expect(screen.getByTestId("sonda").textContent).toBe("sin-usuario");
     },
   );
+});
+
+describe("H-056/H-UI-1: Reintentar conserva el foco y un solo envío", () => {
+  // jsdom no reproduce el comportamiento nativo de foco (un <button disabled>
+  // sí pierde el foco en navegadores reales): la comprobación de foco en
+  // navegador queda en la evidencia del harness CDP. Acá se fija el
+  // contrato accesible: sin disabled nativo, aria-disabled refleja el estado
+  // y el guard impide reactivaciones durante la verificación.
+  it("el botón usa aria-disabled (no disabled nativo) y bloquea activación durante checking", async () => {
+    const onRetry = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <MemoryRouter>
+        <SessionUnavailable checking={false} onRetry={onRetry} />
+      </MemoryRouter>,
+    );
+
+    const idle = screen.getByRole("button", { name: "Reintentar" });
+    expect(idle.disabled).toBe(false);
+    expect(idle.getAttribute("aria-disabled")).toBe("false");
+
+    await user.click(idle);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <MemoryRouter>
+        <SessionUnavailable checking={true} onRetry={onRetry} />
+      </MemoryRouter>,
+    );
+
+    const busy = screen.getByRole("button", { name: "Verificando…" });
+    // Sin disabled nativo: el botón sigue enfocable y activable por teclado.
+    expect(busy.disabled).toBe(false);
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+
+    // Click y Enter durante el vuelo no deben re-enviar la verificación.
+    await user.click(busy);
+    await user.keyboard("{Enter}");
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("tras una verificación fallida el botón vuelve a habilitar la activación", async () => {
+    localStorage.setItem("token", "tok-1");
+    let meCalls = 0;
+    const pendientes = [];
+    fetch.mockImplementation((url) => {
+      if (url.includes("/auth/me")) {
+        meCalls += 1;
+        if (meCalls === 1) return json({ message: "Error interno" }, 500);
+        return new Promise((resolve) => pendientes.push(resolve));
+      }
+      return json({ message: "nf" }, 404);
+    });
+
+    const user = userEvent.setup();
+    renderApp();
+
+    await user.click(
+      await screen.findByRole("button", { name: "Reintentar" }),
+    );
+
+    const busy = await screen.findByRole("button", { name: "Verificando…" });
+    expect(busy.disabled).toBe(false);
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+
+    // Activaciones repetidas durante el vuelo: sin solicitudes extra.
+    await user.click(busy);
+    await user.keyboard("{Enter}");
+    expect(meCalls).toBe(2);
+
+    await act(async () => {
+      pendientes[0](respond({ message: "Error interno" }, 500));
+    });
+
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(retry.disabled).toBe(false);
+    expect(retry.getAttribute("aria-disabled")).toBe("false");
+
+    // Nueva falla resuelta: la siguiente activación sí verifica de nuevo.
+    pendientes.length = 0;
+    fetch.mockImplementation((url) => {
+      if (url.includes("/auth/me")) {
+        meCalls += 1;
+        return meCalls <= 2
+          ? json({ message: "Error interno" }, 500)
+          : json({ user: USUARIO });
+      }
+      return json({ message: "nf" }, 404);
+    });
+    await user.click(retry);
+    expect(await screen.findByText("CONTENIDO PROTEGIDO")).toBeTruthy();
+    expect(meCalls).toBe(3);
+  });
 });

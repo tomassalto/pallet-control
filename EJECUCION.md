@@ -1775,3 +1775,65 @@ aprobada y ejecuta la publicación. Se verificarán los cuatro checks y el
 probe del nuevo SHA; esos resultados se entregan como evidencia de publicación
 sin fabricar otro commit para registrar su propio CI. Merge y deploy no
 autorizados; revisión visual/accesibilidad pendiente antes de merge.
+
+## 2026-12-11 — Corrección acotada de H-UI-1 (foco de «Reintentar» en sesión recuperable)
+
+Bloque `h056-session-focus-fix` sobre `b32247a9af8882bad51f3c20012d6578d10277e0`
+(HEAD de `codex/h056-session-integration`, PR #13 draft), en el mismo worktree.
+Devin implementa y documenta **sin commit**; Codex revisa y propone publicación.
+**Problema:** la revisión UI/accesibilidad de H-056 (harness CDP loopback,
+informe externo `h056-ui-review`) documentó que `disabled={checking}` en
+`SessionUnavailable` enviaba el foco a `body` al activar «Reintentar» por
+teclado y no lo recuperaba tras la falla (WCAG 2.4.3/2.4.7, FE-A11Y).
+**Ruta:** FE-SESSION, FE-UI, FE-A11Y, QA-A11Y, QA-CONTRACT; H-056, H-062.
+**Cambios:** sólo `SessionUnavailable.jsx` — el botón pasa a
+`aria-disabled={checking}` (enfocable durante el vuelo) con guard explícita
+en `onClick` que ignora activaciones mientras `checking`, conserva
+«Verificando…» y una apariencia de indisponibilidad (`opacity-60
+cursor-not-allowed`); sin `disabled` nativo no hay pérdida de foco y no se
+fuerza el foco si el usuario navegó voluntariamente al enlace `/login`.
+Sin cambios en `Button` compartido, `AuthContext` ni `SidebarLayout`.
+Regresiones nuevas en `sessionResilience.test.jsx` (26 tests en el archivo,
+101 en la suite): aria-disabled durante el vuelo, guard contra doble
+activación, reactivación tras falla y conservación de foco; jsdom no se
+presenta como reproducción del foco nativo — la prueba de navegador es la
+evidencia.
+**Pruebas:** archivo de regresión 26/26; suite frontend completa 13
+archivos 101/101; `npm run lint`, `npm run build`, `verify-sw` y
+`npm audit --audit-level=moderate` (0 vulns) en verde. Harness existente
+(únicamente loopback, API ficticia) con resultados nuevos separados
+(`results-hui1.json`, `shots-hui1/`): 14/14 — foco sobre «Reintentar»
+durante el request y tras la falla, `aria-disabled` sin `disabled`
+nativo, Enter/Espacio repetidos = una sola solicitud, nueva activación
+tras falla permitida, foco voluntario en `/login` no secuestrado, segundo
+vuelo igual, recuperación con `200` válido y cierre con `401` intactos.
+**Documentación:** AUDITORIA (continuación en H-056 y nuevo H-062 por el
+hallazgo preexistente del drawer móvil, fuera del diff), PLAN (estado y
+siguiente paso), este registro y
+[registro](docs/bloques/2026-12-11-h056-session-focus.json). Los registros
+históricos quedan intactos.
+**Estado:** verificado localmente; entrega sin commit/push/PR/merge/deploy.
+PHPUnit y gates backend `no_aplica` (diff sólo frontend).
+**Pendientes:** revisión de Codex del diff, autorización y publicación del
+nuevo commit sobre `codex/h056-session-integration` con actualización del
+PR #13, cuatro checks y probe del nuevo HEAD, CI remoto. H-062 sigue
+abierto como hallazgo preexistente separado; limitaciones declaradas:
+sin lector de pantalla real (Narrator no automatizable, NVDA ausente) y
+zoom 200 % aproximado por viewport equivalente — no se declara
+conformidad completa de accesibilidad.
+
+**Revisión propia de Codex:** diff y seis archivos comprobados, 101/101
+tests, lint, build/PWA, verify-sw, audit (0 vulnerabilidades), coherencia
+11/11 y verificadores contra b32247a y la base del PR (1d19593) OK.
+Hashes del informe y resultados externos verificados; inspeccionadas las
+capturas de request en vuelo y foco en enlace tras falla. Los 14 checks
+de navegador son evidencia de Devin, no ejecución independiente de Codex.
+Se precisa H-062: son paradas de Tab, no activaciones de los controles.
+Sin commit ni publicación de esta corrección; se prepara propuesta.
+
+**Autorización de publicación (2026-12-11T03:52:06-03:00):** el usuario autorizó
+commit, push y actualización de PR #13 sobre esta misma rama. Mensaje
+acordado: Preserve keyboard focus during session retries, sin trailers.
+Conservar borrador y base; comprobar cuatro checks y probe del nuevo SHA.
+Sin merge ni deploy. Resultados remotos se entregarán como evidencia de
+publicación, sin crear otro commit para registrar su propio CI.
