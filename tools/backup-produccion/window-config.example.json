@@ -1,0 +1,17 @@
+{
+  "php_ini": "C:/Users/tomis/Documents/pallet-prod-backup-prep/php-dr.ini",
+  "scripts_dir": "C:/Users/tomis/Documents/pallet-prod-backup-prep/scripts",
+  "work_root": "C:/Users/tomis/Documents/pallet-prod-backup-prep/runs",
+  "key_root": "C:/Users/tomis/Documents/pallet-prod-backup-runs-keys",
+  "db_env_file": "C:/Users/tomis/Documents/pallet-dr-lab.env",
+  "r2_env_file": "C:/Users/tomis/Documents/pallet-prod-r2.env",
+  "pg_bin_dir": "C:/Users/tomis/tools/pgsql17/pgsql/bin",
+  "backend_path": "C:/Users/tomis/.codex/worktrees/documentacion-fundacional/pallet-control/pallet-backend",
+  "bucket": "pallet-control",
+  "freeze_attestation": "C:/Users/tomis/Documents/pallet-prod-backup-prep/freeze-attestation-<runId>.json",
+  "env_export_file": null,
+  "skip_object_backup": false,
+  "skip_bucket_backup": false,
+  "mode": "production",
+  "run_id": null
+}

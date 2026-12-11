@@ -1,7 +1,7 @@
 # Router normativo de Pallet Control
 
 **Entrada obligatoria antes de planear o modificar código.**
-**Última revisión:** 2026-10-29
+**Última revisión:** 2026-12-07
 
 Este archivo selecciona contexto; no contiene teoría. La propiedad, precedencia y protocolo de cambio están en `BIBLIAS-GOBERNANZA.md`.
 
@@ -14,7 +14,13 @@ Este archivo selecciona contexto; no contiene teoría. La propiedad, precedencia
 5. Consultar la rebanada de `PLAN.md`, los H-XXX de `AUDITORIA.md` y D-XXX vigentes.
 6. Definir riesgos, implementación, pruebas y gates desde esas fuentes.
 7. Si falta teoría, detenerse y abrir `GAP-XXX`.
-8. Cerrar con gates y actualización documental.
+8. Cerrar con gates y actualización documental según D-034 y
+   [el contrato de bloques](docs/CONTRATO-BLOQUES.md).
+
+Entrada reproducible: `node tools/contexto-proyecto.mjs`; añadir sólo las normas
+seleccionadas con `--ids ID,ID`. No sustituye elegir todas las rutas aplicables ni
+leer D/H e instrucciones locales pertinentes. PLAN contiene un resumen delimitado
+de estado actual; EJECUCION y el historial se consultan según la tarea.
 
 ## Autoridades
 
@@ -74,6 +80,7 @@ Este archivo selecciona contexto; no contiene teoría. La propiedad, precedencia
 | `.env`, configuración, secretos | `DO-ENV`, `SEC-SECRET` | secret scan, validación y rotación |
 | Dockerfile, imagen, runtime | `DO-CONTAINER`, `DO-SUPPLY`, `SEC-SUPPLY` | build, usuario, scan y persistencia |
 | CI, Actions, branch protection | `DO-CI`, `DO-SUPPLY`, `QA-GATE` | pipeline remoto y bloqueo probado |
+| Instrucciones, skills, continuidad documental | `DO-CI`, `QA-GATE`, `QA-STATIC`, gobierno §9 | apertura selectiva, trazabilidad y control de coherencia D-034 |
 | Dependencias/CVE | `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC` | dry-run, cambio mínimo y todos los gates |
 | Render, VPS, storage, capacidad | `DO-INFRA`, `SEC-DATA`, `DO-DR` | inventario y persistencia probada |
 | Proxy, TLS, headers, CORS | `DO-EDGE`, `SEC-BROWSER` | TLS, headers, origen y cache |
@@ -116,3 +123,6 @@ Aplicar exactamente `BIBLIAS-GOBERNANZA.md §8`: detener, registrar pregunta e i
 - Registrar D-XXX si hubo trade-off.
 - Actualizar `PLAN.md` y `EJECUCION.md`.
 - Confirmar que documentación y código describen el mismo estado.
+- Registrar bloque significativo y siguiente paso según
+  `docs/CONTRATO-BLOQUES.md`; justificar no impacto documental. El check mecánico
+  no demuestra cumplimiento semántico ni concede autorización operativa.

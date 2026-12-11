@@ -1,0 +1,35 @@
+{
+  "registry_version": 1,
+  "authorized_by": "<operador responsable de la ventana>",
+  "authorized_at_utc": "<ISO-8601 del momento de la autorización>",
+  "_comentario": "Copiar a un archivo real (p.ej. restore-targets-<fecha>.json) y autorizar explícitamente cada destino. 'pallet-control' y el bucket origen del respaldo están prohibidos siempre. Staging pallet-control-staging NO está autorizado por defecto: los ensayos acreditaron lectura pública de objetos allí.",
+  "targets": [
+    {
+      "id": "local-private-01",
+      "type": "local",
+      "root": "C:/Users/tomis/Documents/pallet-restore-objects/<runId>",
+      "authorized": true,
+      "isolation_basis": "directorio local privado del operador (ACL usuario-only), fuera del repo, workDir y keyDir; sin exposición de red"
+    },
+    {
+      "id": "r2-aislado-01",
+      "type": "s3",
+      "bucket": "<bucket-privado-aislado-no-autorizado-todavia>",
+      "endpoint_host": "<accountid>.r2.cloudflarestorage.com",
+      "env_file": "C:/Users/tomis/Documents/<env-r2-destino>.env",
+      "authorized": false,
+      "isolation_basis": "PENDIENTE: requiere bucket privado dedicado y autorización expresa del operador; NO usar pallet-control-staging (lectura pública acreditada en ensayos) ni pallet-control (producción)"
+    }
+  ],
+  "database_targets": [
+    {
+      "id": "db-restore-aislada-01",
+      "host": "<host-aislado>",
+      "port": 5432,
+      "database": "<base-vacia-de-ensayo>",
+      "role": "<rol-de-restauracion>",
+      "authorized": true,
+      "isolation_basis": "PENDIENTE: base vacía dedicada en clúster/proyecto aislado (no producción, no el origen del respaldo); coincidencia exacta de host/puerto/base/rol exigida antes de conectar"
+    }
+  ]
+}

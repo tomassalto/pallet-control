@@ -1,0 +1,119 @@
+{
+  "alcance": "Inventario de la evidencia externa referenciada por los registros y documentos operativos vigentes, preservación local de lo disponible en almacenamiento persistente y distinción entre evidencia localizada, documentos versionados y evidencia primaria no localizada. No es backup productivo ni reejecución de ensayos.",
+  "observado_utc": "2026-12-07T22:42:00Z",
+  "observado_buenos_aires": "2026-12-07T19:42:00-03:00",
+  "bloque_base": "ff8beba422234d5c9c04411b74a73d713a51ab43",
+  "destino_persistente": "C:/Users/tomis/Documents/pallet-evidencia-consolidada-20261207/",
+  "manifiesto_local": "MANIFIESTO-SHA256.txt en el destino: 147 entradas <sha256>  <ruta-relativa>, una por archivo copiado",
+  "metodo": "Inventario acotado a rutas registradas en docs/bloques, docs/evidencia, EJECUCION y GUIA/RUNBOOK; sin búsqueda indiscriminada. Copia byte a byte con originales conservados; SHA256 origen/copia recalculado en los 147 archivos (147/147 coincidentes). Escaneo de patrones de credenciales sobre lo copiado sin hallazgos (coincidencias sólo en nombres de columnas/variables de entorno, no secretos). Excluidos .env, runs-keys, runs/ con dump, pgdata y assets de fixtures.",
+  "evidencia_localizada_y_preservada": [
+    {
+      "paquete": "migration-preflight-evidence",
+      "origen": "C:/Users/tomis/pallet-control-migration-preflight-evidence/",
+      "contenido": "Logs crudos de las pasadas de fixtures PG 17.12 (ronda 1 en raíz + r2/ + r3/): environment.txt, preflight_*.log/txt, snapshots y migraciones artisan por escenario",
+      "archivos": 56,
+      "referencia": "GUIA.md §5 y docs/evidencia/2026-12-07-integracion-preflight.json",
+      "verificacion": "147/147 hashes origen=copia en MANIFIESTO-SHA256.txt; r3/pf2_valido-preflight.log sha256 8473690018bba580fd288a8172b3b3740c26fd770172f787f94f9272265681b1 coincide con lo registrado"
+    },
+    {
+      "paquete": "staging-evidence",
+      "origen": "C:/Users/tomis/pallet-control-staging-evidence/",
+      "contenido": "Dos corridas de worker/barrido en staging (2026-12-03-worker-barrido-361b719d y -externaldb-k7m2): INFORME.md, verify/observe JSON, logs de Render y estados de limpieza",
+      "archivos": 46,
+      "referencia": "EJECUCION.md tabla de evidencia (run wbswp-20261203T1724Z-k7m2)",
+      "verificacion": "Hashes registrados en EJECUCION coinciden: INFORME.md 844aaf89…d9b3, verify.json 54840316…358e, observe-final.json 6bec1dfd…4638, cleanup-status-final.txt 62df4dd4…2fc1"
+    },
+    {
+      "paquete": "frontend-security-evidence",
+      "origen": "C:/Users/tomis/pallet-control-frontend-security-evidence/2026-12-03-audit/",
+      "contenido": "npm audit antes/después, dry-run, overrides, logs de ci/install/update/build/lint/test/verify-sw y explain-* del 2026-12-03",
+      "archivos": 28,
+      "referencia": "EJECUCION.md entrada de remediación npm audit",
+      "verificacion": "Copiado íntegro; hashes en MANIFIESTO-SHA256.txt"
+    },
+    {
+      "paquete": "dr-lab-informes",
+      "origen": "C:/Users/tomis/Documents/pallet-dr-lab/ (sólo archivos referenciados)",
+      "contenido": "INFORME-DR-LAB.md + execution-results.json + backup.encrypted.json (ed48088e) e INFORME-DR-JOINT-LAB.md + execution-results.json + laravel-verification.json (fe9ccbf7); recuperaciones R2 y conjunta PG+R2 en staging bucket",
+      "archivos": 6,
+      "referencia": "EJECUCION.md tabla de evidencia",
+      "verificacion": "Los 6 hashes registrados en EJECUCION coinciden byte a byte; pgdata, imágenes webp y resto del laboratorio no se copiaron"
+    },
+    {
+      "paquete": "backup-prep",
+      "origen": "C:/Users/tomis/Documents/pallet-prod-backup-prep/ (sólo referenciados)",
+      "contenido": "MANIFIESTO-SHA256.txt del paquete aprobado + evidence/ (db-path-manifest, db-readonly-inventory, r2-inventory-pallet-control, smoke-pg.log, writers-check-report)",
+      "archivos": 6,
+      "referencia": "docs/bloques/2026-12-07-contexto-continuidad.json (evidencia externa)",
+      "verificacion": "MANIFIESTO sha256 f78b9cecefeed16554facc0b5ad35711ba5722742b18d9c689c88c5eaf0c6195 coincide con el pin del verificador; runs/ y runs-keys/ excluidos (dumps, cifrados y claves)"
+    },
+    {
+      "paquete": "r2-inventory-20261205T002805Z",
+      "origen": "C:/Users/tomis/Documents/pallet-prod-r2-inventory-20261205T002805Z/",
+      "contenido": "Paquete completo del inventario R2: EVIDENCIA-RESUMEN.json, r2-inventory-report.json, db-references-psql.raw.txt, references.sql, r2-readonly-inventory.php",
+      "archivos": 5,
+      "referencia": "docs/bloques/2026-12-07-contexto-continuidad.json y tools/backup-produccion/LEEME.md",
+      "verificacion": "EVIDENCIA-RESUMEN.json sha256 5d90d4e61b0be8948987df022518ff08cfc7ba48b25d275ab8124d4467882ab9 coincide con lo registrado"
+    }
+  ],
+  "documentos_versionados_que_describen_resultados": [
+    "pallet-backend/database/preflight/GUIA.md — §5: cuatro pasadas de fixtures PG 17.12/18.7 y diagnóstico productivo 2026-12-04 LIMPIO puntual",
+    "RUNBOOK-MIGRACION-PRODUCCION.md — ventana y preflight final",
+    "docs/evidencia/2026-12-07-*.json (4 archivos) y docs/bloques/2026-12-07-*.json (4 registros) — evidencia de bloques D-034",
+    "tools/backup-produccion/ — paquete importado con MANIFIESTO-SHA256.txt verificado por el propio verificador",
+    "EJECUCION.md — tabla de evidencia histórica con SHA256 por informe",
+    "AUDITORIA.md / PLAN.md — estado de hallazgos y prioridad"
+  ],
+  "evidencia_primaria_no_localizada": [
+    {
+      "item": "Informe PG 18.7 (cuarta pasada de fixtures)",
+      "ruta_registrada": "C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/",
+      "contenido_perdido": "INFORME-PG18.md sha256 31a9081217cdb625867bbecbc118ba23232f698759fc11d9af3ae58c2930c590 + evidencia cruda + COMANDOS.md",
+      "estado": "directorio existe pero vacío al 2026-12-07 (limpieza de Temp); resultados descritos en GUIA.md §5 versionado",
+      "busqueda": "sólo ubicaciones conocidas; no se encontró en pallet-control-migration-preflight-evidence ni en Documents"
+    },
+    {
+      "item": "Informe diagnóstico productivo 2026-12-04",
+      "ruta_registrada": "C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-prod/",
+      "contenido_perdido": "INFORME-PROD.md sha256 958134aa33240a0c9566157b5bd61b6aa6cb0c985f21da04482d770877a95a3e + logs + COMANDOS.md",
+      "estado": "directorio existe pero vacío al 2026-12-07; resultado descrito en GUIA.md §5 y RUNBOOK",
+      "busqueda": "sólo ubicaciones conocidas"
+    },
+    {
+      "item": "Evidencia migración e9af8ab→9a1dbd9 casos A/B/C",
+      "ruta_registrada": "C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence/",
+      "contenido_perdido": "environment.txt sha256 fefcaaf138c60c85af9aa0e9235091742843840d9671b2368fc3e016b472a7c5; migration-inventory.txt sha256 89454c2620f270acd2943777466a05befe0493722128c57590aa233f53a98300 + salidas",
+      "estado": "directorio no existe al 2026-12-07",
+      "busqueda": "sólo ubicaciones conocidas"
+    },
+    {
+      "item": "Informe backup/restauración PostgreSQL 2026-12-02",
+      "ruta_registrada": "C:/Users/tomis/AppData/Local/Temp/pallet-dr-backup-lab/evidence/",
+      "contenido_perdido": "INFORME-DR-POSTGRESQL-2026-12-02.md sha256 6381a967818b34bbffe84981caf149d743060406f6fea0b90f7115c8a0716e9c; manifiesto sha256 1f22f009f3d1071ff59f444a34bbf906ca11d0848d2b78f3ca4abd7dc1aeed36",
+      "estado": "directorio existe pero vacío al 2026-12-07",
+      "busqueda": "sólo ubicaciones conocidas"
+    },
+    {
+      "item": "Informe recuperación migración parcial caso C",
+      "ruta_registrada": "C:/Users/tomis/AppData/Local/Temp/pallet-recovery-lab/evidence/",
+      "contenido_perdido": "INFORME-RECUPERACION-MIGRACION-PARCIAL-CASO-C.md sha256 5955465c704218f93d6cfded82f1a430944da7a8a0199303bd0698869da87b4a; manifiesto sha256 d468d694fea85957947fe1d9607242428f6d80bcc6064f0f828c56f320984c4b",
+      "estado": "directorio existe pero vacío al 2026-12-07",
+      "busqueda": "sólo ubicaciones conocidas"
+    }
+  ],
+  "evidencia_externa_verificable": "Check runs de GitHub Actions por SHA (ci, postgres-concurrency, container-security, project-consistency) consultables vía API; no son archivos locales.",
+  "excluidos_del_acopio": [
+    "C:/Users/tomis/Documents/pallet-dr-lab.env, pallet-prod-r2.env, pallet-restore-target.env — credenciales",
+    "C:/Users/tomis/Documents/pallet-prod-backup-runs-keys/ — claves de runs",
+    "C:/Users/tomis/Documents/pallet-prod-backup-prep/runs/ — runs de backup incluyendo postgresql-plain.dump",
+    "C:/Users/tomis/Documents/pallet-dr-lab/**/pgdata — clústeres PostgreSQL (datos)",
+    "assets webp de fixtures en pallet-dr-lab — imágenes no referenciadas como evidencia"
+  ],
+  "limites": [
+    "La preservación local no es backup productivo ni recuperación acreditada; los originales quedan en su ubicación.",
+    "Los informes no localizados no se reconstruyen ni se les atribuye hash de transcripción; sus resultados permanecen como descripción versionada con fecha y SHA.",
+    "No se repitieron ensayos, consultas productivas ni conexiones a DB/R2/Render.",
+    "El manifiesto local cubre los 147 archivos copiados; MANIFIESTO-SHA256.txt del paquete backup-prep sigue verificado por el pin del verificador.",
+    "Temp fue limpiado (~2026-12-07 18:49 local): la pérdida de evidencia primaria en Temp es un riesgo ya materializado que este acopio mitiga sólo para lo que sobrevivía fuera de Temp."
+  ]
+}

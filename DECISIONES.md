@@ -689,6 +689,15 @@ El callback registrado en `main.jsx` limpiaba la cache, pero no podía actualiza
 - El cliente ya no navega: `RequireAuth` redirige a `/login` al ver `user = null`, lo que evita navegaciones duplicadas.
 - Un `401` sin token, como el login con contraseña incorrecta, conserva el mensaje del backend y no ejecuta el cierre.
 
+**Revisión aprobada 2026-12-11 — `/auth/me` fallido y `endSession` (H-056)**
+En la implementación aprobada, el disparador «arranque con `/auth/me` fallido» queda acotado: `401`, `403`
+y cualquier otro error HTTP no previsto cierran sesión; sólo los fallos
+transitorios —`5xx` con respuesta, timeout, corte de red sin respuesta y
+`200` con identidad inválida según el contrato— conservan el token y
+muestran un estado recuperable con reintento manual. La autoridad única,
+la limpieza de cache y la protección ante respuestas de un token anterior
+no cambian. Ver D-035 (aprobada por el usuario el 2026-12-11).
+
 **Referencia normativa:** `FE-DATA`, `FE-STATE`, `FE-SESSION`, `SEC-IDENTITY`, `BE-ASYNC`, `QA-RESILIENCE`, `QA-CONTRACT`, `QA-LEVELS`
 
 ---
@@ -905,6 +914,14 @@ La revisión encontró una carrera: la purga era fire-and-forget, así que el mo
 - Las instalaciones que actualizan dejan de depender del JS de la página: `public/sw-cleanup.js` se importa vía `importScripts` de `generateSW` y borra exactamente `api-cache`/`photos-cache` en `activate`, preservando precaches y caches ajenas. `injectManifest` quedó descartado: `importScripts` alcanza y conserva el build mínimo.
 - `verify-sw.mjs` exige ahora el `importScripts` de `sw-cleanup.js` en el artefacto y el archivo con `activate` y ambos nombres.
 
+**Revisión aprobada 2026-12-11 — `/auth/me` fallido transitorio (H-056)**
+En la implementación aprobada, el disparador «`/auth/me` fallido» queda acotado:
+`401`/`403` y el resto de errores HTTP no previstos siguen cerrando sesión;
+sólo los fallos transitorios (`5xx` con respuesta, timeout, corte de red sin
+respuesta y `200` con identidad inválida) conservan token y caches (no hay
+cierre, luego no hay purga). La lista cerrada de caches, la barrera de purga
+y el resto de disparadores no cambian. Ver D-035 (aprobada por el usuario el 2026-12-11).
+
 **Referencia normativa:** `FE-PWA`, `FE-DATA`, `FE-SESSION`, `SEC-DATA`, `SEC-BROWSER`, `SEC-IDENTITY`, `DO-EDGE`, `QA-SEC`, `QA-COMPAT`, `QA-GATE`
 
 ---
@@ -992,3 +1009,172 @@ Las 5 rutas de fotos/anotaciones que reciben `{base}`/`{photo}` como escalares y
 Los 2 DELETE de `/admin/storage/{pallets,orders}/{id}` eran la última forma de defecto de H-050: declaraban `int $id` y un segmento no numérico producía `TypeError` de coerción PHP → `500` en ambos motores. Adoptaron el mismo mecanismo sin trade-off nuevo: la firma quedó escalar y `Pallet::normalizeRouteId()`/`Order::normalizeRouteId()` normalizan dentro de la acción, en el punto de la consulta — después de `auth:sanctum` → `user.active` → `admin`, así que `401`/`403` siempre ganan al segmento—, y el `null` produce el mismo `404` que un id inexistente sin consultar la tabla. Contrato y precedencias en `AdminStorageIdContractTest` (SQLite + espejo `postgres`). Con esta rebanada el inventario de bindings/parámetros bigint de H-050 queda cubierto; H-052 permanece como hallazgo separado.
 
 **Referencia normativa:** `BE-API`, `BE-DATA`, `BE-ERR`, `SEC-INPUT`, `QA-CONTRACT`, `H-050`, `AUDITORIA.md`
+
+---
+
+## D-034 — Continuidad entre sesiones y cierre verificable por bloque
+
+**Fecha:** 2026-12-07
+**Estado:** vigente para el trabajo en ramas que incorporen este contrato;
+contrato y gate incorporados en la candidata, con protección acreditada en los
+registros del stack. La revisión de responsabilidades Git del 2026-12-09 queda
+preparada localmente hasta su publicación autorizada.
+**Autorización:** usuario: «ok entonces configuremoslo asi».
+
+**Contexto:** sesiones nuevas, informes externos y planes superpuestos dificultan
+reconstruir qué se implementó, verificó o desplegó. Leer todas las biblias en cada
+prompt consume contexto y no demuestra aplicación.
+
+**Opciones:** cargar todo siempre (alto coste y ruido), confiar en resúmenes del
+chat (no persistentes), o instrucciones cortas + selección por router + evidencia
+estructurada y checks. Se elige la tercera, aplicando DO-CI, QA-GATE, QA-STATIC y
+el gobierno existente; no se introduce teoría técnica nueva.
+
+**Decisión:** AGENTS exige apertura/cierre y lectura de la skill versionada
+pallet-bloques; contexto-proyecto carga identidad, router, estado actual de PLAN y
+normas seleccionadas. PLAN es el único estado/prioridad, ROADMAP un índice;
+se conserva el roadmap anterior y el encabezado histórico de PLAN. EJECUCION
+resume sesiones y enlaza JSON por bloque con hora real, normas/evidencia, checks,
+impacto documental y continuidad. No se actualizan documentos sin impacto sólo
+para cumplir una lista. Consultas informales no generan registros.
+
+Se versiona el código reutilizable del paquete de backup aprobado, byte a byte,
+con manifiesto y límites; datos, claves, exports y runs permanecen fuera de Git.
+No se ejecutan operaciones productivas por disponer del código. Conservar el pin
+de proveniencia; cambios futuros requieren revisión y nueva evidencia.
+
+**Gate:** workflow Project consistency sólo en pull_request, tests de casos
+negativos y cobertura del diff por registros de cierre. Exige base de PR válida
+y nunca reduce el control a estructura; el mismo día se reservó el check a PR
+para evitar runs duplicados push/PR. CI valida estructura, referencias, hashes y
+algunas contradicciones concretas; no acredita veracidad ni aplicación semántica.
+DO-CI exige además comprobar CI remoto sobre el SHA exacto y protección efectiva.
+La evidencia remota sobre `9a809a2`, la detección en PR #5 y el bloqueo efectivo en
+PR #6 están en `docs/evidencia/`; la protección quedó activa sólo en
+`codex/migration-preflight-plan` (ruleset `pallet-control-stack-ci`). No se
+atribuye el CI histórico a HEADs posteriores ni se declara integración hecha.
+
+**Trade-off:** un registro por bloque añade mantenimiento, pero permite detectar
+omisiones sin cargar todo el historial. Puede ampliarse durante el mismo bloque;
+para integrar pilas antiguas se declara cobertura explícita sin inventar ensayos.
+Los cambios al propio control necesitan revisión; no hay garantía automática de
+cumplimiento total. Skill/AGENTS no amplían permisos ni sustituyen instrucciones
+del usuario. No crear commits para registrar el CI de ese mismo commit.
+
+**Modelos:** SWE-2 Flash High queda como preferencia de ejecución si está disponible;
+Gemini 3.8 Flash como alternativa de prueba/revisión. Es preferencia del usuario,
+no una norma técnica, comparación de calidad ni cambio en la cuenta de Devin.
+
+**Evidencia:** [contrato](docs/CONTRATO-BLOQUES.md),
+[registro](docs/bloques/2026-12-07-contexto-continuidad.json).
+
+
+### Revisión 2026-12-09 — responsabilidades Git de Devin y Codex
+
+**Origen:** aclaración expresa del usuario y pedido de actualizar AGENTS y skills.
+Devin implementa, documenta y ejecuta gates en la rama/worktree indicados; entrega
+cambios sin commit. Sólo crea una rama local si el prompt define nombre y base.
+Codex revisa el diff real y prepara la propuesta de commit/push/PR para aprobación
+del usuario, ejecuta lo autorizado y verifica CI sobre el HEAD final. Merge,
+deploy, protecciones y operaciones productivas requieren autorización independiente.
+No repetir una aprobación ya concedida para el mismo alcance. Detalle único del
+procedimiento: docs/CONTRATO-BLOQUES.md, sección Flujo Git; AGENTS fija los roles
+y la skill aplica las dos entregas. Las publicaciones históricas autorizadas de
+Devin se conservan; no se modifica autoría, firma ni historial.
+
+**Estado de esta revisión:** preparada y verificada localmente; sin commit, push,
+PR ni integración. No concede acceso GitHub ni altera configuración de agentes.
+**Trade-off:** revisión/publicación centralizadas en Codex añaden una entrega
+explícita, con autorización sobre un resultado revisable; mantienen implementación
+separada de publicación. Consultas sin cambios no generan commits.
+**Evidencia:** docs/bloques/2026-12-09-coordinacion-git.json.
+
+**Revisión aprobada por el usuario 2026-12-11 — nombres de ramas:** usar
+nombres descriptivos sin asistentes, modelos ni marcas de IA. Se renombraron
+21 ramas locales y 13 remotas, conservando sus SHAs y los contenidos de los
+worktrees. Por el comportamiento nativo de GitHub, el usuario autorizó cerrar
+y reemplazar los PR #1–#3: sus equivalentes son #14–#16, todos en borrador
+y con los mismos commits. Las conversaciones/revisiones originales quedan
+en los PR cerrados. Se trasladó únicamente el destino del ruleset
+`pallet-control-stack-ci` a `release/migration-preflight-plan`, conservando
+reglas, checks y bloqueo de force-push/borrado. Sin merge ni deploy.
+**Trade-off aceptado:** cambian números/URLs de los PR abiertos; se conserva
+la historia en los originales y se enlaza desde sus reemplazos. La norma
+persistente está en AGENTS, la skill y el contrato; no se reescribe evidencia
+histórica para eliminar los nombres anteriores.
+
+---
+
+## D-035 — Sesión resiliente ante fallos transitorios de `/auth/me` (H-056)
+
+**Fecha:** 2026-12-10
+**Estado:** aprobada por el usuario el 2026-12-11 sobre el diff revisado;
+implementación preparada sobre `1d19593` y publicación autorizada. Vigente
+para esta integración; no acredita merge ni release/deploy.
+
+**Contexto**
+H-056 (relevamiento de fallos y recuperación, Recorrido 1, propuesta P3):
+`refreshMe` trataba todo fallo de `GET /auth/me` como sesión inválida y
+ejecutaba `endSession()`: un `500`, un timeout de 15 s o un corte de red
+destruían el token y obligaban a re-login aunque el token siguiera siendo
+válido en servidor, y el usuario no distinguía «sesión vencida» de «backend
+caído». D-024 definió `endSession` como única autoridad de cierre y D-030 lo
+lista entre sus disparadores («`/auth/me` fallido»); esta adaptación precisa
+ese disparador sin cambiar la autoridad ni la purga de caches.
+
+**Revisión 2026-12-10 (segunda pasada de Codex):** la primera versión aceptaba
+cualquier `user` truthy y degradaba ante cualquier error distinto de
+`401`/`403`. Se acotó la excepción a los fallos transitorios previstos
+(`5xx`, sin respuesta, `200` inválido) —el resto de errores HTTP vuelve a
+cerrar sesión— y se validó la identidad contra el contrato real del backend.
+
+**Opciones evaluadas**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Seguir cerrando sesión ante cualquier fallo | Un solo camino, sin estados nuevos | Indisponibilidad evitable ante inestabilidad del backend o de la red (cold starts de Render Free); el token válido se descarta sin evidencia de invalidación |
+| Reintento automático con backoff | Recuperación sin acción del usuario | Complejidad nueva, posibles envíos simultáneos y un estado «verificando» prolongado; P3 pedía reintento acotado |
+| Conservar token + estado degradado con reintento manual | Cambio mínimo; el token no se pierde; el usuario decide cuándo reintentar | La app queda en estado degradado hasta la acción del usuario; el token conservado no acredita sesión |
+
+**Decisión aprobada**
+- `refreshMe` clasifica el fallo de `/auth/me` con la excepción acotada a
+  los fallos transitorios previstos: sin respuesta HTTP (red, timeout,
+  abort) o `5xx` con respuesta conservan el token y publican
+  `sessionError`; un `200` con identidad inválida según el contrato hace
+  lo mismo. `401` (que el cliente API ya deriva a `endSession` vía
+  `onUnauthorized`), `403` y cualquier otro error HTTP —incluidos otros
+  `4xx` como `400`, `404` o `422`— ejecutan `endSession`, igual que antes
+  del bloque.
+- La identidad sólo se confirma con la forma real del contrato
+  (`AuthController::me` devuelve `{ user: User }`): `user` debe ser un
+  objeto con `id` numérico, `name` y `email` no vacíos. Un `200` truthy
+  con otra forma (`{}`, array, string, campos faltantes) no publica
+  usuario ni monta pantallas privadas.
+- Mientras `sessionError` está activo y no hay `user`, `RequireAuth` monta
+  `SessionUnavailable` (mensaje + «Reintentar» + enlace a `/login`) en lugar
+  de las pantallas privadas: no se publica identidad ni roles y ninguna
+  query privada se monta.
+- `retrySession` es manual y comparte una única promesa en vuelo: no hay
+  envíos simultáneos, polling ni reintentos automáticos.
+- Un `200` con `user` válido confirma la identidad, limpia `sessionError`
+  y habilita la navegación normal.
+- Las respuestas tardías se descartan comparando el token de la petición con
+  el almacenado: un logout o un re-login durante la verificación no es
+  revertido ni pisado.
+- `endSession` sigue siendo la única autoridad de cierre y ahora también
+  limpia `sessionError`; la purga de caches privadas (D-030) no cambia.
+
+**Trade-off aceptado**
+Conservar el token ante un fallo técnico se justifica por falta de evidencia
+de invalidación, pero traslada al usuario la decisión de reintentar: si el
+backend está caído, la app permanece en el estado degradado hasta pulsar
+«Reintentar» o entrar a `/login` (enlace incluido para cambiar de cuenta sin
+borrar el token a mano). Los errores HTTP no previstos —incluido `403` y
+otros `4xx`— conservan el cierre de sesión previo por alcance: su
+semántica específica no se revisó en este bloque. No hay
+persistencia offline nueva: `GAP-OFFLINE` sigue intacto y no se cachean
+datos privados adicionales.
+
+**Referencia normativa:** `FE-SESSION`, `FE-DATA`, `FE-STATE`, `FE-UI`,
+`FE-A11Y`, `SEC-IDENTITY`, `SEC-AUTHZ`, `BE-API`, `BE-ERR`, `QA-CONTRACT`,
+`QA-RESILIENCE`, `H-056`, `D-024`, `D-030`

@@ -1,0 +1,282 @@
+{
+  "bloque": "h056-session-resilience",
+  "operacion": "actualizacion y merge autorizados de PR #13; verificacion del SHA de merge",
+  "verificado_utc": "2026-12-11 07:06:53 UTC",
+  "repositorio": "https://github.com/tomassalto/pallet-control",
+  "pr": {
+    "numero": 13,
+    "url": "https://github.com/tomassalto/pallet-control/pull/13",
+    "state": "closed",
+    "draft": false,
+    "merged": true,
+    "source": "codex/h056-session-integration",
+    "source_sha": "a0133a740db077bd485067a63c28b5001c9e9813",
+    "base": "codex/migration-preflight-plan",
+    "base_sha_antes": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+    "merge_sha": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+    "body_final": "Preserve the stored token when GET /auth/me fails with a 5xx response, a network/timeout error, or an invalid success payload. Show a recoverable session screen with a manual retry while keeping private routes hidden until a valid identity is confirmed. Other HTTP errors retain the existing session-ending behavior.\n\nDeduplicate session checks and ignore responses belonging to an old token. Record the user-approved D-035 adaptation and reconcile planning documents with the merged CommonMark fix.\n\nThe focus follow-up keeps the retry button focusable using aria-disabled with an explicit activation guard. Keyboard focus survives the request and a failed retry without being forcibly moved when the user tabs to the login link. Shared Button, AuthContext, and SidebarLayout remain unchanged by this follow-up.\n\nLocal validation on the reviewed changes: 101/101 frontend tests (26 session resilience cases), ESLint, Vite/PWA build, service-worker verification, npm audit (0 vulnerabilities), coherence tests (11/11), consistency verification against both the follow-up base and PR base, and git diff --check passed. The external browser harness passed 14/14 focus/retry checks; its hashes were verified during review.\n\nRemote validation verified on a0133a740db077bd485067a63c28b5001c9e9813: ci, project-consistency, postgres-concurrency, and container-security all passed. The Guzzle transport probe passed 8/8 scenarios with 0 failures inside the image (PHP 8.4.27, libcurl 8.22.0, Guzzle 7.17.4.0). H-062 (pre-existing off-screen mobile drawer tab stops) remains open separately. A real screen reader and literal browser zoom were not tested; full accessibility conformance is not claimed.\n\nThe user authorized integration into codex/migration-preflight-plan on 2026-12-11. Verify all four checks and the image transport probe on the resulting merge SHA. No deployment is authorized; master and PRs #1–#3 are not to be edited or merged.\n\nIntegration verified: merged into codex/migration-preflight-plan at 24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed. All four checks (ci, project-consistency, postgres-concurrency, container-security) passed on this merge SHA. The transport probe passed 8/8 scenarios with 0 failures inside its image (PHP 8.4.27, libcurl 8.22.0, Guzzle 7.17.4.0). No deployment was performed."
+  },
+  "merge": {
+    "metodo": "merge",
+    "parents": [
+      "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+      "a0133a740db077bd485067a63c28b5001c9e9813"
+    ],
+    "tree": "978f258cf22157fdb879268cbc79552fcd9fe3ef",
+    "tree_identico_al_head_revisado": true,
+    "mensaje_completo": "Merge pull request #13 from tomassalto/codex/h056-session-integration\n\nPreserve sessions during transient authentication failures\n\nPreserve keyboard focus during session retries",
+    "sin_trailers_de_agente": true
+  },
+  "checks": {
+    "commit_sha": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+    "event": "pull_request",
+    "runs": [
+      48733048643,
+      48733048801
+    ],
+    "jobs": [
+      {
+        "id": 149806713279,
+        "name": "project-consistency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48733048643,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48733048643/job/149806713279"
+      },
+      {
+        "id": 149806714492,
+        "name": "postgres-concurrency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48733048801,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48733048801/job/149806714492"
+      },
+      {
+        "id": 149806714913,
+        "name": "container-security",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48733048801,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48733048801/job/149806714913"
+      },
+      {
+        "id": 149806716019,
+        "name": "ci",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48733048801,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48733048801/job/149806716019"
+      }
+    ]
+  },
+  "probe": {
+    "job_id": 149806714913,
+    "evidencia": "Logs del container-security del nuevo merge SHA; no se reutiliza el verde del source SHA",
+    "scenarios": [
+      {
+        "id": "S0-sync-sequential",
+        "status": "pass",
+        "detail": "5 GET /ok secuenciales sobre el mismo cliente",
+        "ms": 6.3
+      },
+      {
+        "id": "S1-async-sequential+concurrent",
+        "status": "pass",
+        "detail": "2 async secuenciales + 3 async concurrentes",
+        "ms": 1003.2
+      },
+      {
+        "id": "S2-post-echo-bodies",
+        "status": "pass",
+        "detail": "POST /echo sync x2 + async x1 con integridad sha256",
+        "ms": 1002.7
+      },
+      {
+        "id": "S3-upload-file-stream",
+        "status": "pass",
+        "detail": "POST /upload 256KiB ficticio sync + async, sha256 verificado",
+        "ms": 2002.7
+      },
+      {
+        "id": "S4-transport-failure-recovery",
+        "status": "pass",
+        "detail": "GET /drop (cierre sin respuesta) sync+async; /ok posterior OK en ambos",
+        "ms": 2004
+      },
+      {
+        "id": "S5-upload-cut-recovery",
+        "status": "pass",
+        "detail": "POST /upload-drop 256KiB sync+async; /ok y /echo (sha256) posteriores OK por modo",
+        "ms": 2004.7
+      },
+      {
+        "id": "S6-callback-throw-recovery",
+        "status": "pass",
+        "detail": "progress que lanza excepción centinela sync+async; request posterior OK",
+        "ms": 3003.8
+      },
+      {
+        "id": "S7-final-health",
+        "status": "pass",
+        "detail": "GET /ok final sobre el mismo cliente",
+        "ms": 1001.2
+      }
+    ],
+    "summary": {
+      "probe": "guzzle-transport",
+      "runtime": {
+        "php": "8.4.27",
+        "sapi": "cli",
+        "curl_ext": true,
+        "curl_version": {
+          "version_number": 529920,
+          "age": 11,
+          "features": 1438189197,
+          "feature_list": {
+            "AsynchDNS": true,
+            "CharConv": false,
+            "Debug": false,
+            "GSS-Negotiate": false,
+            "IDN": true,
+            "IPv6": true,
+            "krb4": false,
+            "Largefile": true,
+            "libz": true,
+            "NTLM": false,
+            "NTLMWB": false,
+            "SPNEGO": false,
+            "SSL": true,
+            "SSPI": false,
+            "TLS-SRP": false,
+            "HTTP2": true,
+            "GSSAPI": false,
+            "KERBEROS5": false,
+            "UNIX_SOCKETS": true,
+            "PSL": true,
+            "HTTPS_PROXY": true,
+            "MULTI_SSL": false,
+            "BROTLI": true,
+            "ALTSVC": true,
+            "HTTP3": false,
+            "UNICODE": false,
+            "ZSTD": true,
+            "HSTS": true,
+            "GSASL": false
+          },
+          "ssl_version_number": 0,
+          "version": "8.22.0",
+          "host": "x86_64-alpine-linux-musl",
+          "ssl_version": "OpenSSL/3.5.10",
+          "libz_version": "1.4",
+          "protocols": [
+            "dict",
+            "file",
+            "ftp",
+            "ftps",
+            "gopher",
+            "gophers",
+            "http",
+            "https",
+            "imap",
+            "imaps",
+            "mqtt",
+            "mqtts",
+            "pop3",
+            "pop3s",
+            "rtsp",
+            "smtp",
+            "smtps",
+            "telnet",
+            "tftp",
+            "ws",
+            "wss"
+          ],
+          "ares": "1.34.9",
+          "ares_num": 74249,
+          "libidn": "2.3.8",
+          "iconv_ver_num": 0,
+          "libssh_version": "",
+          "brotli_ver_num": 16785409,
+          "brotli_version": "brotli/1.2.1"
+        },
+        "allow_url_fopen": true,
+        "guzzle": "7.17.4.0",
+        "probe_dir": "tools/guzzle-transport-probe",
+        "curl_transport": {
+          "missing_functions": [],
+          "handlers": [
+            "GuzzleHttp\\Handler\\CurlMultiHandler",
+            "GuzzleHttp\\Handler\\CurlHandler",
+            "GuzzleHttp\\Handler\\StreamHandler"
+          ]
+        }
+      },
+      "fixture_port": 38259,
+      "scenarios": 8,
+      "failed": 0,
+      "result": "pass"
+    }
+  },
+  "referencias_remotas": {
+    "master": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+    "candidata": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+    "source_conservada": "a0133a740db077bd485067a63c28b5001c9e9813"
+  },
+  "prs_protegidos": [
+    {
+      "number": 1,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/staging-operational-evidence",
+      "head_sha_before": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "head_sha_after": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "base": "hardening/remove-dead-email-verification",
+      "note": null
+    },
+    {
+      "number": 2,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/frontend-dependency-security",
+      "head_sha_before": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "head_sha_after": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "base": "codex/staging-operational-evidence",
+      "note": null
+    },
+    {
+      "number": 3,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/migration-preflight-plan",
+      "head_sha_before": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+      "head_sha_after": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "base": "codex/frontend-dependency-security",
+      "note": "El HEAD avanza automaticamente con la candidata; PR sin edicion ni merge."
+    }
+  ],
+  "estado_local": {
+    "rama": "codex/h056-session-integration",
+    "head": "a0133a740db077bd485067a63c28b5001c9e9813",
+    "checkout_limpio": true,
+    "sin_cambio_de_rama": true
+  },
+  "limites": {
+    "master_modificado": false,
+    "pr_1_3_editados_o_mergeados": false,
+    "deploy": false,
+    "protecciones_modificadas": false,
+    "borrado_de_ramas": false,
+    "H062": "Abierto y separado; no corregido por PR #13",
+    "conformidad_completa_de_accesibilidad": false,
+    "lector_pantalla_real": "No ejecutado",
+    "zoom_literal": "No acreditado; reflow aproximado documentado",
+    "custodia_claves": "Continua pausada"
+  },
+  "siguiente_paso": "Reconciliar PLAN con la candidata 24f85c0 en el proximo bloque significativo, sin crear un commit solo para registrar este CI. Preservar las cinco entregas pendientes y sus decisiones no aprobadas; merge de la pila o deploy requieren autorizacion independiente."
+}

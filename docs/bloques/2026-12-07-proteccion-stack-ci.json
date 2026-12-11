@@ -1,0 +1,85 @@
+{
+  "id": "2026-12-07-proteccion-stack-ci",
+  "objetivo": "Activar y verificar la protección del stack sólo en codex/migration-preflight-plan y actualizar el estado documental",
+  "alcance": "Ruleset de rama, PR desechable de bloqueo, corrección de PLAN/PR #4 y registro; sin merge, deploy, patrones codex/** ni master.",
+  "base_sha": "7ea9cace0c3cad6a14609eca9505d2db5ff41633",
+  "inicio": "2026-12-07T12:25:16-03:00",
+  "cierre": "2026-12-07T12:33:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "DECISIONES.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/CONTRATO-BLOQUES.md",
+    "docs/bloques/2026-12-07-proteccion-stack-ci.json",
+    "docs/evidencia/2026-12-07-proteccion-stack-ci.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Ruleset activo sólo en codex/migration-preflight-plan con checks requeridos vinculados a GitHub Actions, rama actualizada, PR sin aprobaciones obligatorias, sin force-push/eliminación y admin incluido.",
+      "evidencia": "docs/evidencia/2026-12-07-proteccion-stack-ci.json"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de cierre que distingue configuración, detección (PR #5) y bloqueo efectivo (PR #6); integración sigue pendiente.",
+      "evidencia": "tools/verificar-coherencia.mjs"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Publicación, CI remoto y detección acreditados; protección efectiva e integración distinguidas."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada con regla efectiva, verificación y límites."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia H ni evidencia de hallazgos; es configuración/verificación de CI."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "D-034 precisa protección efectiva en la rama base y pendientes de integración."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs --ids DO-CI,QA-GATE",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree, rama codex/project-context-guardrails, HEAD 7ea9cac y árbol limpio."
+    },
+    {
+      "comando": "Inspección previa de reglas",
+      "resultado": "ok",
+      "detalle": "Branch protection 404 y rulesets/branch rules vacíos; no había controles previos que perder."
+    },
+    {
+      "comando": "POST/PUT/GET rulesets 28945404 y GET rules/branches/codex/migration-preflight-plan",
+      "resultado": "ok",
+      "detalle": "Ruleset pallet-control-stack-ci active sólo en la rama autorizada; cuatro checks con integration_id 15368, strict, PR 0 aprobaciones, deletion y non_fast_forward."
+    },
+    {
+      "comando": "PR desechable #6 no draft con proteccion-fallo-sin-cobertura.txt",
+      "resultado": "ok",
+      "detalle": "project-consistency failure por omisión de cobertura; ci/postgres-concurrency/container-security success; mergeable_state=blocked con draft=false; cerrado sin merge."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs; verificar-coherencia --base 7ea9cac y --base 88d7136; git diff --check",
+      "resultado": "ok",
+      "detalle": "Gates locales del bloque y cobertura del diff del PR."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-07-proteccion-stack-ci.json",
+      "origen": "Ejecución de este bloque contra GitHub",
+      "alcance": "Regla efectiva, verificación, PR de bloqueo y CI histórico por SHA; no merge ni despliegue."
+    }
+  ],
+  "siguiente_paso": "Publicar este bloque en PR #4, verificar CI del HEAD final y entregar pendientes de integración/merge. No extender la protección a codex/** ni master en este bloque."
+}

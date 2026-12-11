@@ -1,7 +1,7 @@
 # Gobierno de las biblias de Pallet Control
 
 **Estado:** vigente
-**Última revisión:** 2026-10-29
+**Última revisión:** 2026-12-07
 **Responsable:** mantenedores de Pallet Control
 
 ## 1. Propósito
@@ -24,6 +24,13 @@ Las biblias definen principios y controles. No describen el estado del repositor
 5. `PLAN.md` determina prioridad y estado.
 6. `AUDITORIA.md` conserva evidencia y hallazgos.
 7. `EJECUCION.md` ordena sesiones y gates.
+
+Aplicación D-034: `ROADMAP.md` es un índice hacia PRODUCTO/PLAN, sin backlog
+alternativo; `docs/historico/` conserva textos anteriores sin autoridad operativa.
+`docs/bloques/` conserva evidencia estructurada por bloque enlazada desde
+EJECUCION, sin reemplazar PLAN ni AUDITORIA. AGENTS contiene instrucciones
+permanentes breves; la skill `pallet-bloques` aplica el procedimiento de sesión
+y carga detalle según tarea. Ninguno de ellos introduce teoría paralela.
 
 Una decisión no puede contradecir una norma vigente sin registrar primero una excepción o actualizar la norma mediante el protocolo GAP.
 
@@ -116,6 +123,12 @@ Gaps futuros identificados, todavía sin teoría aprobada:
 - Sin referencias activas a rutas inexistentes.
 - Sin teoría duplicada entre autoridades.
 - Un recorrido de ejemplo desde router hasta gate.
+
+Implementación de estas comprobaciones: `tools/verificar-coherencia.mjs` y
+`docs/CONTRATO-BLOQUES.md` (D-034). El mapa de evidencias y los checks automatizados
+permiten detectar omisiones estructurales; revisión humana/agente debe verificar
+veracidad, alcance y aplicación semántica. No se considera satisfecha DO-CI hasta
+acreditar también ejecución remota y protección efectiva.
 
 ## Fuentes oficiales
 

@@ -205,7 +205,7 @@ describe("cache de sesión", () => {
     const user = userEvent.setup();
     fetch.mockImplementation((url) =>
       url.includes("/auth/me")
-        ? json({ user: { id: 1, email: "a@b.c", role: "admin" } })
+        ? json({ user: { id: 1, name: "Ana", email: "a@b.c", role: "admin" } })
         : url.includes("/recurso")
           ? json({ message: "Unauthenticated." }, 401)
           : json({ message: "nf" }, 404),
@@ -241,7 +241,7 @@ describe("cache de sesión", () => {
     const respuestas = [];
     fetch.mockImplementation((url) =>
       url.includes("/auth/me")
-        ? json({ user: { id: 1, email: "a@b.c", role: "admin" } })
+        ? json({ user: { id: 1, name: "Ana", email: "a@b.c", role: "admin" } })
         : url.includes("/recurso")
           ? new Promise((resolve) => respuestas.push(resolve))
           : json({ message: "nf" }, 404),

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { apiPost } from "../api/client";
 import { toastError, toastSuccess } from "../ui/toast";
 import { useOrderDetail, useAvailablePallets } from "./useOrderDetail";
@@ -22,15 +22,19 @@ export function useOrderDetailPage(orderId) {
     isLoading,
     error,
     canFinalize,
-    finalize,
+    finalizeAsync,
     finalizing,
-    reopen,
+    reopenAsync,
     reopening,
     refetch,
   } = useOrderDetail(orderId);
 
   const load = () => refetch();
   const { refreshOrder } = useRefreshData();
+
+  // Guardia de un solo envío en vuelo para finalize/reopen: cubre la
+  // ventana entre el confirm y el primer render con isPending activo.
+  const statusActionInFlight = useRef(false);
 
   const [eanOrLast4, setEanOrLast4] = useState("");
   const [qty, setQty] = useState("1");
@@ -126,6 +130,7 @@ export function useOrderDetailPage(orderId) {
   }
 
   async function handleFinalize() {
+    if (statusActionInFlight.current) return;
     if (!canFinalize) {
       toastError(
         "No se puede finalizar. Todos los productos deben tener sus unidades distribuidas en bases de pallets.",
@@ -137,30 +142,35 @@ export function useOrderDetailPage(orderId) {
       return;
     }
 
+    statusActionInFlight.current = true;
     try {
-      await finalize();
+      await finalizeAsync();
       toastSuccess("Pedido finalizado correctamente");
-      refetch();
     } catch (e) {
       toastError(
         e?.response?.data?.message || e?.message || "Error al finalizar pedido",
       );
+    } finally {
+      statusActionInFlight.current = false;
     }
   }
 
   async function handleReopen() {
+    if (statusActionInFlight.current) return;
     if (!window.confirm("¿Reabrir este pedido para modificarlo?")) {
       return;
     }
 
+    statusActionInFlight.current = true;
     try {
-      await reopen();
+      await reopenAsync();
       toastSuccess("Pedido reabierto correctamente");
-      refetch();
     } catch (e) {
       toastError(
         e?.response?.data?.message || e?.message || "Error al reabrir pedido",
       );
+    } finally {
+      statusActionInFlight.current = false;
     }
   }
 

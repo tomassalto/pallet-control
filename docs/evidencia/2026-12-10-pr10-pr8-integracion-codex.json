@@ -1,0 +1,121 @@
+{
+  "observado_utc": "2026-12-10 19:25:58 UTC",
+  "origen": "Codex: merges autorizados y verificaciones de GitHub API; evidencia saneada de integración",
+  "objetivo": "Integrar PR #10 y PR #8 respetando los cuatro checks de cada nuevo SHA, sin master ni deploy",
+  "estado": "completo dentro del alcance de integración",
+  "repositorio": "tomassalto/pallet-control",
+  "pr10": {
+    "pr": 10,
+    "state": "closed",
+    "merged": true,
+    "merge_sha": "b4298ad8ee4b6f46916ec845949ef196111c4b9b",
+    "destino": "codex/h053-finalize-feedback",
+    "head_previo": "6b52aeaf99090caf5eb94b45e1f71e59dac7fae7",
+    "verificacion": {
+      "sha": "b4298ad8ee4b6f46916ec845949ef196111c4b9b",
+      "tree": "338677136d8bd596dceb7869cdf24fce80617315",
+      "parents": [
+        "bd43c901e5048bcaff4ed9cfe565f14a8cd5b029",
+        "6b52aeaf99090caf5eb94b45e1f71e59dac7fae7"
+      ]
+    },
+    "checks": [
+      {
+        "name": "project-consistency",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48626579203/job/149438849576"
+      },
+      {
+        "name": "ci",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48626578955/job/149438846469"
+      },
+      {
+        "name": "container-security",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48626578955/job/149438844782"
+      },
+      {
+        "name": "postgres-concurrency",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48626578955/job/149438844417"
+      }
+    ]
+  },
+  "pr8": {
+    "pr": 8,
+    "state": "closed",
+    "merged": true,
+    "merge_sha": "597be4922c34743c003eb2153bb53b3ddf631a4b",
+    "destino": "codex/migration-preflight-plan",
+    "base_previa": "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+    "titulo_descripcion_actualizados": true,
+    "verificacion": {
+      "sha": "597be4922c34743c003eb2153bb53b3ddf631a4b",
+      "tree": "338677136d8bd596dceb7869cdf24fce80617315",
+      "parents": [
+        "04d442e05b35f8fb3a9819e50e93d9c252e1c24e",
+        "b4298ad8ee4b6f46916ec845949ef196111c4b9b"
+      ],
+      "message": "Merge pull request #8 from tomassalto/codex/h053-finalize-feedback\n\nIntegrate order feedback, Git workflow, Telegram logging, and dependency fixes"
+    },
+    "checks": [
+      {
+        "name": "container-security",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48627198869/job/149441022566"
+      },
+      {
+        "name": "postgres-concurrency",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48627198869/job/149441022544"
+      },
+      {
+        "name": "ci",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48627198869/job/149441022521"
+      },
+      {
+        "name": "project-consistency",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48627198790/job/149441021563"
+      }
+    ]
+  },
+  "tree_esperado": "338677136d8bd596dceb7869cdf24fce80617315",
+  "candidata": {
+    "rama": "codex/migration-preflight-plan",
+    "head": "597be4922c34743c003eb2153bb53b3ddf631a4b",
+    "archivos_diff_contra_base": 24,
+    "arbol_igual_al_revisado": true
+  },
+  "master": {
+    "head": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+    "modificado": false
+  },
+  "deploy_ejecutado": false,
+  "otras_promociones_ejecutadas": false,
+  "otras_ramas_eliminadas": false,
+  "checkout_revisor": {
+    "ruta": "C:/xampp/htdocs/pallet-control/.worktrees/carbon-security-fix",
+    "rama": "codex/carbon-security-fix",
+    "head": "6b52aeaf99090caf5eb94b45e1f71e59dac7fae7",
+    "estado": "limpio; conservado sin sincronización ni cambio de rama"
+  },
+  "pendientes": [
+    "PR #1/#2/#3 siguen fuera de esta autorización; PR #3 conserva draft con el nuevo HEAD de la candidata",
+    "Comprobación real del transporte Guzzle/libcurl de la imagen antes del release",
+    "Custodia recuperable de claves, backup/restauración acreditados, RPO/RTO, retención y ventana",
+    "H-054/H-055 OCR y H-056 sesión siguen abiertos",
+    "Reconciliar estado actual de PLAN con esta captura en el siguiente bloque significativo, sin inventar un commit sólo para anotar su propio CI"
+  ],
+  "continuidad": "PROXIMO-PROMPT-DEVIN.md preparado para candidate-transport-check desde 597be4922c34743c003eb2153bb53b3ddf631a4b; entrega sin commit y sin servicios productivos"
+}

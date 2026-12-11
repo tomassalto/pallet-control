@@ -1,0 +1,164 @@
+{
+  "id": "2026-12-07-contexto-continuidad",
+  "objetivo": "Configurar continuidad entre sesiones con contexto selectivo y gates documentales",
+  "alcance": "Implementación y validación local de contrato, skill, herramientas, CI y consolidación; sin operaciones productivas ni configuración remota de cuentas.",
+  "base_sha": "88d7136adb054e00dff6953d2a545f56de47a051",
+  "inicio": "2026-12-07T11:11:51-03:00",
+  "cierre": "2026-12-07T11:31:30-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    ".agents/skills/pallet-bloques/SKILL.md",
+    ".gitattributes",
+    ".github/workflows/backend-ci.yml",
+    ".github/workflows/project-consistency.yml",
+    "AGENTS.md",
+    "AUDITORIA.md",
+    "BIBLIAS-GOBERNANZA.md",
+    "DECISIONES.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "ROADMAP.md",
+    "ROUTER.md",
+    "RUNBOOK-MIGRACION-PRODUCCION.md",
+    "docs/CONTRATO-BLOQUES.md",
+    "docs/bloques/2026-12-07-contexto-continuidad.json",
+    "docs/evidencia/2026-12-07-contexto-validacion.json",
+    "docs/historico/PLAN-20261204.md",
+    "docs/historico/ROADMAP-LEGADO.md",
+    "tools/backup-produccion/INFORME-CORRECCIONES.md",
+    "tools/backup-produccion/INTEGRACION.md",
+    "tools/backup-produccion/LEEME.md",
+    "tools/backup-produccion/MANIFIESTO-SHA256.txt",
+    "tools/backup-produccion/freeze-attestation.example.json",
+    "tools/backup-produccion/php-dr.ini",
+    "tools/backup-produccion/restore-targets.example.json",
+    "tools/backup-produccion/scripts/backup-common.php",
+    "tools/backup-produccion/scripts/config-backup-encrypt.php",
+    "tools/backup-produccion/scripts/db-path-manifest.php",
+    "tools/backup-produccion/scripts/db-readonly-inventory.php",
+    "tools/backup-produccion/scripts/functional-acceptance.php",
+    "tools/backup-produccion/scripts/pg-backup-encrypt.php",
+    "tools/backup-produccion/scripts/psql-readonly.php",
+    "tools/backup-produccion/scripts/r2-bucket-backup.php",
+    "tools/backup-produccion/scripts/r2-head-debug.php",
+    "tools/backup-produccion/scripts/r2-inventory.php",
+    "tools/backup-produccion/scripts/r2-object-backup.php",
+    "tools/backup-produccion/scripts/restore-rehearsal.php",
+    "tools/backup-produccion/scripts/run-window.php",
+    "tools/backup-produccion/scripts/verify-bucket-backup.php",
+    "tools/backup-produccion/scripts/writers-check.php",
+    "tools/backup-produccion/validation/make-object-run.php",
+    "tools/backup-produccion/validation/mock-r2-s3.php",
+    "tools/backup-produccion/window-config.example.json",
+    "tools/contexto-proyecto.mjs",
+    "tools/tests/coherencia.test.mjs",
+    "tools/verificar-coherencia.mjs"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Workflow PR sin secretos, permisos contents read y SHA de acciones fijados; protección y ejecución remota pendientes.",
+      "evidencia": ".github/workflows/project-consistency.yml"
+    },
+    {
+      "id": "DO-SUPPLY",
+      "aplicacion": "Importación byte a byte con manifiesto aprobado; revisión explícita necesaria para reemplazar proveniencia.",
+      "evidencia": "tools/backup-produccion/MANIFIESTO-SHA256.txt"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de cierre y cobertura de diff, evidencia y actualización documental según impacto.",
+      "evidencia": "tools/verificar-coherencia.mjs"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Tests observables de fallos del contrato y límites explícitos del control mecánico.",
+      "evidencia": "tools/tests/coherencia.test.mjs"
+    },
+    {
+      "id": "DO-DR",
+      "aplicacion": "Se preserva fuente recuperable fuera de las sesiones; respaldo productivo no acreditado ni ejecutado.",
+      "evidencia": "tools/backup-produccion/INTEGRACION.md"
+    },
+    {
+      "id": "SEC-DATA",
+      "aplicacion": "Importación acotada al manifiesto sin claves, dumps, imágenes, env ni runs; no conexiones remotas.",
+      "evidencia": "tools/backup-produccion/INTEGRACION.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual resumido, candidato/producción separados y siguiente paso."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Sesión, fuentes heredadas y enlace al cierre."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Rectificación documental de H-031 y límites de H-029/H-038 sin cierre productivo."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "D-034 registra propiedad, contrato, trade-offs y pendientes de activación."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11 tests: cobertura positiva/negativa, timestamps, enlaces, normas y Git aislado."
+    },
+    {
+      "comando": "php -n -l por cada PHP de tools/backup-produccion",
+      "resultado": "ok",
+      "detalle": "17 archivos, PHP 8.4.27, sin ejecutar scripts."
+    },
+    {
+      "comando": "node tools/contexto-proyecto.mjs --ids DO-CI,QA-GATE y --ids DO-INEXISTENTE",
+      "resultado": "ok",
+      "detalle": "Apertura exit 0; ID desconocido exit 1 esperado; selección sin cargar cinco biblias completas."
+    },
+    {
+      "comando": "SHA256 del manifiesto aprobado y sus 23 entradas",
+      "resultado": "ok",
+      "detalle": "Coinciden los 23 archivos y manifiesto f78b9cec…c6195; verificador vuelve a comprobarlos."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 88d7136adb054e00dff6953d2a545f56de47a051",
+      "resultado": "ok",
+      "detalle": "Referencias, skill, registros, cobertura de 46 archivos y 23 hashes correctos."
+    },
+    {
+      "comando": "git diff --cached --check; SHA256 de blobs importados; escaneo acotado de 46 archivos",
+      "resultado": "ok",
+      "detalle": "Whitespace correcto con CRLF preservado y excepción puntual documentada; 23/23 blobs idénticos; 0 patrones sensibles (no es garantía universal de ausencia de secretos)."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-07-contexto-validacion.json",
+      "origen": "Ejecución local de este bloque",
+      "alcance": "Resultados de tests y comprobaciones; no CI remoto ni ensayos productivos."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "C:/Users/tomis/Documents/pallet-prod-backup-prep/MANIFIESTO-SHA256.txt",
+      "sha256": "f78b9cecefeed16554facc0b5ad35711ba5722742b18d9c689c88c5eaf0c6195",
+      "origen": "Paquete aprobado y 23 hashes recalculados en este bloque",
+      "alcance": "Proveniencia de código, ejemplos y procedimiento; no ejecución de backup real."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "C:/Users/tomis/Documents/pallet-prod-r2-inventory-20261205T002805Z/EVIDENCIA-RESUMEN.json",
+      "sha256": "5d90d4e61b0be8948987df022518ff08cfc7ba48b25d275ab8124d4467882ab9",
+      "origen": "Entrega anterior aportada por el usuario; hash no recalculado aquí",
+      "alcance": "Inventario puntual previo; aplicación activa, no backup consistente ni congelamiento."
+    }
+  ],
+  "siguiente_paso": "Revisar/publicar rama e integrar el contrato; CI remoto exacto y check requerido pendientes. Probar una sesión nueva antes de retomar preparación autorizada de ventana. Configuración del modelo en Devin no modificada."
+}

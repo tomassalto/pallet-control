@@ -1,0 +1,158 @@
+{
+  "observado_utc": "2026-12-10 21:20:04 UTC",
+  "origen": "Codex: merge autorizado y verificaciones de GitHub API/logs del nuevo SHA",
+  "estado": "integracion verificada dentro del alcance aprobado",
+  "pr": {
+    "number": 11,
+    "url": "https://github.com/tomassalto/pallet-control/pull/11",
+    "state": "closed",
+    "merged": true,
+    "merge_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e"
+  },
+  "candidata": {
+    "rama": "codex/migration-preflight-plan",
+    "head": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e"
+  },
+  "commit": {
+    "sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+    "tree": "6f5606091b0f84d0b2c2a61b756cc35e7a14c135",
+    "parents": [
+      "597be4922c34743c003eb2153bb53b3ddf631a4b",
+      "3d37450b4c9199a314efd1f838740c5b8861634d"
+    ],
+    "message": "Merge pull request #11 from tomassalto/codex/carbon-security-fix\n\nVerify Guzzle transport in the candidate image"
+  },
+  "checks": [
+    {
+      "name": "container-security",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48649147892/job/149519467659"
+    },
+    {
+      "name": "ci",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48649147892/job/149519467614"
+    },
+    {
+      "name": "project-consistency",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48649147783/job/149519467554"
+    },
+    {
+      "name": "postgres-concurrency",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/tomassalto/pallet-control/actions/runs/48649147892/job/149519466910"
+    }
+  ],
+  "probe_en_nueva_imagen": {
+    "job": "https://github.com/tomassalto/pallet-control/actions/runs/48649147892/job/149519467659",
+    "step": "Verify Guzzle transport in production image",
+    "step_status": "success",
+    "resultado": "pass",
+    "escenarios": 8,
+    "fallidos": 0,
+    "runtime": {
+      "php": "8.4.27",
+      "libcurl": "8.22.0",
+      "ssl": "OpenSSL/3.5.10",
+      "host": "x86_64-alpine-linux-musl",
+      "guzzle": "7.17.4.0",
+      "handlers": [
+        "GuzzleHttp\\Handler\\CurlMultiHandler",
+        "GuzzleHttp\\Handler\\CurlHandler",
+        "GuzzleHttp\\Handler\\StreamHandler"
+      ],
+      "missing_functions": []
+    },
+    "resultados": [
+      {
+        "id": "S0-sync-sequential",
+        "status": "pass",
+        "detail": "5 GET /ok secuenciales sobre el mismo cliente",
+        "ms": 7.2
+      },
+      {
+        "id": "S1-async-sequential+concurrent",
+        "status": "pass",
+        "detail": "2 async secuenciales + 3 async concurrentes",
+        "ms": 1003.9
+      },
+      {
+        "id": "S2-post-echo-bodies",
+        "status": "pass",
+        "detail": "POST /echo sync x2 + async x1 con integridad sha256",
+        "ms": 1003
+      },
+      {
+        "id": "S3-upload-file-stream",
+        "status": "pass",
+        "detail": "POST /upload 256KiB ficticio sync + async, sha256 verificado",
+        "ms": 2002.7
+      },
+      {
+        "id": "S4-transport-failure-recovery",
+        "status": "pass",
+        "detail": "GET /drop (cierre sin respuesta) sync+async; /ok posterior OK en ambos",
+        "ms": 2004.3
+      },
+      {
+        "id": "S5-upload-cut-recovery",
+        "status": "pass",
+        "detail": "POST /upload-drop 256KiB sync+async; /ok y /echo (sha256) posteriores OK por modo",
+        "ms": 2005.1
+      },
+      {
+        "id": "S6-callback-throw-recovery",
+        "status": "pass",
+        "detail": "progress que lanza excepción centinela sync+async; request posterior OK",
+        "ms": 3003.7
+      },
+      {
+        "id": "S7-final-health",
+        "status": "pass",
+        "detail": "GET /ok final sobre el mismo cliente",
+        "ms": 1001.1
+      }
+    ],
+    "limites": "HTTP/1.1 loopback con fixtures ficticios. No acredita TLS/HTTP2/proxy, firma AWS, retry del SDK, arranque de Laravel ni servicios productivos."
+  },
+  "otros_prs": [
+    {
+      "pr": 3,
+      "draft": true,
+      "state": "open",
+      "head": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "metadata_sin_cambios": true
+    },
+    {
+      "pr": 2,
+      "draft": true,
+      "state": "open",
+      "head": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "metadata_sin_cambios": true
+    },
+    {
+      "pr": 1,
+      "draft": true,
+      "state": "open",
+      "head": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "metadata_sin_cambios": true
+    }
+  ],
+  "otros_prs_modificados_por_codex": false,
+  "nota_pr3": "Su HEAD avanzo automaticamente al apuntar a la rama candidata; no se modificaron titulo, descripcion, base ni estado draft de PR #1/#2/#3.",
+  "master": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+  "master_modificado": false,
+  "deploy_ejecutado": false,
+  "checkout_local": "Limpio, conservado en codex/carbon-security-fix en 3d37450, sin sincronizacion ni cambio de rama.",
+  "pendientes": [
+    "Custodia de claves y backup/restauracion acreditados",
+    "RPO/RTO, retencion y ventana productiva",
+    "Promocion de otros PRs y deploy sujetos a revision y autorizacion independiente",
+    "Consolidar esta evidencia en el proximo bloque significativo, sin crear un commit solo para anotar su propio CI"
+  ]
+}

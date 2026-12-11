@@ -286,18 +286,20 @@ Referencia:  `BE-VALID`
 
 **Avance — asociación pedido/pallet:** `OrderController::attachPallet` usa `AttachPalletToOrderRequest` con la misma regla `pallet_id` más `bail` (H-050), `authorize()` en `true` (la autorización sigue en `auth:sanctum`, `user.active` y `has.role`) y el controlador consume `validated()`. La caracterización congeló 16 tests (58 assertions): `401` anónimo e inactivo, `403` de `has.role` aun con payload inválido, `404` de binding antes del `403` y de la validación, `422` con cuerpo exacto, cero pivot y cero activity logs ante validación fallida, `201` con `message`/`pallet`/`pallets`, `409` de asociación repetida y de pedido o pallet `done`, campos extra ignorados y Telegram sólo en el éxito. Todos pasaron sin cambios tras el refactor: el contrato observable no cambió (ver H-050).
 
-**Inventario restante (2026-11-03):** 12 controladores con `$request->validate()` inline, agrupados por familia:
+**Avance — clientes:** `CustomerController::store` usa `StoreCustomerRequest` con las mismas reglas en el mismo orden (`name` → `required|string|max:255`; `quit` → `nullable|string|max:255|unique:customers,quit`), `authorize()` en `true` y el controlador consume `validated()`. La autorización sigue en `auth:sanctum`, `user.active` y `has.role` (POST exige rol), y la validación corre después de todo el middleware como antes. La caracterización congeló 14 tests (73 assertions) que pasaron sin modificaciones antes y después del refactor: `401` anónimo e inactivo con cuerpo inválido, `403` sin rol aun con cuerpo inválido, `422` con cuerpo exacto y orden de claves de `errors` (`name` antes que `quit`), `quit` duplicado → `validation.unique`, `quit` ausente/`null`/`''` → `201` con `quit` null (normalización `ConvertEmptyStringsToNull` conservada), campos extra ignorados por la allowlist, `201` con el modelo serializado y `name`/`quit`/`largo`/`no string` en los límites. La caracterización dejó expuesto un defecto aparte — `name` duplicado pasa la validación (sin regla `unique`) y la constraint `UNIQUE` de la tabla produce `500` genérico; registrado como H-060, sin corregir en este bloque. H-049 sigue abierto: las claves `validation.*` se conservan sin traducir.
+
+**Inventario de origen (2026-11-03), actualizado por avances de familia:** conserva el listado histórico; no constituye un recuento vigente de controladores pendientes:
 - Auth: `AuthController::register`, `login`. Usuarios: `UserController::updateRole`.
 - Pedidos: `OrderController::updateStatus`, `canFinalizeBatch`; `OrderImportController::import`.
 - Pallets: `PalletController::store`, `updateStatus`, `attachOrder`.
 - Tickets y OCR: `OrderTicketController::store`. Su `storePhoto`, igual que `PalletBasePhotoController::store`, aplica a propósito las reglas estáticas de un Form Request después de la pertenencia (D-022).
 - Anotaciones: `PhotoAnnotationController::store`. Productos: `ProductController::store`, `ProductImageController::bulkUpdate`, `checkExisting`.
-- Clientes: `CustomerController::store`.
+- Clientes: `CustomerController::store` — extraído a `StoreCustomerRequest`; integrado y verificado localmente sobre `c6e33c4`, pendiente de publicación.
 - Bot legado: `BotController::uploadPhoto` (fuera de alcance).
 
 Filtros de listados leídos sin validar: `OrderController::index`, `PalletController::index`, `CustomerController::index`, `ActivityLogController::index` y `Admin\StorageController`.
 
-**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). El resto del inventario sigue validando inline.
+**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). Clientes queda verificado localmente, sin publicar; H-020 sigue parcial por el resto del inventario.
 
 #### H-021 — Login inválido devuelve 422 en vez de 401
 ```
@@ -1202,7 +1204,7 @@ Severidad:   🟠 alto · Categoría: calidad / proceso
 Ubicación:   sin .github/workflows propio del proyecto
 Referencia:  `DO-CI`, `QA-GATE`
 ```
-**Estado:** ✅ resuelto en `e431642` — GitHub Actions ejecuta Pint, PHPStan, PHPUnit y `composer audit`; falta validar el primer run remoto.
+**Estado:** ✅ implementado en `e431642`; runs posteriores registrados en EJECUCION acreditan el CI existente (incluido 47428636508 sobre 88d7136 según la entrega previa). La espera del primer run quedó superada. El gate D-034 (`project-consistency`) tiene verde remoto acreditado en PR #11 (`6e2c126`) y PR #13 (`24f85c0`), según las capturas externas versionadas. La protección efectiva sigue limitada a la candidata, renombrada `release/migration-preflight-plan` el 2026-12-11 (ruleset `pallet-control-stack-ci`, mismas reglas); no cubre `master` ni se amplía por este documento.
 
 #### H-032 — `pallet-frontend/.env` trackeado en git
 ```
@@ -1278,19 +1280,407 @@ Con 120 registros sobre SQLite local, el escenario reproducible pasó de 120 a 2
 
 **N+1 — candidatos identificados, sin medir todavía:** ver `benchmarks/README.md` (5 endpoints priorizados: `orders/{id}`, `public/orders/{token}`, `pallets/{id}`, `orders` listado, webhook de Telegram). `Model::preventLazyLoading()` y Debugbar ya están activos en local (`BE-PERF`) — el baseline con k6 está pendiente de correr.
 
+#### H-053 — Finalizar/reabrir pedido muestra éxito aunque la mutación falle
+```
+Severidad:   🟡 medio · Categoría: calidad / contrato frontend
+Ubicación:   pallet-frontend/src/hooks/useOrderDetail.js:84-88 (expone
+             finalizeMutation.mutate / reopenMutation.mutate) y
+             useOrderDetailPage.js:128-165 (await finalize()/await reopen())
+Referencia:  `FE-MUTATION`, `FE-UI`, `QA-CONTRACT`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** `useOrderDetail` expone `finalize`/`reopen` como
+`mutation.mutate`, que en React Query v5 devuelve `void`. Los handlers de la
+página hacen `await finalize()` / `await reopen()`: el `await` resuelve al
+instante, `toastSuccess("Pedido finalizado/reabierto correctamente")` se
+muestra siempre —incluidos `409`, `500` y cortes de red—, `refetch()` corre
+antes de la respuesta y el `catch` es código muerto. Las mutaciones no tienen
+`onError`, por lo que el fallo real nunca llega a la UI. La página de pallet
+(`usePalletDetailPage`) y la de lista (`useMyOrdersPage`) sí usan `apiPost`
+directo con `await` real: el defecto es exclusivo del detalle de pedido.
+**Impacto:** escritura crítica de negocio con feedback falso; un `409`
+"ya finalizado" o un `500` se presentan como éxito.
+**Estado:** ✅ corregido y verificado localmente sobre la base `04d442e`;
+consolidado en el commit que contiene el registro H-053 de `docs/bloques/`,
+en la rama `codex/h053-finalize-feedback`. Sin publicar, merge ni deploy.
+`useOrderDetail` ahora expone `finalizeAsync`/`reopenAsync`
+(`mutateAsync`); `useOrderDetailPage` espera la promesa real, muestra
+`toastError` ante fallo y añadió guardia de un solo envío en vuelo.
+Pruebas: `orderDetailFinalize.test.jsx` — regresión inicial de 10 tests
+que reprodujo el defecto antes del arreglo (8/10 fallaban) y pasó 10/10
+después; ampliada a 16 tests cubriendo ambas acciones ×
+éxito/409/500/red/cancelación/bloqueo durante la espera, estado
+`isPending` y su restablecimiento, y reenvío tras fallo (guardia no
+trabada). Suite Vitest 75/75, lint/build/verify-sw/audit OK. El
+`refetch()` redundante tras éxito se eliminó: la reconciliación la hacen
+las invalidaciones de `onSuccess`.
+
+#### H-054 — Un OCR fallido queda persistido como "procesado" y es irreversible sin borrar la foto
+```
+Severidad:   🟡 medio · Categoría: integridad de datos / contrato
+Ubicación:   pallet-backend/app/Services/TicketOcrService.php:106-155
+             (persiste ocr_data=null + ocr_processed_at=now() cuando
+             extractEans devuelve null) y
+             app/Http/Controllers/Api/OrderTicketController.php:368-370
+             (trigger-ocr responde 409 permanente)
+Referencia:  `BE-ERR`, `BE-ASYNC`, `QA-CONTRACT`, `DOMINIO` (evidencia documental)
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** cuando el proveedor OCR no está configurado, falla
+(cURL/HTTP/JSON inválido) o la imagen falta en disco, `processPhoto` persiste
+igual `ocr_processed_at=now()` con `ocr_data=null` y cierra `ocr_log` con
+"Listo.". El frontend ve `done` + `eansCount=0`, indistinguible de "0 EANs
+válidos"; `trigger-ocr` responde `409` para siempre. La única recuperación es
+borrar y resubir la foto. En cambio, una excepción no controlada sigue otro
+camino (reintento del job y foto re-disparable), así que el comportamiento
+depende del tipo de fallo. Además `ocr_log` incluye la ruta absoluta del
+servidor y extractos de error del proveedor (`TicketOcrService.php:85,458`),
+visibles en la UI.
+**Impacto:** fotos de ticket —evidencia documental— quedan marcadas como
+escaneadas sin datos y sin vía de reintento; el usuario no puede distinguir
+fallo de "sin resultados".
+**Estado:** 🔲 abierto — documentado en `docs/relevamientos/manejo-fallos.md`
+(Recorrido 3, propuesta P2; requiere decisión D sobre representación del
+estado fallido).
+
+#### H-055 — `trigger-ocr` admite disparo duplicado concurrente
+```
+Severidad:   🟢 bajo · Categoría: calidad / costo
+Ubicación:   pallet-backend/app/Http/Controllers/Api/OrderTicketController.php:362-402
+             (chequeo de ocr_processed_at fuera de transacción y sin lock;
+             dispatch posterior al commit sin idempotencia) y
+             app/Jobs/ProcessTicketOcr.php:30-40 (no reverifica estado)
+Referencia:  `BE-ASYNC`, `BE-ERR`, `SEC-ABUSE` (throttle:10,1 existente)
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** dos requests concurrentes a `trigger-ocr` pasan el
+chequeo `ocr_processed_at === null` antes de cualquier lock y despachan dos
+`ProcessTicketOcr` sobre la misma foto: doble request pago al proveedor OCR
+(Azure) y escrituras de `ocr_log`/`ocr_data` con última-escritura-gana. El
+throttle `10,1` limita la tasa pero no impide el par concurrente, y
+`confirmScan` del frontend no tiene guarda de "en curso".
+**Impacto:** costo duplicado por request al proveedor y `ocr_log`/
+`ocr_data` con última-escritura-gana (posible entrelazado de líneas de log).
+No se verificó si el estado persistido final puede quedar inconsistente:
+"mismo cálculo sobre la misma foto" no está probado (dos llamadas al
+proveedor pueden diferir; p.ej. respuesta transitoria distinta).
+**Estado:** 🔲 abierto — puede evaluarse dentro del bloque de H-054 (guarda
+bajo lock o marca "encolado" única) o por separado.
+
+#### H-056 — Un fallo transitorio de `/auth/me` destruye la sesión en el arranque
+```
+Severidad:   🟡 medio · Categoría: calidad / disponibilidad de sesión
+Ubicación:   pallet-frontend/src/auth/AuthContext.jsx:36-43
+             (refreshMe: catch incondicional → endSession)
+Referencia:  `FE-SESSION`, `FE-DATA`, `QA-RESILIENCE`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09, SHA 04d442e)
+```
+**Qué está pasando:** `refreshMe` captura **cualquier** error de
+`GET /auth/me` —incluidos `500`, timeout de 15 s y cortes de red— y ejecuta
+`endSession()`: borra el token, limpia React Query y purga caches privadas,
+obligando a re-login aunque el token siga siendo válido en servidor. El usuario
+no distingue "sesión vencida" de "backend caído". El `401` sí corresponde a
+`endSession` (autoridad única de D-024); el problema es extenderlo a fallos
+transitorios sin respuesta de invalidación.
+**Impacto:** indisponibilidad evitables de la sesión ante inestabilidad del
+backend o de la red; en producción con Render Free (cold starts) el arranque
+puede coincidir con `/auth/me` lento.
+**Estado:** ✅ corregido y verificado localmente sobre la base `6e2c126`,
+rama `codex/h056-session-resilience`, con cambios sin commit al cierre del
+bloque. `refreshMe` ya no ejecuta `endSession` ante cualquier fallo: la
+excepción quedó acotada a los fallos transitorios previstos —`5xx` con
+respuesta, timeout, corte de red sin respuesta y `200` con identidad
+inválida según el contrato— que conservan el token y publican un estado
+recuperable con reintento manual (`SessionUnavailable` + `retrySession`),
+sin identidad ni pantallas privadas hasta el `200`. La identidad sólo se
+confirma con la forma real de `AuthController::me` (`user` objeto con `id`
+numérico, `name` y `email` no vacíos): un `200` truthy con `{}`, array,
+string o campos faltantes no publica usuario. `401`/`403` y cualquier otro
+error HTTP —incluidos otros `4xx`— mantienen el cierre por la autoridad
+única de D-024. Las respuestas tardías se descartan si el token cambió o
+la sesión se cerró. Regresión
+`src/auth/sessionResilience.test.jsx`: 9/11 tests fallaban antes del
+arreglo reproduciendo H-056; tras la corrección de la revisión de Codex,
+10/13 casos nuevos fallaban sobre la versión anterior (identidad truthy y
+`404` degradado) y los 24/24 pasan junto a la suite frontend completa
+(99/99), lint, build, verify-sw y audit en verde. La adaptación de
+D-024/D-030 quedó aprobada por el usuario en D-035 el 2026-12-11.
+Commit/push/PR draft autorizados; CI del nuevo HEAD, merge y deploy
+no acreditados por esta evidencia local.
+**Continuación 2026-12-11:** la revisión UI/accesibilidad del cambio
+publicado (PR #13 draft en `b32247a`, harness CDP loopback con API
+ficticia; informe externo `h056-ui-review`) verificó los recorridos de
+arranque, reintento, teclado, responsive y contraste, y detectó una
+pérdida de foco: `disabled={checking}` enviaba el foco a `body` al
+activar «Reintentar» por teclado y no lo recuperaba tras la falla.
+Corrección acotada en el bloque `h056-session-focus-fix`:
+`SessionUnavailable` usa `aria-disabled` más guard en `onClick`, sin
+`disabled` nativo ni gestión forzada de foco; regresiones Vitest nuevas
+y verificación en navegador 14/14 (foco conservado durante y después del
+vuelo, un solo envío, reactivación tras falla, sin secuestro de foco,
+recuperación 200 y cierre 401 intactos). El hallazgo del drawer móvil se
+registró aparte como H-062 (preexistente, fuera del diff). Limitaciones
+declaradas: sin lector de pantalla real y zoom 200 % aproximado por
+viewport equivalente; la conformidad completa de accesibilidad no se
+declara. Publicación del nuevo diff, CI remoto, merge y deploy pendientes
+de Codex.
+
+#### H-057 — Los catch de Telegram registran `getMessage()` y pueden volcar el token del bot
+```
+Severidad:   🟡 medio · Categoría: seguridad
+Ubicación:   pallet-backend/app/Helpers/TelegramNotifier.php (catch de `send`)
+             y app/Http/Controllers/Api/TelegramBotController.php (catch de
+             `createBaseAndUpload`, `runUpload` y `handlePhotoWithCaption`)
+Referencia:  `SEC-LOG`, `SEC-SECRET`, `BE-ERR`, `QA-SEC`
+Origen:      relevamiento acotado de fallos y recuperación (2026-12-09,
+             SHA 04d442e — Recorrido 4, observación de saneamiento de logs);
+             saneado en bloque posterior sobre 2f8259d
+```
+**Qué está pasando:** los cuatro `catch (\Throwable)` registraban
+`$e->getMessage()` concatenado al mensaje de log. El token del bot viaja en el
+path de la URL (`bot{token}`) y el mensaje de error cURL de Guzzle incluye la
+URI (`CurlFactory::createRejection` agrega ` for <uri>`; `redactUserInfo`
+solamente oculta userinfo, no el path). Un timeout o fallo de conexión con
+`api.telegram.org` podía escribir el token en el log de aplicación.
+**Exposición productiva no acreditada:** no se examinaron logs reales; el
+riesgo queda sustentado por lectura del camino del mensaje de excepción.
+**Impacto:** quien acceda al log podría obtener el token del bot y operar la
+cuenta de Telegram configurada. El saneamiento se limita a los cuatro caminos
+examinados; no acredita protección global de todos los logs.
+**Estado:** ✅ corregido y verificado localmente sobre la base `2f8259d`, rama
+`codex/telegram-log-redaction`, con cambios sin commit al cierre del bloque.
+Los cuatro registros usan mensaje estático y contexto mínimo permitido
+(`operation`, `provider`, `exception` = clase de la excepción); niveles
+conservados (`warning` en el notifier, `error` en el bot) y respuestas al
+usuario sin cambios. Regresión
+`tests/Feature/Telegram/TelegramErrorLogRedactionTest.php`: antes del
+arreglo 5/7 tests fallaban con el token ficticio visible en el mensaje;
+después 7/7 OK junto a la suite backend completa. Sin publicar, merge ni
+deploy.
+
+#### H-058 — `nesbot/carbon` 3.15.1 con dos advisories moderadas de complejidad algorítmica
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`nesbot/carbon` 3.15.1, transitivo
+de laravel/framework v12.74.0, que requiere ^3.8.4)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      gate `ci` de PR #8 sobre `bd43c901` (run 48446729774, job
+             148812209918; evidencia externa reportada por Codex el 2026-12-09);
+             reproducido localmente con `composer audit --locked`
+```
+**Qué está pasando:** `composer audit` reportó 2 advisories moderadas sobre
+`nesbot/carbon` 3.15.1: GHSA-2v85-79j8-g549 / CVE-2026-141398
+(PKSA-f7y1-63y2-26n7; complejidad cuadrática de `isoFormat()`/`translatedFormat()`
+en la longitud del formato, `>=2.0.0, <=3.15.1`) y GHSA-5m4p-gmwq-gpww /
+CVE-2026-140253 (PKSA-4m8w-st5d-6d84; complejidad cuadrática de
+`CarbonInterval::fromString()`/`parseFromLocale()` en la cantidad de partes,
+`>=1.25.0, <=3.15.1`). Ambas están parcheadas en 3.15.2, publicada el
+2026-12-02 según Packagist y el release oficial de CarbonPHP/carbon.
+**Impacto:** el paso `composer audit` del job `ci` quedó en rojo sobre el HEAD
+de PR #8 y bloqueó el gate aunque los demás checks habían pasado; los npm audits
+posteriores quedaron omitidos por ese fallo. Las superficies vulnerables exigen
+un formato de fecha o un string de duración controlado por el usuario; no se
+encontró en `app/`, `routes/`, `config/` ni `database/` ningún uso de
+`isoFormat`, `translatedFormat`, `fromString`, `parseFromLocale` ni
+`setFormatFunction`, y en `vendor/laravel` sólo hay anotaciones `@method`
+docblock de `parseFromLocale` (método de fecha, no `CarbonInterval`). Riesgo de
+presencia en la cadena de suministro: sin explotación demostrada ni exposición
+productiva acreditada.
+**Estado:** ✅ corregido y verificado localmente sobre la base `bd43c901`, rama
+`codex/carbon-security-fix`, con cambios sin commit al cierre del bloque.
+`composer update nesbot/carbon` aplicó la actualización mínima —0 installs,
+0 removals, `composer.json` intacto— a 3.15.2 (`43b1607`); `composer audit`
+reporta 0 advisories; Pint `--test`, PHPStan, suite backend completa
+(494 passed/2 skipped) y audits npm de ambos componentes activos en verde.
+Evidencia saneada en `docs/evidencia/2026-12-09-carbon-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
+publicación de PR #8 siguen pendientes de la revisión de Codex.
+
+#### H-059 — `laravel/framework` 12.74.0 y `guzzlehttp/guzzle` 7.16.1 con 14 advisories
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`laravel/framework` v12.74.0;
+             `guzzlehttp/guzzle` 7.16.1 transitivo; `nesbot/carbon` ya en
+             3.15.2 y fuera de los avisos)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      gate `ci` de PR #10 sobre `4a43573` (run 48613763370, job
+             149392887410; evidencia externa reportada por Codex el
+             2026-12-10, captura saneada
+             `docs/evidencia/2026-12-10-pr10-publicacion-codex.json`);
+             reproducido localmente con `composer audit --locked`
+```
+**Qué está pasando:** `composer audit` reportó 14 advisories sobre 2 paquetes:
+9 medias sobre `laravel/framework` v12.74.0 y 5 sobre `guzzlehttp/guzzle`
+7.16.1 (2 medias, 3 bajas). Las de Laravel se agrupan en tres tandas de
+parche: 12.75.0 (tres advisories de la regla `distinct`: bypass con claves
+UTF-8 inválidas, DoS y bypass con claves vacías), 12.76.0 (cinco: dos de
+`X-Forwarded-Prefix` vía proxies confiables, una de agotamiento de memoria
+en mensajes de validación, una de inyección HTML en tags `@vite` y un open
+redirect en `enforceSameOrigin()`) y 12.77.0 (inyección de operador en la
+forma de dos argumentos de `whereRelation()`/`wherePivot()`/`whereNot()`,
+GHSA-4829-mfp9-g3rr). Las de Guzzle cubren parseo de headers/host/fragmentos
+y credenciales de proxy, con parches entre 7.16.3 y 7.17.4.
+**Impacto:** el paso `composer audit` del job `ci` quedó en rojo sobre el HEAD
+de PR #10 y bloqueó el gate; los npm audits posteriores quedaron omitidos.
+Evaluación de alcanzabilidad por lectura (sin afirmar explotación ni
+exposición productiva): `whereRelation`/`wherePivot`/`whereNot` no se usan
+en `app/`; los advisories de `X-Forwarded-Prefix` exigen proxies confiables
+y el checkout examinado no configura `trustProxies()` ni `trustedproxy`.
+Con esos valores y sin activarse la detección automática de Laravel
+Cloud/Forge/Vapor, no se confiaría en esos headers. No se inspeccionaron
+la configuración efectiva ni el entorno de Render: la lectura local no
+acredita ausencia de exposición productiva. `redirect()`/
+`RedirectResponse` no se usa en rutas ni controladores; la regla `distinct`
+sí se usa en `StorePalletBaseRequest` y `MigratePalletBaseRequest` sobre
+`items.*.order_item_id` (entrada autenticada); Guzzle se alcanza vía Laravel
+HTTP client (URLs fijas de Telegram) y aws-sdk-php (R2), sin proxy
+configurado en código y sin verificación de variables de entorno productivas.
+Riesgo de presencia en la cadena de suministro: se actualiza porque existe
+versión compatible, como exige `DO-SUPPLY`.
+**Estado:** ✅ corregido y verificado localmente sobre la base `4a43573`,
+rama `codex/carbon-security-fix`, con cambios sin commit al cierre del
+bloque. `composer update laravel/framework "guzzlehttp/guzzle:7.17.4"
+guzzlehttp/promises guzzlehttp/psr7` aplicó el cambio mínimo —0 installs,
+4 updates, 0 removals, `composer.json` intacto— a `laravel/framework`
+v12.77.0, `guzzlehttp/guzzle` 7.17.4, `guzzlehttp/promises` 2.6.2 y
+`guzzlehttp/psr7` 2.13.7 (éstos dos forzados por los requires de Guzzle);
+`nesbot/carbon` se conserva en 3.15.2. `composer audit` y
+`composer audit --locked` reportan 0 advisories; instalación limpia desde
+lock en entorno aislado OK; Pint `--test`, PHPStan, suite backend completa
+(494 passed/2 skipped) y audits npm de ambos componentes activos en verde.
+El backport de GHSA-4829 a 12.77.0 quedó verificado en el advisory, el
+release notes y Packagist (no se asumió ni se saltó a Laravel 13). Evidencia
+saneada en `docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
+publicación en PR #10 siguen pendientes de la revisión de Codex.
+
+#### H-060 — `POST /customers` con `name` duplicado devuelve `500` por falta de regla `unique`
+```
+Severidad:   🟡 medio · Categoría: calidad / contrato de error
+Ubicación:   pallet-backend/app/Http/Requests/StoreCustomerRequest.php
+             (`name` sin `unique:customers,name`); la constraint
+             `UNIQUE` existe en `database/migrations/0002_create_customers_table.php`
+Referencia:  `BE-VALID`, `BE-ERR`, `SEC-INPUT`, `QA-CONTRACT`
+Origen:      caracterización de H-020 (bloque `h020-customer-validation`,
+             2026-12-10, rama histórica `codex/h020-customer-validation`; actual `refactor/h020-customer-validation`)
+```
+**Qué está pasando:** la validación de `store` exige `required|string|max:255`
+sobre `name` pero no `unique`, mientras la columna `customers.name` es `UNIQUE`
+a nivel de tabla. Un alta con un `name` ya existente pasa la validación, llega
+a `Customer::create()` y la constraint aborta con `QueryException`: el handler
+global responde `500` con `{"message":"Ocurrió un error inesperado.",
+"error_id":"<uuid>"}` y header `X-Error-Id`. `quit` sí tiene regla `unique` y
+responde `422` `validation.unique` — el mismo caso en `name` no.
+**Por qué importa:** entrada de usuario válida según el contrato produce un
+error interno genérico en vez de un `422` de validación; el cliente no puede
+distinguir "nombre repetido" de una falla del servidor. En el caso probado, la constraint impidió crear una fila duplicada; el
+contrato de error es el equivocado (misma familia de criterio que H-021/H-050).
+**Evidencia:** `CustomerStoreContractTest::store_name_duplicado_choca_con_unique_de_base`
+caracteriza el comportamiento vigente (500 + `error_id` + header, sin fila
+nueva) en SQLite. PostgreSQL no fue ejecutado localmente; el gate remoto
+postgres-concurrency no sustituye ejecutar estos 14 tests de contrato en ese motor.
+**Estado:** 🔲 abierto. Detectado durante la extracción a Form Request de
+H-020; **no se corrigió en ese bloque** por consigna de preservar el contrato
+observable. Corregirlo (agregar `unique:customers,name`) cambia el contrato:
+`500` → `422` `validation.unique`, y exige revisar si el frontend maneja el
+caso. Requiere decisión propia.
+
+#### H-061 — `league/commonmark` 2.10.4 con tres advisories de denegación de servicio
+```
+Severidad:   🟡 medio · Categoría: seguridad / supply chain
+Ubicación:   pallet-backend/composer.lock (`league/commonmark` 2.10.4,
+             transitivo de laravel/framework v12.77.0, que requiere ^2.8.1)
+Referencia:  `DO-SUPPLY`, `SEC-SUPPLY`, `QA-SEC`
+Origen:      estado comprobado por Codex en el prompt del bloque
+             `commonmark-security-fix` (2026-12-11) sobre la base
+             `6e2c126`; reproducido localmente con `composer audit
+             --locked`
+```
+**Qué está pasando:** `composer audit --locked` reportó 3 advisories sobre
+`league/commonmark` 2.10.4: GHSA-jj45-w5cj-2hc8 / PKSA-2bmm-q557-5vc9
+(media; expresiones regulares ineficientes con DoS especialmente con PCRE
+JIT deshabilitado, afectadas `<=2.10.8`, parche 2.10.9), GHSA-h4px-59g8-q37c
+/ PKSA-m1cp-gj4q-vmzp (baja; `max_delimiters_per_line` subcontaba rachas
+largas de delimitadores, afectadas `>=2.6.0,<2.10.8`, parche 2.10.8) y
+GHSA-8q9g-2c37-97xp / PKSA-r8hh-2rbv-9n38 (media; backtracking excesivo en
+`AttributesExtension`, afectadas `>=2.0.0,<2.10.8`, parche 2.10.8). Las tres
+están verificadas en las páginas oficiales de GitHub Security Advisories;
+la más restrictiva (GHSA-jj45-w5cj-2hc8) declara parche en 2.10.9.
+**Impacto:** las tres son de disponibilidad (complejidad algorítmica sobre
+Markdown no confiable); GHSA-8q9g-2c37-97xp exige además la extensión
+opt-in `AttributesExtension`, que ningún código propio ni configuración de
+Laravel registra. Evaluación de alcanzabilidad por lectura (sin afirmar
+explotación ni exposición productiva): `composer why` muestra que sólo
+`laravel/framework` requiere la librería; en Illuminate sus únicos
+consumidores son `Str::markdown()`/`Stringable::markdown()` y
+`Illuminate\Mail\Markdown` (correos/notificaciones markdown). No hay
+llamadas `Str::markdown()`, `->markdown()`, `->notify()`, `Notification::`
+ni `Mail::` en `app/`; no existen `app/Notifications` ni `app/Mail`; el
+trait `Notifiable` de `User` no es invocado; `MAIL_MAILER=log` y
+`resources/views` sólo contiene `welcome.blade.php`. Los `parse_mode`
+`Markdown` de Telegram/WhatsApp son marcado de la Bot API interpretado del
+lado del proveedor, no de esta librería. Riesgo de presencia en la cadena
+de suministro: se actualiza porque existe versión compatible, como exige
+`DO-SUPPLY`.
+**Estado:** ✅ corregido y verificado localmente sobre la base `6e2c126`,
+rama `codex/commonmark-security-fix`, con cambios sin commit al cierre del
+bloque. `composer update "league/commonmark:2.10.9"` aplicó el cambio
+mínimo —0 installs, 1 update, 0 removals, `composer.json` intacto— a
+2.10.9 (`ab5ff8c8`); `composer audit` y `composer audit --locked` reportan
+0 advisories; instalación limpia desde lock en directorio aislado OK;
+Pint `--test`, PHPStan, suite backend completa (494 passed/2 skipped) y
+audits npm de ambos componentes activos en verde. En Packagist existen
+2.10.10–2.10.12, fuera del cambio mínimo indicado; ninguna advisory
+publicada afecta a 2.10.9. Evidencia saneada en
+`docs/evidencia/2026-12-11-commonmark-security-audit.json`.
+Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo sigue
+pendiente de la revisión de Codex.
+**Actualización de Codex 2026-12-11:** publicado en `7417df5` e integrado
+mediante PR #12 (`1d19593`); cuatro checks y probe 8/8 verificados sobre
+el SHA de merge. Captura externa saneada en
+`docs/evidencia/2026-12-11-pr12-integracion-codex.json`. Sin deploy.
+
+#### H-062 — Drawer móvil fuera de pantalla permanece en el orden de Tab
+```
+Severidad:   🟡 medio · Categoría: calidad / accesibilidad
+Ubicación:   pallet-frontend/src/ui/SidebarLayout.jsx (`aside` con
+             `-translate-x-full` por debajo de `lg` sin `visibility:hidden`
+             ni `inert` mientras está cerrado)
+Referencia:  `FE-A11Y`, `FE-UI`, `QA-A11Y`
+Origen:      revisión UI/accesibilidad del estado H-056 (2026-12-11,
+             harness CDP loopback, informe externo `h056-ui-review`);
+             preexistente al diff del PR #13
+```
+**Qué está pasando:** en viewport <`lg` el `<aside>` queda trasladado fuera
+de pantalla (`-translate-x-full`) pero sigue renderizado y enfocable: las
+primeras ~10 paradas de Tab («Cerrar menú», los 8 enlaces del nav y el
+toggle de tema del sidebar) caen sobre controles con `rect.right <= 0`,
+antes de alcanzar los controles visibles («Abrir menú», «Modo oscuro» del
+header y el contenido). Afecta a toda ruta autenticada en móvil, no sólo
+al estado recuperable de H-056.
+**Impacto:** el usuario de teclado móvil debe atravesar ~10 paradas de Tab
+con foco invisible antes de llegar a la acción principal; el foco no es visible
+(WCAG 2.4.3 Focus Order y 2.4.7 Focus Visible). No bloquea la tarea pero
+degrada la navegación por teclado en móvil.
+**Estado:** 🔲 abierto — hallazgo preexistente registrado durante la
+revisión UI de H-056; fuera del diff de ese PR y sin corrección en él.
+Corrección acotada propuesta: `max-lg:invisible` (o `inert` +
+`aria-hidden`) en el `aside` cerrado en móvil para excluirlo del tab
+order; pendiente de bloque separado.
+
 ---
 
 ## 3. RESUMEN POR CATEGORÍA
 
 | Categoría | 🔴 | 🟠 | 🟡 | ⚪ | Total |
 |---|---|---|---|---|---|
-| Seguridad | 1 | 3 | 5 | 0 | 9 |
-| Integridad de datos | 7 | 6 | 3 | 2 | 18 |
+| Seguridad | 1 | 3 | 9 | 0 | 13 |
+| Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
-| Calidad | 0 | 3 | 10 | 7 | 20 |
-| **Total** | **8** | **12** | **19** | **9** | **48** |
+| Calidad | 0 | 3 | 14 | 8 | 25 |
+| **Total** | **8** | **12** | **28** | **10** | **58** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`; H-062, de la revisión UI/accesibilidad de H-056 del mismo día sobre `b32247a` (PR #13). H-060 proviene de la caracterización de clientes del 2026-12-10, integrada localmente sobre `c6e33c4` el 2026-12-11; permanece abierto.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 
@@ -1304,3 +1694,16 @@ Con 120 registros sobre SQLite local, el escenario reproducible pasó de 120 a 2
 | _(pendiente — correr `benchmarks/k6-hot-endpoints.js`)_ | | | | |
 
 **Cómo se mide:** ver `benchmarks/README.md`.
+
+---
+
+## Consolidación documental 2026-12-07 — D-034
+
+Se corrigen instrucciones desactualizadas y la espera histórica del primer run de
+H-031. Runner Vitest existe (D-023); RESET_ON_STARTUP fue retirado del candidato
+(D-011), mientras el código desplegado viejo conserva otro alcance. No se realizó
+una nueva auditoría funcional/productiva ni se reabrieron hallazgos cerrados.
+H-029: env/bucket productivos aportados por el usuario son evidencia favorable,
+no prueba de persistencia ante redeploy; sigue abierto en ese alcance. H-038
+sigue requiriendo la decisión sobre Nixpacks aunque Docker esté confirmado.
+Evidencia y límites: EJECUCION y docs/bloques/2026-12-07-contexto-continuidad.json.

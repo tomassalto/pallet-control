@@ -1,0 +1,192 @@
+{
+  "id": "2026-12-11-commonmark-security-fix",
+  "objetivo": "Corregir las tres advisories de league/commonmark 2.10.4 (GHSA-jj45-w5cj-2hc8/PKSA-2bmm-q557-5vc9 media, GHSA-h4px-59g8-q37c/PKSA-m1cp-gj4q-vmzp baja, GHSA-8q9g-2c37-97xp/PKSA-r8hh-2rbv-9n38 media) con la actualizacion minima compatible a 2.10.9, version que cubre el advisory mas restrictivo (afectadas <=2.10.8).",
+  "alcance": "Solo pallet-backend/composer.lock: league/commonmark 2.10.4 -> 2.10.9 via composer update parcial (0 installs, 1 update, 0 removals, composer.json intacto). Sin cambios de codigo funcional, sin ignores de advisories, sin actualizacion general de dependencias, sin upgrade fuera del parche indicado por Codex (existen 2.10.10-2.10.12 en Packagist, fuera del minimo), sin tocar .env real, credenciales, master, protecciones, workflows ni tools/backup-produccion. Sin OCR, sesion, backup ni migracion.",
+  "base_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+  "inicio": "2026-12-11T01:49:00-03:00",
+  "cierre": "2026-12-11T02:23:56-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "pallet-backend/composer.lock",
+    "PLAN.md",
+    "EJECUCION.md",
+    "AUDITORIA.md",
+    "docs/bloques/2026-12-11-commonmark-security-fix.json",
+    "docs/evidencia/2026-12-11-commonmark-security-audit.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-SUPPLY",
+      "aplicacion": "Un lockfile por componente activo; dry-run dirigido a league/commonmark:2.10.9 antes de aplicar; actualizacion minima dentro del rango ^2.8.1 que exige laravel/framework v12.77.0, sin upgrades mayores ni audit fix --force; excepciones de CVE no aplican porque existe version compatible.",
+      "evidencia": "docs/evidencia/2026-12-11-commonmark-security-audit.json"
+    },
+    {
+      "id": "SEC-SUPPLY",
+      "aplicacion": "Review del diff del lock (solo la entrada de league/commonmark: version, source/dist y timestamp), composer.json sin cambios, composer audit en 0 tras el update y revision de alcanzabilidad de los consumidores de Markdown en codigo propio y en los consumidores de Laravel (Str::markdown, Illuminate\\Mail\\Markdown, correos/notificaciones).",
+      "evidencia": "pallet-backend/composer.lock"
+    },
+    {
+      "id": "QA-SEC",
+      "aplicacion": "Hallazgo reproducible con comando y evidencia: composer audit --locked reprodujo las 3 advisories sobre 2.10.4 antes del parche y composer audit quedo en 0 despues; las tres GHSA se verificaron en sus paginas oficiales; la alcanzabilidad se evaluo por lectura sin afirmar explotacion ni exposicion productiva.",
+      "evidencia": "docs/evidencia/2026-12-11-commonmark-security-audit.json"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Gates backend segun CI sobre PHP 8.4.27: composer validate, instalacion limpia desde lock en entorno aislado, composer audit, Pint --test, PHPStan/larastan, php artisan test completo (494 passed/2 skipped) y build frontend previo para assets de tests.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Cierre con evidencia ejecutada local: todos los gates del job ci y de los audits npm en verde sobre el arbol modificado; DoD documental cumplido con PLAN/EJECUCION/AUDITORIA actualizados y registro de bloque.",
+      "evidencia": "docs/bloques/2026-12-11-commonmark-security-fix.json"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "El cambio reduce superficie de supply chain sin introducir ignores ni debilitar gates; se distingue evidencia ejecutada (audit local en 0) del estado reportado por Codex en el prompt del bloque, que no es una ejecucion propia de Devin ni un CI remoto.",
+      "evidencia": "docs/evidencia/2026-12-11-commonmark-security-audit.json"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Se ejecutaron localmente los mismos gates que define backend-ci.yml (install implicito via composer update, Pint, PHPStan, artisan test, composer audit, npm audit backend y frontend, build y verify-sw del frontend); el resultado remoto sobre el nuevo HEAD queda pendiente de publicacion por Codex.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Sin cambios de codigo: PHPStan y Pint en verde confirman que el bump de version no altera el analisis estatico ni el estilo; ningun test nuevo que solo verifique el numero de version.",
+      "evidencia": "pallet-backend/phpstan.neon"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual: la base 6e2c126 (merge del PR #11 con el probe de transporte) contiene la cadena Carbon/Telegram/Laravel-Guzzle; el bloque commonmark-security-fix corrigio H-061 con cambio minimo del lock a 2.10.9, gates locales en verde y entrega sin commit; se agregan H-061 a los corregidos sin reemplazar pendientes concurrentes."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama/worktree, ruta normativa, advisories y fuentes oficiales, cambio de lock, alcanzabilidad, gates ejecutados, hallazgo H-061 y continuidad; enlaza este registro."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-061 registrado (seguridad/supply chain, medio): 3 advisories de league/commonmark 2.10.4 corregidas con 2.10.9; resumen por categoria actualizado (55->56, seguridad 12->13) y nota de origen con reserva de H-060 para la entrega de clientes."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "No hay trade-off: DO-SUPPLY/SEC-SUPPLY exigen actualizacion minima con version compatible disponible dentro del rango ^2.8.1 de laravel/framework; no se adoptan ignores, excepciones, constraints nuevos ni salto a 2.10.10+ ni a otra rama. D-034 y decisiones vigentes sin cambios."
+    }
+  },
+  "checks": [
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked (pallet-backend, sobre la base 6e2c126, antes del update)",
+      "resultado": "ok",
+      "detalle": "Reproduccion del estado reportado por Codex: 3 advisories sobre league/commonmark 2.10.4 (PKSA-2bmm-q557-5vc9/GHSA-jj45-w5cj-2hc8 media <=2.10.8; PKSA-m1cp-gj4q-vmzp/GHSA-h4px-59g8-q37c baja >=2.6.0,<2.10.8; PKSA-r8hh-2rbv-9n38/GHSA-8q9g-2c37-97xp media >=2.0.0,<2.10.8)."
+    },
+    {
+      "comando": "Verificacion de fuentes oficiales GHSA y Packagist",
+      "resultado": "ok",
+      "detalle": "Las tres paginas oficiales confirman rangos y parches (2.10.8 y 2.10.9); Packagist p2 confirma 2.10.9 (ref ab5ff8c80fd69abaeb4d57d7711d389248f219e4) y que existen 2.10.10-2.10.12 posteriores, fuera del minimo indicado."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update \"league/commonmark:2.10.9\" --dry-run",
+      "resultado": "ok",
+      "detalle": "Lock file operations: 0 installs, 1 update, 0 removals; Upgrading league/commonmark (2.10.4 => 2.10.9). Cambio unico, sin forzar otras dependencias ni -W."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar update \"league/commonmark:2.10.9\" --working-dir=pallet-backend",
+      "resultado": "ok",
+      "detalle": "Mismo resultado del dry-run; post-autoload-dump y package:discover correctos; post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer.lock difiere solo en la entrada de commonmark (5 inserciones, 5 eliminaciones)."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar validate --no-check-publish (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "composer.json valido e intacto."
+    },
+    {
+      "comando": "composer install --prefer-dist --no-interaction --no-progress --no-scripts en directorio aislado con composer.json+composer.lock copiados",
+      "resultado": "ok",
+      "detalle": "126 installs desde lock en C:/Users/tomis/AppData/Local/Temp/pallet-commonmark-lock-check; plataforma PHP 8.4.27 verificada; autoload generado; league/commonmark instalado en 2.10.9 confirmado en vendor/composer/installed.json. Los scripts artisan se ejercitaron en la instalacion real del worktree."
+    },
+    {
+      "comando": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked y composer audit (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "No security vulnerability advisories found en ambos modos tras el update."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/pint --test",
+      "resultado": "ok",
+      "detalle": "Estilo conforme; sin cambios de codigo no hubo nada que corregir."
+    },
+    {
+      "comando": "C:/php84/php.exe vendor/bin/phpstan analyse --memory-limit=1G",
+      "resultado": "ok",
+      "detalle": "No errors sobre la configuracion phpstan.neon (larastan)."
+    },
+    {
+      "comando": "C:/php84/php.exe artisan test",
+      "resultado": "ok",
+      "detalle": "Suite backend completa: 494 passed, 2 skipped, 0 failed (3189 assertions). La primera corrida fallo solo en ExampleTest por ausencia de public/app/index.html (frontend sin build, igual que en CI); tras npm run build la suite quedo verde."
+    },
+    {
+      "comando": "npm ci && npm run lint && npm test && npm run build && node scripts/verify-sw.mjs (pallet-frontend); npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "Lint limpio, 75/75 tests (12 archivos), build y generacion PWA correctos, verify-sw OK y 0 vulnerabilidades moderadas o superiores."
+    },
+    {
+      "comando": "npm ci && npm audit (pallet-backend)",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades en el package-lock del backend; whatsapp-bot no auditado por exclusion acordada (D-001)."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el diff contra la base."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Pruebas del verificador de coherencia en verde."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Coherencia mecanica OK: registro valido, cobertura completa del diff y enlace en EJECUCION."
+    },
+    {
+      "comando": "postgres-concurrency (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de PostgreSQL/Docker (docker: command not found). El alcance verificado del bloque es local; este gate sigue siendo obligatorio en CI remoto sobre el nuevo HEAD y no se considera aprobado por runs anteriores.",
+      "riesgo": "Una regresion dependiente de PostgreSQL podria no detectarse con la suite SQLite, aunque el cambio se limita a una version de paquete del lock.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    },
+    {
+      "comando": "container-security (ejecucion local)",
+      "resultado": "no_aplica",
+      "detalle": "No ejecutado localmente por ausencia de Docker. El build, las verificaciones de runtime, el contrato de healthcheck y el paso del probe de transporte Guzzle siguen siendo obligatorios en CI remoto sobre el nuevo HEAD; los resultados de SHAs anteriores no acreditan el arreglo.",
+      "riesgo": "La instalacion del cambio en la imagen y su compatibilidad con el runtime de contenedor aun no estan acreditadas para el nuevo arbol.",
+      "responsable": "Codex: verificar el gate remoto del HEAD publicado antes de proponer o ejecutar merge.",
+      "vencimiento": "Antes de cualquier merge del arreglo; sin gate remoto verde no se integra."
+    },
+    {
+      "comando": "Revision Codex: composer validate; composer audit --locked --format=json; php artisan test --compact",
+      "resultado": "ok",
+      "detalle": "Confirmacion independiente del diff minimo CommonMark; composer.json valido; audit con advisories vacias; suite backend 494 passed, 2 skipped, 3189 assertions en SQLite en memoria. PLAN reconcilia la integracion previa del probe PR #11 y distingue el CI pendiente del nuevo arbol. Otros worktrees preservados; sin publicacion."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-11-commonmark-security-audit.json",
+      "origen": "Captura saneada creada en este bloque: estado reportado por Codex en el prompt, reproduccion local del audit antes/despues, las 3 advisories GHSA con rangos y fuentes oficiales verificadas por Devin, seleccion de version, dry-run, diff de lock, alcanzabilidad y gates locales.",
+      "alcance": "Sustenta H-061 y la justificacion del cambio minimo de dependencias."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/composer.lock",
+      "origen": "composer update parcial ejecutado en este worktree con PHP 8.4.27 y Composer 2.10.2.",
+      "alcance": "Unico cambio del diff de dependencias: league/commonmark 2.10.4 -> 2.10.9 (ref ab5ff8c80fd69abaeb4d57d7711d389248f219e4); 0 installs/0 removals."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff y los gates, y presenta propuesta concreta de commit/push/PR para aprobacion del usuario. CI remoto del nuevo HEAD (incluye postgres-concurrency, container-security con el probe de transporte y project-consistency), merge y deploy quedan pendientes de esa autorizacion. P2 (OCR), P3 (sesion), H-060 (entrega de clientes) y los pendientes de backup/migracion conservan su estado."
+}

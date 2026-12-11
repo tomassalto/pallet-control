@@ -1,0 +1,110 @@
+{
+  "id": "2026-12-07-evidencia-consolidada",
+  "objetivo": "Comprobar el contrato D-034 en sesión nueva sobre ff8beba y consolidar en almacenamiento persistente la evidencia histórica disponible, con inventario y manifiesto saneado",
+  "alcance": "Actualización de PLAN/EJECUCION, inventario acotado de evidencia referenciada, copia verificada de 147 archivos a Documents/pallet-evidencia-consolidada-20261207 y registro del faltante; sin merge, deploy, protección, DB/R2/Render, Drive ni reejecución de ensayos.",
+  "base_sha": "ff8beba422234d5c9c04411b74a73d713a51ab43",
+  "inicio": "2026-12-07T19:38:33-03:00",
+  "cierre": "2026-12-07T19:45:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-07-evidencia-consolidada.json",
+    "docs/evidencia/2026-12-07-evidencia-consolidada.json"
+  ],
+  "normas": [
+    {
+      "id": "DO-CI",
+      "aplicacion": "Continuidad documental en rama propia con gate pull_request; PR borrador hacia codex/migration-preflight-plan y CI del HEAD final verificado tras publicar, sin commit extra para anotarlo.",
+      "evidencia": ".github/workflows/project-consistency.yml"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de cierre que distingue evidencia localizada/preservada, documentos versionados y evidencia primaria no localizada; cobertura del diff por este archivo.",
+      "evidencia": "tools/verificar-coherencia.mjs"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Verificador y tests sin modificaciones; la preservación se documenta, no se relaja el control.",
+      "evidencia": "tools/tests/coherencia.test.mjs"
+    },
+    {
+      "id": "DO-DR",
+      "aplicacion": "Conservación de evidencia histórica recuperable fuera de Temp con hashes verificables; no es backup productivo ni recuperación acreditada.",
+      "evidencia": "docs/evidencia/2026-12-07-evidencia-consolidada.json"
+    },
+    {
+      "id": "SEC-DATA",
+      "aplicacion": "Inventario acotado a rutas registradas, exclusión de .env/claves/dumps/runs y escaneo de patrones de credenciales sobre lo copiado sin hallazgos.",
+      "evidencia": "docs/evidencia/2026-12-07-evidencia-consolidada.json"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado actual refleja PR #4 mergeado con CI verde en ff8beba, consolidación de evidencia y siguiente paso sobre PR #3."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada con comprobación del contrato, preservación verificada, faltantes y límites."
+    },
+    "AUDITORIA.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia ningún H ni evidencia de hallazgos; es consolidación documental de evidencia externa."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Sin trade-off nuevo: la preservación aplica DO-DR/SEC-DATA existentes y D-034 ya gobierna el registro."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs y --ids DO-CI,QA-GATE,QA-STATIC,DO-DR,SEC-DATA",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree nuevo codex/evidencia-preflight-persistente desde ff8beba422234d5c9c04411b74a73d713a51ab43, árbol limpio; normas cargadas por ID."
+    },
+    {
+      "comando": "Inventario acotado + copia + sha256 origen/copia + escaneo de credenciales",
+      "resultado": "ok",
+      "detalle": "147/147 hashes coincidentes en MANIFIESTO-SHA256.txt local; 12 archivos con hash registrado en EJECUCION/registros verificados contra valores acreditados; 0 patrones de secretos en lo copiado; .env/claves/dumps/runs/pgdata excluidos."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato; verificador y tests sin modificaciones."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base ff8beba422234d5c9c04411b74a73d713a51ab43",
+      "resultado": "ok",
+      "detalle": "Cobertura del diff de este bloque (PLAN, EJECUCION y este registro)."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "resultado": "ok",
+      "detalle": "La integración PR #3 sigue cubierta tras el merge del PR #4; contrastado además con el check remoto project-consistency success sobre ff8beba."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace; EJECUCION.md conservado en CRLF."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/evidencia/2026-12-07-evidencia-consolidada.json",
+      "origen": "Ejecución de este bloque: inventario, método, paquetes preservados, faltantes con SHA registrados, exclusiones y límites",
+      "alcance": "Manifiesto saneado de evidencia histórica; no backup productivo ni reejecución de ensayos."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "C:/Users/tomis/Documents/pallet-evidencia-consolidada-20261207/MANIFIESTO-SHA256.txt",
+      "sha256": "e1c8eff47bb47492e679489d9c40d14b804204d925eb8944e5f365170f2b87d1",
+      "origen": "Generado en este bloque con sha256 de los 147 archivos copiados; hash recalculado sobre el propio manifiesto",
+      "alcance": "Integridad de la copia persistente; los originales permanecen en sus ubicaciones."
+    }
+  ],
+  "siguiente_paso": "Publicar PR borrador hacia codex/migration-preflight-plan, verificar CI del HEAD final exacto y entregar inventario/manifiesto/faltantes. Decisión pendiente: integración del PR #3 (draft, checks verdes) y preparación de ventana según runbook con autorización por alcance."
+}

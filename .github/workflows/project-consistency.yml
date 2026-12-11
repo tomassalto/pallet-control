@@ -1,0 +1,35 @@
+name: Project consistency
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  project-consistency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22.23.5'
+      - name: Probar fallos y validaciones del contrato
+        run: node --test tools/tests/coherencia.test.mjs
+      - name: Comprobar coherencia y cobertura del cambio
+        shell: bash
+        env:
+          BASE_PR: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$BASE_PR"
+          if [[ ! "$base" =~ ^[a-f0-9]{40}$ ]] || ! git cat-file -e "$base^{commit}"; then
+            echo 'Falta base de PR válida; el gate no se reduce a estructura.' >&2
+            exit 1
+          fi
+          node tools/verificar-coherencia.mjs --base "$base"

@@ -33,6 +33,10 @@ jobs:
             pallet-backend/package-lock.json
             pallet-frontend/package-lock.json
 
+      - name: Syntax check backup tooling (sin ejecutar operaciones)
+        shell: bash
+        run: find ../tools/backup-produccion -type f -name '*.php' -print0 | xargs -0 -n 1 php -l
+
       - name: Cache Composer dependencies
         uses: actions/cache@v4
         with:
@@ -194,3 +198,11 @@ jobs:
         run: |
           output="$(docker run --rm --entrypoint sh -e APP_ENV=production -e APP_DEBUG=true pallet-control:ci -c '. /deploy-env.sh && printf %s "$APP_DEBUG"')"
           test "$(printf %s "$output" | tail -n 1)" = "false"
+
+      - name: Verify Guzzle transport in production image
+        run: |
+          docker run --rm --network none \
+            --entrypoint php \
+            -v "$PWD/tools/guzzle-transport-probe:/probe:ro" \
+            pallet-control:ci \
+            /probe/probe.php /app/pallet-backend/vendor/autoload.php

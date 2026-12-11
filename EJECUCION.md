@@ -1,7 +1,9 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-03
+**Última actualización:** 2026-12-11
 **Entrada obligatoria:** `ROUTER.md`
+**Último bloque:** [integración H-020 de clientes](docs/bloques/2026-12-11-h020-customer-integration.json).
+Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
 
@@ -840,9 +842,114 @@ La evidencia cruda quedó fuera del repositorio en `C:/Users/tomis/pallet-contro
 
 Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre `591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con Node 22.23.5/npm 10.9.9. Ese verde acredita el pipeline sobre la versión de Node que `setup-node` resuelve para `22` —que sí satisface los engines citados—, no una repetición de los gates locales en un entorno equivalente.
 
+## Sesión preflight de migración — paquete de diagnóstico (2026-12-03)
+
+Rama `codex/migration-preflight-plan`, creada desde `e06dda60da5feb01d5d8d719f42587c0aff2e6bd`. Alcance: paquete nuevo `pallet-backend/database/preflight/` (`preflight.sql`, `GUIA.md`, `fixtures/`), `PLAN.md` y `EJECUCION.md`. Sin cambios de aplicación, dependencias, Docker ni workflows; sin conexión a staging, producción, DB externa ni R2; sin merge ni deploy.
+
+### Qué se entregó
+
+- `preflight.sql`: diagnóstico psql de sólo lectura dentro de una transacción `REPEATABLE READ READ ONLY` con `statement_timeout`/`lock_timeout` acotados. Secciones: identidad (base, usuario, host, puerto, versión), tablas base esperadas, estado de migraciones (las 8 candidatas más deriva contra el inventario conocido de 39), estado de los 31 objetos que el candidato crea (catálogo vs. registro en `migrations`, con `pendiente`/`aplicada`/`parcial_o_inconsistente`) y 11 chequeos de datos `B01`–`B11` con `ocurrencias` y `muestra` de IDs mínimos. Sólo lee objetos del esquema histórico y catálogos: no falla por ausencia de los objetos nuevos.
+- `GUIA.md`: cobertura regla→migración, ejecución futura autorizada (entorno e identidad a comprobar, SHAs a revalidar, credenciales por canal seguro sin valores, permisos, comandos exactos, interpretación, puntos de parada, evidencia mínima del operador y distinción entre snapshot diagnóstico y preflight final en ventana) y separación explícita entre consultar y promover (`DO-RELEASE`/`DO-DR`/`D-006` quedan pendientes, no resueltos).
+- `fixtures/`: cuatro datasets ficticios (válido, EAN duplicado, sobreasignación 11/10, violaciones múltiples), `alterar-estado-parcial.sql` para simular deriva y `snapshot-verificacion.sql` para demostrar no-escritura.
+
+Los chequeos no inventan reglas: cada uno espeja literalmente el preflight o la constraint de las 8 migraciones entre `e9af8ab` y `9a1dbd9`.
+
+### Validación local
+
+PostgreSQL 17.12 desechable (referencia observada de staging: 18.7; la acreditación en la versión objetivo queda pendiente y los fixtures no son preflights sobre datos reales). Bases `preflight_*`: fixture válido → los 11 checks en 0 y `artisan migrate` del candidato exit 0; EAN duplicado → B01=1 y migrate exit 1 en `2026_10_29_000001`; sobreasignación → B02=1 y migrate exit 1 en `2026_10_30_000004`; violaciones → B03–B11 detectadas y migrate exit 1 en `2026_10_30_000001`; estado parcial → 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`; esquema vacío → parada limpia con exit 0. Los snapshots antes/después del preflight fueron idénticos: sin escrituras de filas, esquema ni secuencias.
+
+Evidencia cruda fuera del repositorio en `C:/Users/tomis/pallet-control-migration-preflight-evidence/` (incluye `environment.txt` y las salidas completas por escenario).
+
+### Revisión pre-aceptación del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `924f7b2e852d97221d77bdc3ea5faee0ba61dcbb`, se aplicaron las correcciones pedidas en la revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Identidad antes de negocio**: la sección 0 ya no imprime y sigue; ahora exige seis parámetros `-v esperado_*` (base, usuario, host, puerto, esquema, versión) y los compara campo por campo contra la sesión real. Parámetro ausente o identidad distinta ⇒ `DETENIDO` + `ERROR: preflight: ...` deliberado, exit ≠ 0, sin abrir la transacción ni consultar tablas de negocio. La GUIA documenta qué campos se comparan y qué demuestra la comprobación (el destino exacto de la sesión, no corrección de datos).
+- **Esquema fijado**: dentro de la transacción `READ ONLY` se ejecuta `SET LOCAL search_path` al esquema esperado, por lo que ninguna referencia sin calificar puede mezclar objetos de otros esquemas.
+- **Historial y esquema completos**: la sección 2 amplió las tablas base de 8 a 11 (agrega `orders`, `order_tickets` y `order_ticket_photos`, que las migraciones candidatas tocan) y verifica las 31 migraciones históricas registradas, sin duplicados ni desconocidas en `migrations`. Cualquier desvío ⇒ `NO EVALUABLE` + exit ≠ 0 sin ejecutar B01–B11: "sin desconocidas" ya no se confunde con historial completo. La detección de estados parciales se mantiene y la sección 4 suma `activo` para triggers (`tgenabled` `'O'`/`'A'`), documentando que la verificación es nominal y no compara definiciones completas.
+- **Salida `bloquea` corregida**: ahora vale `ocurrencias > 0` (antes era `true` constante); se añadió la columna `veredicto` (`LIMPIO`/`HALLAZGOS`) por ventana sobre el resumen.
+- **Comando reproducible**: GUIA §3.4 fija `psql -X`, `-v ON_ERROR_STOP=1`, `2>&1 | tee` para conservar stdout+stderr y `${PIPESTATUS[0]}` para el exit real de `psql`; distingue fallo técnico, `NO EVALUABLE`/`DETENIDO` y diagnóstico completo, y recuerda que ningún resultado autoriza migrar.
+- **Fixtures nuevos**: `fixture-faltante-migracion.sql`, `fixture-migracion-duplicada.sql`, `fixture-sin-orders.sql`, `fixture-sin-order-tickets.sql` (renombres reversibles) y `fixture-rol-acotado.sql` (rol `pf_sin_lectura` con permisos insuficientes).
+
+Validación focalizada repetida en el mismo clúster desechable 17.12 con bases `pf2_*` (evidencia en `pallet-control-migration-preflight-evidence/r2/`): válido ⇒ `LIMPIO` exit 0 con snapshots idénticos; inválido ⇒ `HALLAZGOS` con `bloquea=t` sólo en B03–B11; histórica faltante, duplicada, `orders` ausente, `order_tickets` ausente y esquema vacío ⇒ `NO EVALUABLE` exit 3 cada uno; identidad incorrecta y parámetros ausentes ⇒ `DETENIDO` exit 3 antes de negocio; permisos insuficientes ⇒ `ERROR: permission denied` conservado en evidencia, exit 3; estado parcial ⇒ mismos 4/1/3 estados de antes. La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
+Evidencia CI: Actions run `47216333283` (evento `pull_request`, PR #3) sobre `d5ee909326e6775b4007c7defeb727056ad8db9e` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`).
+
+### Segunda revisión del paquete (misma rama, commit adicional)
+
+Sobre la base revisada `361aedd9e0b4e6f90410a8f52608fbc96aef15e6`, se aplicaron las correcciones pedidas en la segunda revisión del PR #3, sin amend ni force-push y sin tocar aplicación, dependencias, Docker ni workflows:
+
+- **Veredicto realmente global**: nueva sección 6 que separa explícitamente `resultado_datos` (B01–B11 de la sección 5), `resultado_esquema` (estados de migración de la sección 4) y `resultado_global` (el peor de ambos). El global nunca es `LIMPIO` si hay migraciones `parcial_o_inconsistente` —lo que incluye triggers esperados inactivos (`activo=f` en `tgenabled` distinto de `'O'`/`'A'`)— ni chequeos de datos con `ocurrencias > 0`. Antes, `pf2_parcial` terminaba `LIMPIO` porque la ventana `MAX()` sólo agregaba B01–B11. Las secciones 4 y 5 duplican su cadena de evaluación en una segunda consulta agregada de una fila (`\gset`) porque la transacción `READ ONLY` no admite tablas temporales (verificado: `CREATE TEMP TABLE` → `cannot execute CREATE TABLE in a read-only transaction`) y `\gset` exige una sola fila; la GUIA documenta que ambas copias deben mantenerse sincronizadas. `DETENIDO`/`NO EVALUABLE` conservan exit ≠ 0 y ningún resultado autoriza migrar.
+- **Propagación del código de salida**: nuevo `run-preflight.sh` en el paquete. Captura `PIPESTATUS` inmediatamente después del pipeline (antes de cualquier otro comando, porque hasta una asignación lo reinicia — verificado en bash), anota `exit_cmd=`/`exit_tee=` al final del log y devuelve al invocador el primer código ≠ 0 entre `psql`, `tee` y la propia anotación: un fallo de `psql` o de la captura del log ya no puede quedar oculto por un `echo|tee` posterior. La GUIA §3.4 documenta esta variante de shell como la validada.
+- **Fixture nuevo**: `fixtures/fixture-trigger-deshabilitado.sql` (deshabilita `trg_pboi_assigned_le_ordered`; requiere las 8 migraciones candidatas aplicadas).
+
+Validación focalizada repetida en el mismo clúster desechable **PostgreSQL 17.12** (evidencia cruda en `pallet-control-migration-preflight-evidence/r3/`, fuera del repo), todo a través de `run-preflight.sh`:
+
+- `pf2_valido`: `datos=LIMPIO`, `esquema=LIMPIO`, `global=LIMPIO`, envoltorio exit 0; snapshots antes/después idénticos.
+- `pf2_viol`: `datos=HALLAZGOS` (9 checks: B03–B11), `esquema=LIMPIO`, `global=HALLAZGOS`, exit 0.
+- `pf2_parcial` (datos válidos + deriva de esquema): `datos=LIMPIO`, `esquema=HALLAZGOS` (4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente`), **`global=HALLAZGOS`** — el caso que antes informaba `LIMPIO`.
+- `pf2_trigger` (nuevo: `e9af8ab` + `fixture-valido` + migrate candidato 8/8 + trigger deshabilitado): `2026_10_30_000004` `parcial_o_inconsistente` con `activo=f`, `datos=LIMPIO`, `global=HALLAZGOS`.
+- Identidad incorrecta (`esperado_base=pf2_otro`) y permisos insuficientes (`pf_sin_lectura`): envoltorio exit 3 con `DETENIDO` / `ERROR: permission denied for table order_items` conservados en el log (`exit_cmd=3`).
+- Fallo de captura del log (ruta inexistente): envoltorio exit 1 aunque `psql` terminó en 0 — evidencia incompleta cuenta como fallo.
+- Parámetros ausentes y `pf2_faltante`: envoltorio exit 3 con `DETENIDO`/`NO EVALUABLE` y `exit_cmd=3` en el log.
+
+La acreditación en PostgreSQL 18.7 sigue explícitamente pendiente.
+
+### Acreditación del paquete en PostgreSQL 18.7 (misma rama, commit documental)
+
+Sobre el paquete del SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712`, se repitió la batería completa de fixtures en un clúster PostgreSQL **18.7** desechable propio (directorio `pgdata18/data`, puerto 55433, autenticación `trust` local), con binarios oficiales EDB `postgresql-18.7-1-windows-x64-binaries.zip`. Sin tocar el clúster 17.12 del laboratorio anterior ni ningún servicio externo; datos 100% ficticios; sin staging, producción, bases externas ni R2.
+
+- **16 escenarios**, todos coincidentes con lo esperado, ejecutados a través de `run-preflight.sh` + `psql -X` sobre bases `pf18_*`:
+  - `pf18_valido`: `datos/esquema/global=LIMPIO`, exit 0; las 8 candidatas `pendiente`.
+  - `pf18_ean` / `pf18_over`: B01 / B02 `bloquea=t` → `global=HALLAZGOS`.
+  - `pf18_viol`: B03–B11 `bloquea=t` (9 checks) → `global=HALLAZGOS`.
+  - `pf18_parcial`: 4 `aplicada` / 1 `pendiente` / 3 `parcial_o_inconsistente` → `esquema=HALLAZGOS`, `global=HALLAZGOS`.
+  - `pf18_trigger`: `trg_pboi_assigned_le_ordered` `activo=f` → `2026_10_30_000004` `parcial_o_inconsistente` → `global=HALLAZGOS`.
+  - `pf18_faltante` / `pf18_duplicada`: `historica_faltante` / `duplicada` → `NO EVALUABLE`, exit 3.
+  - `pf18_sinorders` / `pf18_sintickets` / `pf18_vacio`: tabla(s) `presente=f` → `NO EVALUABLE`, exit 3.
+  - Identidad incorrecta (`esperado_base=pf18_otro`) y parámetros ausentes: `DETENIDO` antes de negocio, exit 3.
+  - Permisos insuficientes (`pf_sin_lectura`): `ERROR: permission denied for table order_items`, exit 3.
+  - Fallo al escribir el log (directorio inexistente): `psql`=0 pero `tee`=1 → envoltorio exit 1.
+- **Snapshots** `snapshot-verificacion.sql` — conteos de filas, catálogo de objetos y `last_value` de secuencias — antes/después **sólo** de la ejecución de `preflight.sql`, medidos por separado de la preparación de fixtures: idénticos en las tres bases medidas (`pf18_valido`, `pf18_migrada`, `pf18_parcial`).
+- **Base válida migrada** `pf18_migrada` (`e9af8ab` + `fixture-valido` + migrate candidato 8/8): `migrations`=39 registros, las 8 candidatas `aplicada`; el preflight posterior informa `datos/esquema/global=LIMPIO`.
+- **Informe consolidado**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-pg18/INFORME-PG18.md`, SHA256 `31a9081217cdb625867bbecbc118ba23232f698759fc11d9af3ae58c2930c590` (evidencia cruda y `COMANDOS.md` sin secretos en el mismo directorio).
+- **Clúster detenido al finalizar**: `pgdata18` (puerto 55433); el clúster PG 17.12 del laboratorio anterior (55432) quedó intacto.
+
+Esto acredita el diagnóstico en la versión observada en staging; **no** acredita recuperación integral en 18.7, no hubo diagnóstico sobre datos reales y `LIMPIO`/`HALLAZGOS` no autorizan migrar. `H-029`/`H-038` y los pendientes productivos conservan su alcance.
+
+## Sesión diagnóstico real + runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, SHA base `1768d099edf23043edde883f788395bf8179717b`. Alcance: ejecutar el paquete de preflight sobre la base de producción con autorización expresa de sólo lectura, registrar el resultado y preparar el runbook de ventana. Sin fixtures, migrate, seeders, escrituras SQL, cambios de roles, backups, workers, acceso a R2 ni modificaciones en Render/Neon; sin merge ni deploy.
+
+### Diagnóstico real aprobado
+
+- **Credenciales**: `PRODUCTION_DATABASE_URL` en `C:\Users\tomis\Documents\pallet-dr-lab.env` (el archivo previsto `pallet-prod-preflight.env` no existía; el usuario confirmó la ubicación real). La contraseña sólo existió en `PGPASSWORD` de entorno: nunca en comandos, logs ni repo.
+- **Identidad** (sonda previa sin tablas de negocio + sección 0 del paquete, los seis `esperado_*` en `ok`): base `neondb`, usuario `neondb_owner`, puerto `5432`, esquema `public` presente, `server_version` = `17.12 (82f091e)` conservado completo con el sufijo Neon. `esperado_host` = `169.254.254.254` (`host(inet_server_addr())`, proxy Neon), deliberadamente distinto del hostname de conexión `ep-wandering-smoke-aqeojm0u.c-8.us-east-1.aws.neon.tech`: la IP del proxy no identifica por sí sola una rama Neon.
+- **Sesión**: `psql -X` + `sslmode=require`, `default_transaction_read_only=on` desde el inicio, `statement_timeout=60s`/`lock_timeout=5s`, transacción `REPEATABLE READ READ ONLY`. Una sola corrida vía `run-preflight.sh`: `exit_cmd=0`, `exit_tee=0`, wrapper exit 0.
+- **Resultado**: 11/11 tablas presentes; 31 migraciones históricas sin faltantes/duplicadas/desconocidas; 8 candidatas `pendiente` con 31 objetos esperados ausentes; B01–B11 `ocurrencias=0` → `datos=LIMPIO`, `esquema=LIMPIO`, **`global=LIMPIO`**. Contexto (sólo conteos): `order_items`=21, `pallet_base_order_items`=21, `activity_logs`=26, `pallets`=1, `missing_item_requests`=1, `pending_items`=0.
+- **Evidencia**: `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence-preflight-prod/` — `INFORME-PROD.md` SHA256 `958134aa33240a0c9566157b5bd61b6aa6cb0c985f21da04482d770877a95a3e` (hash verificado antes de incorporar conclusiones), `preflight-neondb-20261204-175441.log`, `sonda-identidad.log`, `COMANDOS.md` sin secretos; escaneo sin hallazgos.
+- **Límites**: snapshot puntual del 2026-12-04 20:54 UTC con la aplicación activa (no se pausó nada); comprobación nominal de catálogo; sin fixtures ni `snapshot-verificacion.sql`; no es recuperación productiva acreditada ni autorización para migrar. `H-029`/`H-038` y pendientes productivos conservan su alcance.
+
+### Runbook de migración
+
+Se creó `RUNBOOK-MIGRACION-PRODUCCION.md` (raíz del repo) con el procedimiento concreto y sus límites: identificación del código desplegado y del candidato separando hechos comprobados de verificaciones pendientes; orden de integración de los PR apilados (#1 → #2 → #3, los tres draft) y controles sobre el SHA final; backup de DB/objetos/configuración con cifrado, custodia separada y verificación de recuperación; coordinación de todos los escritores (web/worker/file-cleanup en un solo contenedor — `artisan down` no los detiene a todos); preflight final + `migrate --force` del entrypoint + verificación de datos/tokens/guardas/fotos/funcionamiento; transición de enlaces públicos D-006; y criterios de parada y recuperación por punto alcanzado, incluida migración parcial. Incluye la lista de decisiones que requieren respuesta (§8 del runbook): SHA/ref de release, RPO/RTO y retención, ventana y comunicación, estrategia de escritores, tipo de backup, migración manual vs. entrypoint, reenvío de enlaces y criterio go/no-go sobre `HALLAZGOS`.
+
+También se actualizaron `PLAN.md` (consolidación 2026-12-04 y próximo paso operativo) y `GUIA.md` (registro del diagnóstico real en §5 y limitaciones en §6).
+
+## Sesión documental — corrección del runbook de migración (2026-12-04)
+
+Rama `codex/migration-preflight-plan`, sobre el SHA `b22973f10147000d5bb6081aa25ba989358ffadc`. Sólo se modificaron `RUNBOOK-MIGRACION-PRODUCCION.md` y `EJECUCION.md`; sin cambios de SQL, migraciones, aplicación, dependencias ni infraestructura; sin laboratorios, staging, producción, DB ni R2; sin merge ni deploy. Las correcciones se validaron contra el código del repo (`preflight.sql`, migraciones, `supervisord.conf`, `Dockerfile`, `docker-entrypoint.sh`, vendor de Laravel), los informes de evidencia existentes y documentación oficial (Cloudflare R2 S3 API compatibility, Render docs).
+
+1. **Lote incompleto vs. migración inconsistente (§7)**: se corrigió la afirmación de que una ejecución interrumpida muestra `parcial_o_inconsistente`. Cada archivo de migración corre en su propia transacción, así que un corte deja mezcla `aplicada`+`pendiente` —posiblemente con `global=LIMPIO`, porque `pendiente` es también el estado previo esperado—. Se distinguen las tres condiciones (lote incompleto, incoherencia registro/catálogo, datos bloqueantes), los estados de referencia (0 aplicadas/8 pendientes antes; 8 aplicadas/0 pendientes/0 inconsistentes/39 registros después) y la exigencia de diagnóstico y decisión de recuperación para todo estado intermedio.
+2. **CHECKs y mantenimiento (§1, §4, §5)**: los 7 CHECK se documentan como `ADD ... NOT VALID` seguido de `VALIDATE CONSTRAINT` en la misma migración (`2026_10_30_000002`), no como permanentemente no validados. `php artisan down` ya no se describe como neutro para el worker: `queue:work` sin `--force` deja de reservar jobs nuevos al detectar mantenimiento (verificado en `Worker::daemonShouldRun`), sin garantizar el fin de trabajos en curso ni detener `file-cleanup`, que no consulta mantenimiento.
+3. **Backup y evidencia (§3)**: el informe PostgreSQL del 2026-12-02 se atribuye correctamente a CBC; AES-256-GCM se referencia al ensayo conjunto autoritativo `20261203T015349Z-fe9ccbf7` preservando su motor (PostgreSQL 17.11 local) y alcance (fixture mínimo, escrituras congeladas). Conteos/secuencias quedan como controles parciales: la aceptación exige integridad y funcionamiento. PITR/branch de Neon queda como complementario, no sustituto de copias separadas ni del respaldo de objetos/configuración de `DO-DR`.
+4. **Capacidades de proveedores (§1, §3, §4)**: versionado y replicación S3 de R2 figuran como no implementadas en la documentación oficial — retirados como opciones. `HEALTHCHECK` del Dockerfile separado del `healthCheckPath` efectivo de Render (setting del servicio, no inspeccionado). Suspensión, escala a cero y secuencia de cutover quedan como pendientes de verificación para este servicio, no como hechos.
+5. **Secuencia de parada y recuperación (§4, §5, §7)**: orden explícito congelar+comprobar escritores → backup consistente → preflight final → migración → validación → reapertura. Ante fallo, control de escritores antes de restaurar (un deploy fallido puede dejar el contenedor anterior activo); restaurar un backup puede perder escrituras posteriores y exige reconciliar DB y objetos al mismo punto de recuperación.
+6. **Decisiones pendientes (§8)**: RPO/RTO, responsables y ventana siguen sin inventar; `HALLAZGOS` queda como no-go permanente y la decisión pendiente se precisó como quién investiga, autoriza la corrección y verifica el reintento.
+
 ## Próxima sesión
 
-Sin bloque autónomo asignado. Candidato inmediato: preparar, sin ejecutar, los preflights de migración sobre datos reales y su ventana de autorización; también siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049 y política H-009.
+Sin bloque autónomo asignado. El diagnóstico real sobre producción quedó ejecutado (`global=LIMPIO`, 2026-12-04) y el runbook de ventana preparado y corregido en `RUNBOOK-MIGRACION-PRODUCCION.md`; el siguiente paso es responder las decisiones de su §8 y, con autorización expresa por fase, ejecutar el preflight final y la migración. Siguen abiertos `GAP-RETENTION`, perfilado de `GET /api/v1/orders`, resto de H-020, H-049, política H-009, `H-029`/`H-038` productivos y la integración de los PRs #1–#3.
 
 ## Sesiones R-02 a R-07
 
@@ -884,3 +991,1056 @@ Seguir `DO-*`, `SEC-*` y `QA-*` indicados por router. Ninguna migración a VPS, 
 5. Confirmar que no se introdujo teoría fuera de las biblias.
 
 Frenar si se toca alcance no autorizado, se cambia un test para aceptar un bug, se propone reescritura sin evidencia o se citan mejoras de performance no medidas.
+
+---
+
+## 2026-12-07 — Continuidad, consolidación y herramientas versionadas (D-034)
+
+**Alcance:** configuración local del procedimiento de trabajo y CI; no ventana.
+**Rama:** codex/project-context-guardrails desde
+88d7136adb054e00dff6953d2a545f56de47a051, en worktree aislado. Se conserva el
+AGENTS modificado previamente en el workspace original performance/backend-baseline.
+Hora real y detalle de cierre: [registro del bloque](docs/bloques/2026-12-07-contexto-continuidad.json).
+
+**Entregado:** AGENTS permanente, skill portable, comando de apertura selectiva,
+verificador con tests negativos, workflow sin secretos y lint PHP en CI existente.
+PLAN separa candidato/producción y pendientes; ROADMAP pasa a índice conservando
+su texto anterior. No se reescriben cinco biblias ni se duplica teoría. Se corrigen
+runner frontend y reset en AGENTS y entradas ya resueltas de la tabla de tooling;
+H-031 conserva evidencia histórica de CI y no acredita el nuevo check remoto.
+
+**Consolidación de informes y confirmaciones previas del usuario:** Render master
+Live e9af8ab, Docker Free, Dockerfile raíz, healthCheckPath vacío; env r2/bucket
+pallet-control, reset false, IMPORT_BULTO ausente. Auto-deploy Off y servicio
+WhatsApp suspendido según confirmación del usuario; Telegram elegido. No hubo
+inspección nueva de consola/runtime, DB ni R2 en este bloque. Es evidencia nominal
+fechada, no demuestra congelamiento ni persistencia ante un nuevo redeploy.
+
+Inventario anterior: 13 objetos / 10.663.806 bytes, 1 referencia en las tres tablas
+consultadas / 45.752 bytes, 12 sin referencia en ese alcance. No son descartables.
+Informe externo EVIDENCIA-RESUMEN.json:
+C:/Users/tomis/Documents/pallet-prod-r2-inventory-20261205T002805Z/,
+SHA256 5d90d4e61b0be8948987df022518ff08cfc7ba48b25d275ab8124d4467882ab9,
+según entrega previa; no recalculado en esta consolidación ni repetida la consulta.
+Preflight productivo del 2026-12-04: LIMPIO puntual con app activa, no autorización.
+Se conserva su evidencia en las entradas anteriores.
+
+**Paquete:** 23 archivos importados desde pallet-prod-backup-prep más su manifiesto,
+SHA256 f78b9cecefeed16554facc0b5ad35711ba5722742b18d9c689c88c5eaf0c6195,
+recalculado aquí y 23/23 hashes coincidentes. Sólo fuente, procedimiento, ejemplos
+ficticios y mocks; se conserva su informe saneado. No se importan credenciales,
+claves, fotos, dumps, exports ni runs. Lint PHP 8.4.27 sin cargar extensiones (-n):
+17 PHP correctos. Los ensayos funcionales del paquete son evidencia heredada,
+no reejecutada aquí. No hay WINDOW_OK real ni WINDOW_OK_VALIDACION integral nuevo.
+
+**Custodia elegida, no ejecutada:** Drive privado para sobres cifrados y manifiestos
+saneados; gestor de contraseñas para claves fuera de Drive. La carpeta creada en
+la preparación anterior es Pallet Control - Backups cifrados (ID
+1TAaKeiYnil3yRwvAdXozkpg0JMnC_oGz); no se inspeccionó ni cargó ningún archivo aquí.
+RPO/RTO, retención, configuración recuperable/APP_KEY, destinos privados y atestación
+real siguen pendientes. H-029/H-038 y GAP-RETENTION no se cierran por esta sesión.
+
+**Validación local y limitaciones:** ver registro; Node local 24.19.0, workflow
+preparado para Node 22.23.5. Tests/gate no prueban cumplimiento semántico total.
+CI remoto, publicación e integración de esta rama, check requerido y primera
+sesión nueva quedan pendientes; no se cambia cuenta/modelo en Devin ni servicios.
+
+**Próxima sesión:** revisar/publicar rama, ejecutar CI sobre HEAD exacto y decidir
+integración del contrato; comprobar apertura/cierre en sesión nueva antes de
+retomar preparación de ventana del runbook. No desplegar por adoptar este contrato.
+
+---
+
+## 2026-12-07 — Gate de continuidad reservado a PR y fallo intencional (D-034)
+
+**Alcance:** corrección del check `project-consistency` y prueba de detección en PR
+desechable; sin protección de rama, merge ni operaciones remotas de servicios.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9a809a2bf3a41e81782a25e7f41cf904e5463a22` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-gate-pr-failclosed.json](docs/bloques/2026-12-07-gate-pr-failclosed.json);
+evidencia: [docs/evidencia/2026-12-07-gate-pr-failclosed.json](docs/evidencia/2026-12-07-gate-pr-failclosed.json).
+
+**Cambio:** `project-consistency` queda sólo en `pull_request`; elimina los
+disparadores `push`/`workflow_dispatch` que duplicaban el check con alcance
+distinto. El job exige `pull_request.base.sha` resoluble y ejecuta
+`verificar-coherencia --base`; si falta la base falla y nunca degrada a sólo
+estructura. CONTRATO-BLOQUES y D-034 reflejan el ajuste; Backend CI no cambia.
+
+**Prueba de detección:** se abre un PR desechable contra una rama con el workflow
+corregido y un archivo ficticio sin registro de cierre; el check debe fallar por
+esa omisión concreta y el PR se cierra sin merge. Esto acredita detección, no
+bloqueo de merge.
+
+**Estado al cierre de esta entrada:** corrección y gates locales en el registro;
+resultado del PR desechable y CI del HEAD final en la evidencia del bloque.
+Protección de rama y check requerido siguen pendientes; el CI verde ya verificado
+sobre `9a809a2` es histórico y no se atribuye al HEAD corregido.
+
+---
+
+## 2026-12-07 — Protección efectiva del stack y estado documental (D-034)
+
+**Alcance:** activar/verificar protección sólo en `codex/migration-preflight-plan`,
+actualizar PLAN/PR #4 y registrar evidencia; sin merge, deploy ni otros patrones.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`7ea9cace0c3cad6a14609eca9505d2db5ff41633`. Registro:
+[docs/bloques/2026-12-07-proteccion-stack-ci.json](docs/bloques/2026-12-07-proteccion-stack-ci.json);
+evidencia: [docs/evidencia/2026-12-07-proteccion-stack-ci.json](docs/evidencia/2026-12-07-proteccion-stack-ci.json).
+
+**Regla efectiva:** ruleset `pallet-control-stack-ci` (id 28945404), enforcement
+active, sólo `refs/heads/codex/migration-preflight-plan`. Exige checks
+`project-consistency`, `ci`, `postgres-concurrency` y `container-security` con
+`integration_id` 15368 (GitHub Actions verificado en los check runs), rama
+actualizada (`strict_required_status_checks_policy`), PR sin aprobaciones
+obligatorias (`required_approving_review_count: 0`), sin force-push ni eliminación
+y restricciones también para admin (sin bypass actors). No se tocaron `codex/**`
+ni `master`; no había reglas previas que preservar.
+
+**Verificación:** lectura posterior del ruleset y `rules/branches` confirma las
+cuatro reglas. PR desechable #6 (no draft) contra la rama protegida con
+`proteccion-fallo-sin-cobertura.txt` sin cobertura: `project-consistency` falló
+por omisión concreta y `mergeable_state=blocked` con draft=false, atribuible a la
+protección; cerrado sin merge. Distingue configuración, detección (PR #5) y
+bloqueo efectivo (PR #6).
+
+**Documentación:** PLAN refleja publicación, CI remoto y detección acreditados con
+protección efectiva e integración pendientes; PR #4 corregido a gate sólo
+`pull_request` fail-closed y prueba negativa realizada. CI del HEAD final de este
+bloque se verifica tras publicar y no se registra como commit adicional.
+
+---
+
+## 2026-12-07 — Registro de integración del paquete preflight (D-034)
+
+**Alcance:** cobertura de cierre de los 15 archivos de
+`pallet-backend/database/preflight/` heredados del PR #3, anteriores al contrato;
+actualización de PLAN y este registro. Sin cambios en SQL, fixtures, lógica del
+producto, verificador ni exclusiones; sin merge, deploy ni ejecución del preflight
+sobre datos reales.
+**Rama/base del bloque:** `codex/project-context-guardrails` desde
+`9d8ee118c85451c51aa79aea34174abce40205d9` (PR #4 contra
+`codex/migration-preflight-plan`). Registro:
+[docs/bloques/2026-12-07-integracion-preflight.json](docs/bloques/2026-12-07-integracion-preflight.json);
+evidencia: [docs/evidencia/2026-12-07-integracion-preflight.json](docs/evidencia/2026-12-07-integracion-preflight.json).
+
+**Motivo:** `verificar-coherencia --base e06dda60da5feb01d5d8d719f42587c0aff2e6bd`
+(base del PR #3) reportaba 15 archivos sin cobertura de cierre. El contrato ya
+prevé un registro de integración para pilas antiguas; se optó por declarar los
+archivos explícitamente en lugar de excluirlos o relajar el gate.
+
+**Verificación de contenido (ejecutada en este bloque, no retrospectiva):**
+procedencia por archivo desde los commits `924f7b2`, `d5ee909`, `613e194`,
+`1768d09` y `b22973f` (todos del PR #3, autor tomassalto); 14/15 blobs idénticos
+al SHA `613e194d1f0c3021370ac3e5aa5e95b3b3a96712` acreditado en la cuarta pasada
+PG 18.7, sin commits posteriores sobre ejecutables; `GUIA.md` sólo difiere por
+los commits documentales que registran la acreditación 18.7 y el diagnóstico
+productivo; `git diff 88d7136..HEAD` vacío sobre el paquete. Detalle por archivo
+en la evidencia.
+
+**Evidencia histórica y límites:** la fuente canónica sigue siendo GUIA.md §5
+(cuatro pasadas de fixtures PG 17.12/18.7 y diagnóstico productivo 2026-12-04
+`global=LIMPIO` puntual). Los logs crudos r2/r3 existen fuera del repo; los
+informes consolidados PG 18.7 y producto referenciados en Temp ya no están en su
+ruta registrada al 2026-12-07 — limitación declarada en la evidencia. CI histórico
+de los seis commits del PR #3 verde (`ci`, `postgres-concurrency`,
+`container-security`); `project-consistency` no existía entonces. Nada de esto
+ejecuta el preflight ni acredita migración/recovery productiva.
+
+**Estado al cierre de esta entrada:** registro y gates locales en el archivo de
+bloque; CI del HEAD final de PR #4 y merge hacia `codex/migration-preflight-plan`
+quedan como paso siguiente condicionado a checks verdes, sin declarar el merge
+realizado. Después corresponde verificar el nuevo HEAD del PR #3, cuya base
+`e06dda60` queda cubierta por este registro.
+
+---
+
+## 2026-12-07 — Consolidación de evidencia histórica fuera de Temp (D-034)
+
+**Alcance:** comprobación del contrato en sesión nueva sobre `ff8beba`,
+actualización de estado documental, inventario acotado de evidencia externa
+referenciada y preservación local verificada. Sin merge, deploy, cambios de
+protección, acceso a DB/R2/Render, cargas a Drive ni reejecución de ensayos.
+**Rama/base del bloque:** `codex/evidencia-preflight-persistente` desde
+`ff8beba422234d5c9c04411b74a73d713a51ab43` (head de
+`codex/migration-preflight-plan` tras el merge del PR #4). Registro:
+[docs/bloques/2026-12-07-evidencia-consolidada.json](docs/bloques/2026-12-07-evidencia-consolidada.json);
+evidencia: [docs/evidencia/2026-12-07-evidencia-consolidada.json](docs/evidencia/2026-12-07-evidencia-consolidada.json).
+**Instrucciones y rutas aplicadas:** AGENTS.md + ROUTER.md + skill pallet-bloques
+(leídas en este worktree); apertura con `node tools/contexto-proyecto.mjs` y
+normas `--ids DO-CI,QA-GATE,QA-STATIC,DO-DR,SEC-DATA` (ruta DevOps de
+continuidad documental + preservación/saneado de evidencia). Sin cambios de
+comportamiento: DOMINIO/PRODUCTO no aplican; ningún H ni D nuevo.
+
+**Contrato comprobado en sesión nueva:** la rama contiene AGENTS, ROUTER, skill
+y contrato; el gate `project-consistency` corre sólo en pull_request y el
+ruleset `pallet-control-stack-ci` sigue activo sólo en
+`codex/migration-preflight-plan`. PR #4 mergeado 2026-12-07 (merge
+`ff8beba`) con CI verde de los cuatro checks sobre ese HEAD; PR #3 draft con
+nuevo HEAD `ff8beba` y checks verdes, cuya base `e06dda60` queda cubierta
+por el registro de integración del PR #4.
+
+**Preservación:** copia byte a byte de 147 archivos de evidencia histórica a
+`C:/Users/tomis/Documents/pallet-evidencia-consolidada-20261207/` con
+`MANIFIESTO-SHA256.txt` propio; SHA256 origen/copia coincidente en 147/147 y
+los 12 archivos con hash registrado en EJECUCION/registros verificados contra
+sus valores acreditados. Paquetes: fixtures preflight PG 17.12 (r1/r2/r3),
+staging worker/barrido, npm audit frontend, informes DR lab referenciados,
+manifiesto backup-prep y paquete inventario R2. Excluidos .env, claves, dumps,
+runs de backup, pgdata y assets no referenciados; originales conservados.
+
+**No localizado (evidencia primaria perdida en Temp):** INFORME-PG18.md
+(31a90812…c590), INFORME-PROD.md (958134aa…5a3e), evidencia migración
+A/B/C (environment.txt fefcaaf1…, migration-inventory.txt 89454c26…),
+INFORME-DR-POSTGRESQL-2026-12-02.md (6381a967…) e
+INFORME-RECUPERACION-MIGRACION-PARCIAL-CASO-C.md (5955465c…) — directorios Temp
+vacíos o inexistentes al 2026-12-07; resultados permanecen descritos en
+documentos versionados con sus SHA, sin reconstrucción ni hash atribuido.
+Detalle y límites en el manifiesto.
+
+**Estado al cierre:** manifiesto, PLAN y este registro; gates locales en el
+archivo de bloque. PR borrador hacia `codex/migration-preflight-plan` con CI
+del HEAD final verificado tras publicar; sin commit adicional sólo para anotar
+ese CI. Esta preservación local no acredita backup productivo.
+
+---
+
+## 2026-12-09 — Relevamiento acotado de fallos y recuperación (D-034)
+
+**Alcance:** diagnóstico documental de cómo se comporta la candidata ante
+fallos y propuesta de hasta tres mejoras compatibles, priorizadas y
+verificables. Sin implementación, sin cambios de runtime/dependencias/
+configuración/tests, sin merge/deploy ni operaciones DB/R2/Render/Drive.
+GitHub sólo lectura. **Rama/base del bloque:** `codex/migration-preflight-plan`
+desde `04d442e05b35f8fb3a9819e50e93d9c252e1c24e` (HEAD vigente, merge del
+PR #7 verificado con `git ls-remote`; al abrir había un `nul` untracked
+preexistente de 0 bytes — artefacto residual eliminado para cerrar el gate de
+coherencia). Registro:
+[docs/bloques/2026-12-09-relevamiento-fallos.json](docs/bloques/2026-12-09-relevamiento-fallos.json);
+informe: [docs/relevamientos/manejo-fallos.md](docs/relevamientos/manejo-fallos.md).
+**Instrucciones y rutas aplicadas:** AGENTS.md + ROUTER.md + skill pallet-bloques;
+apertura con `node tools/contexto-proyecto.mjs` y normas `--ids` en dos tandas
+(BE-ERR, BE-API, BE-ASYNC, FE-DATA, FE-MUTATION, FE-FORM, FE-SESSION, FE-UI,
+DO-OBS, SEC-LOG, SEC-SECRET, SEC-ABUSE, QA-CONTRACT, QA-RESILIENCE + FE-PWA,
+SEC-FILE, SEC-IDENTITY, SEC-AUTHZ, BE-TX, QA-INVARIANT, DO-CI, QA-GATE,
+QA-STATIC, SEC-DATA, DO-EDGE, QA-LEVELS). DOMINIO/PRODUCTO consultados para
+evidencia documental; D-008/D-017/D-018/D-019/D-022/D-024/D-025/D-030/D-034 y
+H-018/H-019/H-024/H-043/H-045/H-049/H-050/H-051/H-052 revisados sin reabrir
+cerrados.
+
+**Trabajo realizado:** relevamiento de la infraestructura común de errores
+(`bootstrap/app.php` handler 5xx con `error_id`, `client.js` timeouts/401/
+JSON inválido, `AuthContext.refreshMe`/`endSession`) y cuatro recorridos:
+arranque de sesión, escritura crítica (finalize/reopen pedido y pallet,
+ajuste de stock), foto de ticket + OCR (`OrderTicketController`,
+`TicketOcrService`, `ProcessTicketOcr`, `usePhotoOcr`, `TicketSection`) y
+notificación Telegram post-operación (`TelegramNotifier`, `TelegramBotClient`,
+compensación de uploads y cadena durable de borrados D-018/D-019).
+
+**Hallazgos nuevos (AUDITORIA):** H-053 finalize/reopen de pedido muestra
+éxito aunque la mutación falle (`await` sobre `mutate` que devuelve `void`;
+catch muerto); H-054 OCR fallido persiste `ocr_processed_at` con
+`ocr_data=null` → estado terminal indistinguible de "0 EANs" y sin reintento;
+H-055 `trigger-ocr` admite doble disparo concurrente (jobs OCR duplicados);
+H-056 un fallo transitorio de `/auth/me` destruye la sesión en el arranque.
+Observaciones menores en el informe (ocr_log con ruta del servidor,
+`TelegramNotifier` sin validar respuestas no-2xx, `TelegramBotClient` sin
+timeouts, `resolveConflictAndSave` no atómico, precheck de
+`useMyOrdersPage` silencioso).
+
+**Verificación:** 33/33 tests Vitest ejecutados en este bloque
+(`client.test.js`, `usePhotoOcr.test.jsx`, `auth-flows.test.jsx`,
+`sessionBootstrap.test.jsx`, `palletFinalizeConflict.test.jsx`). Tests
+PHPUnit **no ejecutados**: PHP no está instalado en este entorno; su
+evidencia es por lectura de los archivos de test en el SHA, declarada como
+tal en el informe. Checks de cierre del contrato en el archivo de bloque.
+
+**Decisiones y continuidad:** ninguna D nueva — las propuestas P1–P3 del
+informe son candidatas, no aprobadas. PLAN corregido con evidencia remota:
+PR #7 integrado (merge `04d442e`, 2026-12-09), HEAD vigente; registrado que
+el usuario **no** tiene gestor de contraseñas y que la custodia recuperable
+de claves está pendiente — salvedad explícita sin alterar el paquete
+importado `tools/backup-produccion` ni su pin. Objetivo de backup/migración
+sigue visible: PostgreSQL, R2 incluidos objetos sin referencia del alcance
+aprobado, configuración/APP_KEY, cifrado y claves separadas; Drive elegido;
+sin backup ni recuperación productiva acreditados; RPO/RTO/retención/ventana
+sin fijar. Siguiente bloque recomendado por el informe: P1 (corrección
+acotada de finalize/reopen de pedido), pendiente de decisión del usuario.
+
+---
+
+## 2026-12-09 — Corrección documental del relevamiento + implementación de H-053 (D-034)
+
+**Alcance:** (a) correcciones de precisión al cierre documental del bloque
+anterior y (b) implementación exclusiva de H-053 en frontend. Sin cambios
+backend, OCR, sesión, Telegram, dependencias, contratos API ni persistencia
+offline. Sin merge/deploy/push/PR ni operaciones DB/R2/Render/Drive.
+**Rama/base:** `codex/migration-preflight-plan` sobre
+`04d442e05b35f8fb3a9819e50e93d9c252e1c24e`. El diff documental del relevamiento
+previo (sin commit) se conservó y corrigió; el cambio de código es nuevo y
+distinto. Registro: [docs/bloques/2026-12-09-h053-finalize-reopen.json](docs/bloques/2026-12-09-h053-finalize-reopen.json).
+
+**Correcciones documentales aplicadas (trazabilidad: informe v1.1):**
+- PR #3: HEAD verificado `04d442e` (`refs/pull/3/head` = HEAD de la rama,
+  `git ls-remote`); el `ff8beba` de PLAN quedó desactualizado y corregido.
+- `TelegramBotClient`: no establece timeout propio; se citan los defaults de
+  Laravel `timeout=30`/`connect_timeout=10` (`PendingRequest.php:265-270`,
+  framework v12.74.0 según `composer.lock`) — cada llamada puede bloquear
+  ~30 s, no es infinito.
+- Retirado el claim de que `ConnectionException` no incluye URL/token:
+  `CurlFactory::createRejection` agrega ` for <uri>` al mensaje cURL
+  (`redactUserInfo` sólo oculta userinfo, no el path `bot{token}`) y Laravel
+  preserva `getMessage()` en `ConnectionException`
+  (`PendingRequest.php:1207-1208`); `TelegramNotifier.php:33` loguea ese
+  mensaje. Riesgo de token en logs **registrado sin afirmar exposición
+  productiva** (no se examinó ningún log real).
+- Suavizadas garantías no probadas: reintento por cantidades absolutas
+  converge sólo para reintento secuencial del mismo actor (concurrencia no
+  comprobada); retirado "sin corrupción de datos" de H-055 (última-escritura-
+  gana y posible entrelazado de `ocr_log` sin verificar consistencia final).
+- P2: separado cambio de esquema (campo nullable requiere migración) del
+  tratamiento de filas históricas.
+- P3: distinguidos `5xx` (con respuesta HTTP) de timeout/red (sin respuesta)
+  en problema, criterio y prueba futura; corregida la sección Riesgo que
+  limitaba la excepción a fallos sin respuesta — ahora cubre ambos grupos
+  distinguiéndolos (un `5xx` es el caso más benigno: servidor vivo, token
+  presumiblemente válido).
+- Sección C: cobertura leída separada de pruebas ejecutadas; PHPUnit
+  justificado como no aplicable **por alcance** al diff documental, con la
+  ausencia de PHP declarada como limitación ambiental (no como causa).
+
+**Implementación H-053:** `useOrderDetail` expone `finalizeAsync`/`reopenAsync`
+(`mutateAsync` de React Query v5; `isPending`/invalidaciones conservan su
+autoridad). `useOrderDetailPage` espera la promesa real en `handleFinalize`/
+`handleReopen`: éxito sólo tras resolver el POST, `toastError` con `message`
+del backend o fallback ante 409/500/red, `refetch()` redundante eliminado
+(las invalidaciones de `onSuccess` reconcilian), y guardia `useRef` de un solo
+envío en vuelo que cubre la ventana confirm→`isPending` (botones ya se
+deshabilitaban vía `finalizing`/`reopening`). Sin reintentos automáticos ni
+claims de idempotencia.
+
+**Verificación:** test de regresión nuevo
+`src/hooks/orderDetailFinalize.test.jsx` con React Query + fetch reales y
+respuesta diferida. Corrida inicial sobre el código previo: 8/10 tests
+fallaban (reproduce H-053: toast de éxito prematuro, catch muerto, POST
+duplicado). Post-arreglo: 10/10 OK; regresiones ampliadas a 16 tests
+cubriendo ambas acciones × éxito/409/500/red/cancelación/bloqueo durante
+la espera, `isPending` y su restablecimiento, y reenvío confirmado tras
+fallo (la guardia no queda trabada): 16/16 OK. Suite completa `npm test`
+75/75; `npm run lint`, `npm run build`, `node scripts/verify-sw.mjs` y
+`npm audit --audit-level=moderate` (0 vulns) todos OK. PHPUnit no aplicable
+por alcance (diff frontend + documental; los tests backend no son gate).
+Checks documentales de cierre en el archivo de bloque.
+
+**Decisiones y continuidad:** DECISIONES no aplica — se cumple el contrato
+existente (FE-MUTATION/FE-UI), sin decisión nueva. H-053 queda corregido en
+worktree (diff sin commit al cierre; evidencia en AUDITORIA y el registro de
+bloque). Backup/migración sigue pendiente sin cambios: PostgreSQL + R2 del
+alcance aprobado + configuración/APP_KEY, cifrado, Drive y custodia separada
+sin resolver; RPO/RTO/retención/ventana sin fijar. Siguientes candidatos del
+relevamiento sin aprobar: P2 (estado fallido de OCR; requiere D y migración)
+y P3 (sesión resiliente); observación nueva: riesgo de token de Telegram en
+logs por mensajes cURL con URI.
+
+
+**Seguimiento de cierre (2026-12-09T18:21:56-03:00):** el usuario pidió continuar los siguientes
+pasos después de la revisión favorable. Se autoriza y prepara el commit local
+del diff revisado en `codex/h053-finalize-feedback`, desde `04d442e`.
+La revisión propia ejecutó Vitest completo (75/75), coherencia (11/11), el
+verificador contra la base completa y whitespace, todos OK. Se corrigieron
+las referencias de PLAN que aún presentaban P1 como pendiente; se precisó P3:
+ni un 5xx ni la falta de respuesta acreditan validez o revocación del token.
+No hubo cambios adicionales de código productivo. Este seguimiento amplía el
+registro H-053 existente; no abre otro bloque funcional. La consolidación
+local no publica la rama ni actualiza PR #3: push/PR/CI remoto del cambio,
+merge y deploy siguen pendientes. Backup/migración y custodia de claves
+conservan sus pendientes.
+
+---
+
+## 2026-12-09 — Responsabilidades Git y relectura de instrucciones (D-034)
+
+**Pedido:** el usuario solicitó actualizar AGENTS y skills: Devin implementa y
+entrega sin commit; Codex revisa y gestiona Git/GitHub con aprobación del usuario.
+**Base:** 04d442e05b35f8fb3a9819e50e93d9c252e1c24e; worktree aislado
+C:/xampp/htdocs/pallet-control/.worktrees/git-coordinacion/,
+rama codex/git-coordination-contract. No se toca el trabajo de la otra sesión
+observado en codex/h053-finalize-feedback.
+**Ruta:** DO-CI, QA-GATE, QA-STATIC y gobierno §9; se amplía D-034 sin teoría nueva.
+**Cambios:** roles breves en AGENTS, dos entregas en la skill, secuencia y permisos
+concretos en el contrato; relectura al iniciar sesión o recibir cambios de normas.
+PLAN distingue preparación local de publicación. Se conserva el historial previo.
+Se corrige además la custodia pendiente: el usuario aclaró que no usa actualmente
+gestor de contraseñas; la selección anterior no acredita una configuración real.
+**Nota local adicional:** AGENTS del workspace principal recibe un aviso de roles
+y la ruta de esta preparación; conserva su modificación previa de firmas. Ese
+aviso no forma parte del diff de esta rama ni integra otras ramas automáticamente.
+**Validación y hora real:** [registro](docs/bloques/2026-12-09-coordinacion-git.json).
+**Estado:** listo para revisión y autorización de publicación por la otra sesión;
+sin commit, push, PR, merge, cambios de protección, deploy ni operaciones de datos.
+
+---
+
+## 2026-12-09 — Saneamiento acotado de logs de errores de Telegram (D-034)
+
+**Pedido:** bloque acotado sobre la base `2f8259dfec0da8817a3d9c47dcc6ff6abf9d155c`
+(HEAD local de `codex/h053-finalize-feedback`, PR #8 en borrador): impedir que los
+cuatro registros de `catch (\Throwable)` de Telegram incluyan token, URLs sensibles
+o mensajes crudos de excepción, conservando comportamiento funcional y niveles.
+**Base/rama:** `2f8259d`, rama local `codex/telegram-log-redaction`, worktree
+`C:/xampp/htdocs/pallet-control/.worktrees/telegram-log-redaction`.
+**Ruta:** BE-ERR, SEC-LOG, SEC-SECRET, QA-CONTRACT, QA-SEC y relaciones
+aplicables (BE-ASYNC, SEC-ABUSE, QA-RESILIENCE, BE-GATE, QA-GATE, SEC-GATE,
+DO-CI, QA-STATIC); D-008 y D-034; relevamiento `docs/relevamientos/manejo-fallos.md`.
+**Cambios:** `TelegramNotifier::send` y los catch de `createBaseAndUpload`,
+`runUpload` y `handlePhotoWithCaption` registran mensaje estático con contexto
+mínimo (`operation`, `provider`, `exception` = clase); sin objeto de excepción,
+mensaje, traza, URL, headers ni payload. Niveles conservados (`warning`/`error`)
+y mensajes de dominio al usuario intactos. Regresión nueva
+`tests/Feature/Telegram/TelegramErrorLogRedactionTest.php` (7 tests, credenciales
+ficticias, `Http::preventStrayRequests`, logger PSR-3 de captura por `Log::swap`).
+**Evidencia ejecutada:** antes del arreglo 5/7 tests nuevos fallaban con el
+token ficticio visible en el mensaje de log; después 7/7 OK. Suite backend
+completa `php artisan test`: 494 passed, 2 skipped, 0 failed (3189 assertions).
+Pint `--test`, PHPStan (larastan), `composer audit` y `npm audit` (0 vulns, ambos
+directorios frontend), `git diff --check` y los checks documentales de cierre:
+ver [registro](docs/bloques/2026-12-09-telegram-log-redaction.json).
+**Hallazgo:** H-057 registrado en AUDITORIA (🟡 seguridad, corregido y
+verificado localmente). Exposición productiva no acreditada: no se examinaron
+logs reales; la acreditación cubre sólo los cuatro caminos examinados, no una
+protección global de logs.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración
+conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
+APP_KEY, cifrado, Drive y custodia separada sin resolver).
+
+---
+
+## 2026-12-09 — Parche mínimo de seguridad Composer: nesbot/carbon 3.15.2 (D-034)
+
+**Pedido:** bloque acotado para desbloquear el gate de seguridad de PR #8:
+actualización mínima de `nesbot/carbon` preservando H-053, la coordinación Git
+y H-057 ya implementados; sin repetir esos arreglos ni iniciar OCR, sesión,
+backup o migración.
+**Base/rama:** `bd43c901e5048bcaff4ed9cfe565f14a8cd5b029` (merge de PR #9 en
+`codex/h053-finalize-feedback`, HEAD de PR #8), rama local
+`codex/carbon-security-fix`, worktree
+`C:/xampp/htdocs/pallet-control/.worktrees/carbon-security-fix`.
+**Ruta:** DO-SUPPLY, SEC-SUPPLY, QA-SEC, BE-GATE, QA-GATE, SEC-GATE y DO-CI/QA-STATIC
+por relación; D-034; PLAN y H-042/H-053/H-057 de AUDITORIA.
+**Evidencia externa:** run de CI del PR #8 reportado por Codex
+(48446729774, job ci 148812209918): project-consistency, postgres-concurrency
+y container-security OK; `ci` falló en `composer audit` sobre `nesbot/carbon`
+3.15.1 con dos advisories moderadas — GHSA-2v85-79j8-g549 / CVE-2026-141398
+(`isoFormat`/`translatedFormat` cuadráticos) y GHSA-5m4p-gmwq-gpww /
+CVE-2026-140253 (`CarbonInterval::fromString` cuadrático), ambas con parche en
+3.15.2. Reproducido localmente con `composer audit --locked`; fuentes
+oficiales (GHSA, Packagist, release 3.15.2) verificadas por Devin.
+**Cambios:** sólo `pallet-backend/composer.lock` — `nesbot/carbon` 3.15.1 →
+3.15.2 (`43b1607`), 0 installs/0 removals, `composer.json` intacto. Sin cambios
+de código funcional: la búsqueda de las superficies vulnerables en `app/`,
+`routes/`, `config/` y `database/` no encontró usos, y en `vendor/laravel` sólo
+hay anotaciones `@method` docblock; riesgo de supply chain sin explotación
+demostrada ni exposición productiva acreditada. Evidencia saneada en
+[docs/evidencia/2026-12-09-carbon-security-audit.json](docs/evidencia/2026-12-09-carbon-security-audit.json).
+**Evidencia ejecutada:** `composer audit` 0 advisories; Pint `--test`,
+PHPStan y suite backend completa (494 passed, 2 skipped, 3189 assertions)
+sobre PHP 8.4.27; frontend lint/test (75/75)/build/verify-sw y `npm audit`
+(0 vulns, ambos componentes activos). `whatsapp-bot` sin cambios.
+**Hallazgo:** H-058 registrado en AUDITORIA (🟡 seguridad/supply chain,
+corregido y verificado localmente). La evidencia histórica de H-042 se
+conserva; no se afirma cierre productivo ni CI remoto del arreglo.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-09-carbon-security-fix.json).
+**Revision de Codex:** diff real y hash de evidencia comprobados; audit del lock
+en 0, instalacion limpia de Carbon 3.15.2 en vendor aislado sin scripts,
+Pint, PHPStan y suite backend (494 passed, 2 skipped, 3189 assertions) OK.
+El registro explicita las omisiones locales de postgres-concurrency y
+container-security con riesgo, responsable y vencimiento previo al merge;
+ambos siguen siendo gates remotos obligatorios sobre el nuevo HEAD.
+P2 (OCR) y P3 (sesión) siguen como candidatos sin aprobar; backup/migración
+conserva sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
+APP_KEY, cifrado, Drive y custodia separada sin resolver).
+
+---
+
+## 2026-12-10 — Cambio mínimo de seguridad Composer: Laravel 12.77.0 y Guzzle 7.17.4 (D-034)
+
+**Pedido:** bloque `composer-security-followup` para corregir el bloqueo de
+`composer audit` en PR #10, continuando en la misma rama y worktree y
+preservando el parche de Carbon ya publicado (`4a43573`); sin commit.
+**Base/rama:** `4a43573a980dc2995716dbffaad15d1ddf078197` (HEAD de PR #10
+draft, base `codex/h053-finalize-feedback`), rama local
+`codex/carbon-security-fix`, worktree
+`C:/xampp/htdocs/pallet-control/.worktrees/carbon-security-fix`.
+**Ruta:** DO-SUPPLY, SEC-SUPPLY, QA-SEC, BE-GATE, QA-GATE, SEC-GATE y
+DO-CI/QA-STATIC por relación; D-034; PLAN y H-042/H-058 de AUDITORIA.
+**Evidencia externa:** captura saneada de Codex del run de CI del PR #10
+(run 48613763370, job ci 149392887410): project-consistency,
+postgres-concurrency y container-security OK; `ci` falló en `composer
+audit` con 14 advisories — `laravel/framework` v12.74.0 (9 medias) y
+`guzzlehttp/guzzle` 7.16.1 (2 medias, 3 bajas); Carbon 3.15.2 fuera de los
+avisos. Copia versionada con SHA-256 en
+[docs/evidencia/2026-12-10-pr10-publicacion-codex.json](docs/evidencia/2026-12-10-pr10-publicacion-codex.json);
+reproducido localmente con `composer audit --locked`; fuentes oficiales
+(advisories GHSA, releases y Packagist) verificadas por Devin.
+**Cambios:** sólo `pallet-backend/composer.lock` — `laravel/framework`
+v12.74.0 → v12.77.0, `guzzlehttp/guzzle` 7.16.1 → 7.17.4, más
+`guzzlehttp/promises` 2.6.0 → 2.6.2 y `guzzlehttp/psr7` 2.13.2 → 2.13.7
+forzados por los requires de Guzzle (0 installs, 4 updates, 0 removals;
+`composer.json` intacto; `nesbot/carbon` se conserva en 3.15.2). Sin
+cambios de código funcional ni de constraints; el dry-run amplio con
+`-W` (38 updates) se descartó por no ser mínimo. El backport de
+GHSA-4829-mfp9-g3rr a 12.77.0 quedó verificado en el advisory, release
+notes y Packagist; no se asumió ni se saltó a Laravel 13. Alcanzabilidad
+por lectura sin afirmar explotación: sin `whereRelation`/`wherePivot`/
+`whereNot`, sin configuración propia de `trustProxies` ni `trustedproxy`
+en el checkout; no se verificó la configuración efectiva de Render para
+determinar exposición a los advisories de `X-Forwarded-Prefix`. Sin `redirect()`/
+`RedirectResponse`; `distinct` sí se usa en dos Form Requests sobre
+`items.*.order_item_id`. Evidencia saneada en
+[docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
+**Evidencia ejecutada:** `composer validate` OK; instalación limpia desde
+lock en directorio aislado (126 installs); `composer audit` y
+`composer audit --locked` en 0; Pint `--test`, PHPStan (larastan) y suite
+backend completa (494 passed, 2 skipped, 3189 assertions) sobre PHP
+8.4.27; frontend lint/test (75/75)/build/verify-sw y `npm audit`
+(0 vulns, ambos componentes activos). `whatsapp-bot` sin cambios.
+**Hallazgo:** H-059 registrado en AUDITORIA (🟡 seguridad/supply chain,
+corregido y verificado localmente). La evidencia histórica de H-042 se
+conserva; no se afirma cierre productivo ni CI remoto del arreglo.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json).
+**Revisión de Codex:** cuatro paquetes modificados, `composer.json` intacto
+y hash de captura externa coincidente. Audit del lock en 0, Pint, PHPStan,
+suite backend (494 passed, 2 skipped, 3189 assertions) y coherencia OK.
+La conclusión sobre proxies se acotó al checkout y a sus precondiciones;
+la exposición productiva sigue sin verificarse. Guzzle 7.17.5 corrige
+fallos de transporte fuera del conjunto de advisories de este bloque;
+no se acreditó aquí el libcurl del contenedor ni un ensayo real de transporte
+en él. Esa comprobación de compatibilidad queda pendiente antes del release.
+**Pendientes:** postgres-concurrency y container-security no ejecutables
+localmente (sin PostgreSQL/Docker); siguen siendo gates remotos
+obligatorios sobre el nuevo HEAD junto a project-consistency. P2 (OCR) y
+P3 (sesión) siguen como candidatos sin aprobar; backup/migración conserva
+sus pendientes (PostgreSQL + R2 del alcance aprobado, configuración/
+APP_KEY, cifrado, Drive y custodia separada sin resolver).
+## 2026-12-10 — Probe de transporte Guzzle en la imagen candidata (D-034)
+
+**Pedido:** bloque `candidate-transport-check` para comprobar el transporte
+HTTP real de Guzzle en la imagen candidata con fixtures aislados, cerrando
+la comprobación de compatibilidad pendiente del bloque
+`composer-security-followup`, sin servicios ni datos productivos; sin
+commit.
+**Base/rama:** `597be4922c34743c003eb2153bb53b3ddf631a4b`
+(`codex/migration-preflight-plan`, con PR #10 integrado vía `b4298ad` y
+PR #8 vía `597be49`); rama local `codex/carbon-security-fix` en el worktree
+`carbon-security-fix`, sincronizada por fast-forward desde `6b52aea` con
+ancestría verificada y árbol idéntico (tree `3386771`).
+**Evidencia externa:** `RESULTADO.json` de Codex con SHA-256
+`cc85833ba569fdcf508729fbf3f67798a815a53e8732b856a3e2bbc1d7fb5841`
+verificado antes de usarla; copia versionada en
+[docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json).
+**Ruta:** DO-CONTAINER, DO-CI, DO-SUPPLY, SEC-SUPPLY, QA-COMPAT,
+QA-RESILIENCE y QA-GATE; D-034; H-058/H-059 y registros del bloque
+anterior.
+**Handlers inspeccionados:** Laravel `Http` llega a
+`HandlerStack::create()` → `Utils::chooseHandler()` →
+`Proxy::wrapSync(CurlMultiHandler, CurlHandler)`: las requests síncronas
+(TelegramBotClient, TelegramNotifier, WhatsAppNotifier) usan `curl_exec` y
+las asíncronas `curl_multi`. aws-sdk-php/R2 usa
+`Aws\Handler\Guzzle\GuzzleHandler` → `new GuzzleHttp\Client()` por
+defecto con `sendAsync()->wait()` sobre el disco `r2` de
+`config/filesystems.php` (PutObject/GetObject/DeleteObject/ListObjects).
+**Cambios:** nuevo `tools/guzzle-transport-probe/` (`probe.php`,
+`fixture-server.php`, `LEEME.md`) — fixture HTTP/1.1 en loopback
+(keep-alive, `Expect: 100-continue`, rutas `/ok`, `/echo`, `/upload`,
+`/drop`, `/upload-drop`) y 8 escenarios de comportamiento: requests
+sucesivas y concurrentes, POST con integridad sha256, upload de archivo
+ficticio de 256 KiB por stream, cierre sin respuesta y upload cortado con
+recuperación del mismo cliente, y callback `progress` que lanza excepción
+con recuperación; más un paso `Verify Guzzle transport in production
+image` en `container-security` que ejecuta el probe dentro de la imagen
+con `--network none`, usuario no-root y montaje read-only. Sin cambios en
+`composer.lock`/`composer.json`: ningún defecto reproducido.
+**Guzzle 7.17.5 revalidado:** changelog y diff `7.17.4...7.17.5`
+verificados (pool de handles tras errno 65/rewind pendiente/excepción de
+callback, propagación de `callbackException`, `body_as_string`, no
+reutilizar conexión tras upload cortado). Los fixes apuntan a libcurl
+8.14/8.15 y a robustez incremental; 7.17.4 no se declara incompatible sin
+defecto reproducido y 7.17.5 queda como candidata, no selección
+automática. El probe registra `curl_version()` para contrastar la
+libcurl real de la imagen.
+**Revisión de Codex (misma fecha, `REVISION.json` del worktree
+`revision-candidate-transport`):** el probe daba 8/8 pero con cuatro
+falsos positivos, corregidos sin tocar Guzzle (sin defecto de producto
+reproducido): (1) precondición de transporte — `extension_loaded('curl')`
+no bastaba porque `disable_functions` deja la extensión cargada y
+`chooseHandler()` cae a `StreamHandler`; ahora se exigen las funciones
+`curl_*` efectivas de ambos caminos, `curl_version()`,
+`CURLOPT_CUSTOMREQUEST`, `CurlVersion::supportsCurlHandler()` y la
+presencia de `CurlMultiHandler`+`CurlHandler` en el handler efectivo
+(desenvuelto del `HandlerStack`), con fallo y exit 1 si falta alguna;
+(2) recuperación S5 — tras `postAsync('/upload-drop')` se usaba
+`get()`/`post()` síncronos con pools separados; ahora recupera por el
+mismo modo y verifica integridad sha256 del cuerpo de `/echo`; (3)
+callback S6 — cualquier `Throwable` pasaba sin comprobar `$calls`; ahora
+se exige callback ejecutado y la excepción centinela reconocida (misma
+instancia o en su cadena `previous`), rechazando ajenas y timeouts; (4)
+fallos S4/S5 — la excepción debe ser `ConnectException`/`RequestException`
+sin respuesta HTTP, sobre el request esperado (método+path) y con `errno`
+cURL presente, sin fijar un único errno por diferencias Windows/Linux.
+Además `startFixture()` limpia sus temporales también ante fallo de
+arranque. Control negativo de Codex reproducido: `LogicException` antes
+del request en S6 ahora produce S6 fail y exit 1.
+**Evidencia ejecutada:** `php -l` en ambos scripts; probe local completo
+**8/8 escenarios pass, exit 0** con PHP 8.4.27, libcurl 8.23.0
+(OpenSSL 3.0.22), Guzzle 7.17.4.0, ya con las aserciones corregidas;
+controles negativos reproducibles: `disable_functions=curl_exec,
+curl_multi_exec` → registro `precondition` fail, exit 1; excepción ajena
+en S6 → S6 fail, exit 1; `node --test
+ tools/tests/coherencia.test.mjs` 11/11; `verificar-coherencia` y
+`git diff --check` OK. Evidencia saneada en
+[docs/evidencia/2026-12-10-guzzle-transport-probe.json](docs/evidencia/2026-12-10-guzzle-transport-probe.json).
+**Límites declarados:** Docker no disponible localmente — no se instaló y
+no se afirma haber probado la imagen; el paso de CI queda como ejecución
+pendiente del nuevo HEAD (causa: sin Docker local; riesgo: un defecto de
+transporte propio de la imagen sería detectado por el propio gate;
+responsable: CI remoto; vencimiento: antes de release/deploy). El probe
+cubre la capa de transporte curl; no ejercita TLS/HTTP2/proxy, la firma
+AWS, el retry de aws-sdk ni el arranque de la app Laravel.
+**Estado:** verificado localmente con ejecución en contenedor pendiente;
+entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-candidate-transport-check.json).
+**Segunda revisión de Codex:** probe normal 8/8, exit 0; controles negativos
+de cURL deshabilitado y excepción ajena en S6, ambos exit 1 como corresponde.
+Recuperación S5 verificada por el mismo modo; sintaxis, coherencia 11/11,
+verificador contra `597be49` y diff check OK. Se reconciliaron las referencias
+actuales de PLAN a PR #3/#8/#10 y se explicitaron riesgo, responsable y
+vencimiento en el check de imagen pendiente del registro. Sin cambios
+adicionales al código del probe ni a dependencias.
+**Pendientes:** CI remoto del nuevo HEAD (incluye el paso del probe en la
+imagen real), publicación por Codex con aprobación, merge y deploy.
+Custodia de claves, backup/restauración, RPO/RTO, retención, ventana,
+OCR (H-054/H-055) y sesión (H-056) sin cambios.
+
+## 2026-12-11 — Cambio mínimo de seguridad Composer: league/commonmark 2.10.9 (D-034)
+
+**Pedido:** bloque `commonmark-security-fix` para corregir las tres
+advisories de `league/commonmark` 2.10.4 con una actualización mínima y
+compatible; sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e` (merge del PR
+#11), rama local `codex/commonmark-security-fix` creada en el worktree
+`C:/Users/tomis/.codex/worktrees/commonmark-security-fix/pallet-control`.
+**Ruta:** DO-SUPPLY, SEC-SUPPLY, QA-SEC, BE-GATE, QA-GATE, SEC-GATE y
+DO-CI/QA-STATIC por relación; D-034; PLAN y H-061 de AUDITORIA.
+**Evidencia:** estado comprobado por Codex en el prompt (audit
+`--locked` con 3 advisories; laravel/framework v12.77.0 requiere
+commonmark `^2.8.1`; parche más restrictivo en 2.10.9), reproducido
+localmente sobre la base; fuentes oficiales GHSA verificadas por Devin.
+Sin captura de CI remota para este bloque. Evidencia saneada en
+[docs/evidencia/2026-12-11-commonmark-security-audit.json](docs/evidencia/2026-12-11-commonmark-security-audit.json).
+**Cambios:** sólo `pallet-backend/composer.lock` — `league/commonmark`
+2.10.4 → 2.10.9 (0 installs, 1 update, 0 removals; `composer.json`
+intacto). Advisory cubiertas: GHSA-jj45-w5cj-2hc8/PKSA-2bmm-q557-5vc9
+(media, parche 2.10.9), GHSA-h4px-59g8-q37c/PKSA-m1cp-gj4q-vmzp (baja,
+parche 2.10.8) y GHSA-8q9g-2c37-97xp/PKSA-r8hh-2rbv-9n38 (media, parche
+2.10.8). Existen 2.10.10–2.10.12 en Packagist, fuera del cambio mínimo
+indicado; ninguna advisory publicada afecta a 2.10.9. Alcanzabilidad por
+lectura sin afirmar explotación: único dependiente `laravel/framework`;
+consumidores en Illuminate limitados a `Str::markdown()` y
+`Illuminate\Mail\Markdown`; sin llamadas `Str::markdown()`,
+`->markdown()`, `->notify()`, `Notification::` ni `Mail::` en `app/`; no
+hay `app/Notifications` ni `app/Mail`; `MAIL_MAILER=log`; los
+`parse_mode` `Markdown` de Telegram/WhatsApp son de la Bot API, no de la
+librería.
+**Evidencia ejecutada:** `composer validate` OK; instalación limpia desde
+lock en directorio aislado (126 installs, commonmark 2.10.9 verificado);
+`composer audit` y `composer audit --locked` en 0; Pint `--test`, PHPStan
+(larastan) y suite backend completa (494 passed, 2 skipped, 3189
+assertions) sobre PHP 8.4.27; frontend lint/test (75/75)/build/verify-sw
+y `npm audit --audit-level=moderate` (0 vulns); `npm audit` del backend en
+0. La primera corrida de `artisan test` falló sólo en `ExampleTest` por
+falta de `public/app/index.html` (build frontend pendiente, igual que en
+CI); tras `npm run build` la suite quedó verde. `whatsapp-bot` sin
+cambios.
+**Hallazgo:** H-061 registrado en AUDITORIA (🟡 seguridad/supply chain,
+corregido y verificado localmente). H-060 queda reservado por la entrega
+de clientes. No se afirma cierre productivo ni CI remoto del arreglo.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-11-commonmark-security-fix.json).
+**Pendientes:** postgres-concurrency y container-security no ejecutables
+localmente (sin PostgreSQL/Docker); siguen siendo gates remotos
+obligatorios sobre el nuevo HEAD junto a project-consistency. P2 (OCR),
+P3 (sesión), H-060 y los pendientes de backup/migración sin cambios.
+
+**Revisión de Codex (2026-12-11T02:23:56-03:00):** diff del lock limitado a CommonMark
+2.10.4 → 2.10.9; composer validate y audit --locked (0 advisories)
+confirmados; suite backend reejecutada: 494 passed, 2 skipped, 3189
+assertions. Se corrigieron en PLAN las frases históricas que todavía
+presentaban el probe de PR #11 como no publicado; el CI pendiente es el
+del nuevo árbol CommonMark. Las otras entregas permanecen en sus worktrees.
+Sin commit/push/PR/merge/deploy durante esta revisión.
+
+## 2026-12-10 — Sesión resiliente ante fallos transitorios de /auth/me (H-056)
+
+**Pedido:** bloque `h056-session-resilience` para corregir H-056: un `500`,
+timeout o fallo de red de `GET /auth/me` no debe destruir el token ni
+obligar a re-login; implementación y documentación para revisión de Codex,
+sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(`codex/migration-preflight-plan`, merge del PR #11); rama local nueva
+`codex/h056-session-resilience` en worktree propio, creada por Devin con la
+base indicada. Fetch previo; sin rutas ni ramas preexistentes que preservar.
+**Ruta:** FE-SESSION, FE-DATA, FE-STATE, FE-UI, FE-A11Y, SEC-IDENTITY,
+SEC-AUTHZ, BE-API, BE-ERR, QA-CONTRACT, QA-RESILIENCE, FE-GATE, QA-GATE,
+SEC-GATE; D-024, D-030 (adaptación propuesta en D-035); PRODUCTO;
+H-056 y propuesta P3 del relevamiento de fallos.
+**Cambios:** `AuthContext.jsx` — `refreshMe` clasifica el fallo: `401`/`403`
+ejecutan `endSession` (autoridad única, con limpieza de caches y guardia de
+token vigente en el cliente API); `5xx` con respuesta, timeout, corte de red
+sin respuesta y `200` sin usuario válido conservan el token y publican
+`sessionError`. Una sola promesa en vuelo comparte arranque, StrictMode y
+reintento (`retrySession`); las respuestas tardías se descartan si el token
+cambió o la sesión se cerró. `endSession` limpia también `sessionError`;
+`login`/`register` lo reinician al publicar identidad. `RequireAuth.jsx` —
+mientras `booting` muestra spinner; con `user` confirmado monta los hijos;
+con `sessionError` y sin usuario monta `SessionUnavailable` (nuevo
+componente: mensaje + «Reintentar» deshabilitado durante la verificación +
+enlace a `/login`); si no, redirige a `/login` como antes. Sin backend,
+migraciones, persistencia nueva, modo offline ni cambios al service worker.
+**Pruebas:** regresión nueva `src/auth/sessionResilience.test.jsx` con el
+cliente API real y fetch controlado — **9/11 fallaban antes del arreglo**
+reproduciendo H-056 (500 con respuesta, fallo de red, timeout real por
+AbortController a los 15 s con fake timers, reintento inexistente, logout
+durante petición pendiente que restauraba sesión, respuesta tardía que
+pisaba una sesión nueva, 200 sin usuario); **11/11 OK después**, incluidos
+reintento exitoso, reintento→401 con purga de caches, doble envío
+simultáneo (una sola petición en vuelo), 403/401 con semántica conservada.
+`npm test` completo: 13 archivos, **86/86 OK**; `npm run lint`,
+`npm run build`, `node scripts/verify-sw.mjs` y `npm audit
+--audit-level=moderate` (0 vulns) en verde.
+**Documentación:** AUDITORIA (H-056 corregido y verificado localmente),
+DECISIONES (revisiones breves en D-024/D-030 y propuesta D-035 con
+trade-offs, pendiente de aprobación del usuario), PLAN (estado actual) y
+este registro. H-054/H-055 siguen abiertos; P2 sin implementar.
+**Estado:** verificado localmente; entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-h056-session-resilience.json).
+**Pendientes:** revisión de Codex del diff, publicación autorizada, CI
+remoto del nuevo HEAD, merge y deploy. D-035 queda como propuesta hasta
+aprobación del usuario; revisión manual de accesibilidad del estado
+degradado recomendada (FE-A11Y). Backup/migración conserva sus pendientes.
+**Segunda revisión de Codex:** se reprodujeron dos fallos sobre la primera
+versión —`200` con `{ user: {} }` publicaba identidad y montaba lo privado,
+y `404` caía al estado degradado en lugar de cerrar sesión— con 10 de 13
+casos nuevos fallando antes del ajuste. Correcciones: la excepción quedó
+acotada a los fallos transitorios previstos (`5xx`, sin respuesta HTTP y
+`200` inválido); `401`/`403` y cualquier otro error HTTP vuelven a ejecutar
+`endSession`; la identidad se valida contra el contrato real de
+`AuthController::me` (`user` objeto con `id` numérico, `name` y `email` no
+vacíos) en lugar de aceptar cualquier valor truthy; y el mensaje de
+`SessionUnavailable` ya no afirma que el servidor no respondió cuando hubo
+respuesta HTTP. Se agregaron regresiones para cuerpo inválido (objeto
+vacío, array, string, nulo, campos faltantes, `id` no numérico), `200`
+válido explícito, reintento tras `200` inválido y `400`/`404`/`422` con
+cierre previo; se ajustaron fixtures de `auth-flows.test.jsx` al contrato
+real (`name` siempre presente). Suite completa 99/99 (24 en el archivo
+nuevo), lint, build, verify-sw, audit, coherencia (11/11 y verificador
+contra `6e2c126`) y `git diff --check` en verde.
+
+
+## 2026-12-11 — Preparación de integración H-056 sobre la candidata actual
+
+Codex trasladó el diff revisado de Devin desde `6e2c126` a un worktree separado,
+`codex/h056-session-integration`, base `1d19593c246a6553a5f67ad80de2b5011e0bbdcb`.
+La entrega original queda intacta. Se conserva CommonMark 2.10.9 y se reconcilian
+PLAN/AUDITORIA/EJECUCION sin sustituir los avances del PR #12. El merge de PR #12,
+sus cuatro checks y el probe 8/8 se acreditan con la captura externa de Codex
+versionada en `docs/evidencia/2026-12-11-pr12-integracion-codex.json`.
+D-035 sigue propuesta, pendiente de aprobación del usuario; no se integra ninguna
+otra entrega paralela ni se reanuda la custodia pausada. Sin commit, publicación,
+merge ni deploy de H-056. Validación de esta preparación y límites en
+[registro](docs/bloques/2026-12-11-h056-integration-review.json).
+
+Validación propia de Codex en esta preparación: npm ci, suite frontend 99/99,
+lint, build, verify-sw y npm audit (0 vulnerabilidades); coherencia 11/11,
+verificador contra 1d19593 y git diff --check OK. Código frontend idéntico
+a la entrega revisada de Devin. Revisión visual y de accesibilidad pendiente
+antes de merge; D-035 y publicación pendientes de aprobación.
+
+**Autorización del usuario (2026-12-11T03:06:47-03:00):** aprobó D-035 y el commit,
+push a origin/codex/h056-session-integration y PR draft contra
+codex/migration-preflight-plan del diff propuesto. Codex registra la decisión
+aprobada y ejecuta la publicación. Se verificarán los cuatro checks y el
+probe del nuevo SHA; esos resultados se entregan como evidencia de publicación
+sin fabricar otro commit para registrar su propio CI. Merge y deploy no
+autorizados; revisión visual/accesibilidad pendiente antes de merge.
+
+## 2026-12-11 — Corrección acotada de H-UI-1 (foco de «Reintentar» en sesión recuperable)
+
+Bloque `h056-session-focus-fix` sobre `b32247a9af8882bad51f3c20012d6578d10277e0`
+(HEAD de `codex/h056-session-integration`, PR #13 draft), en el mismo worktree.
+Devin implementa y documenta **sin commit**; Codex revisa y propone publicación.
+**Problema:** la revisión UI/accesibilidad de H-056 (harness CDP loopback,
+informe externo `h056-ui-review`) documentó que `disabled={checking}` en
+`SessionUnavailable` enviaba el foco a `body` al activar «Reintentar» por
+teclado y no lo recuperaba tras la falla (WCAG 2.4.3/2.4.7, FE-A11Y).
+**Ruta:** FE-SESSION, FE-UI, FE-A11Y, QA-A11Y, QA-CONTRACT; H-056, H-062.
+**Cambios:** sólo `SessionUnavailable.jsx` — el botón pasa a
+`aria-disabled={checking}` (enfocable durante el vuelo) con guard explícita
+en `onClick` que ignora activaciones mientras `checking`, conserva
+«Verificando…» y una apariencia de indisponibilidad (`opacity-60
+cursor-not-allowed`); sin `disabled` nativo no hay pérdida de foco y no se
+fuerza el foco si el usuario navegó voluntariamente al enlace `/login`.
+Sin cambios en `Button` compartido, `AuthContext` ni `SidebarLayout`.
+Regresiones nuevas en `sessionResilience.test.jsx` (26 tests en el archivo,
+101 en la suite): aria-disabled durante el vuelo, guard contra doble
+activación, reactivación tras falla y conservación de foco; jsdom no se
+presenta como reproducción del foco nativo — la prueba de navegador es la
+evidencia.
+**Pruebas:** archivo de regresión 26/26; suite frontend completa 13
+archivos 101/101; `npm run lint`, `npm run build`, `verify-sw` y
+`npm audit --audit-level=moderate` (0 vulns) en verde. Harness existente
+(únicamente loopback, API ficticia) con resultados nuevos separados
+(`results-hui1.json`, `shots-hui1/`): 14/14 — foco sobre «Reintentar»
+durante el request y tras la falla, `aria-disabled` sin `disabled`
+nativo, Enter/Espacio repetidos = una sola solicitud, nueva activación
+tras falla permitida, foco voluntario en `/login` no secuestrado, segundo
+vuelo igual, recuperación con `200` válido y cierre con `401` intactos.
+**Documentación:** AUDITORIA (continuación en H-056 y nuevo H-062 por el
+hallazgo preexistente del drawer móvil, fuera del diff), PLAN (estado y
+siguiente paso), este registro y
+[registro](docs/bloques/2026-12-11-h056-session-focus.json). Los registros
+históricos quedan intactos.
+**Estado:** verificado localmente; entrega sin commit/push/PR/merge/deploy.
+PHPUnit y gates backend `no_aplica` (diff sólo frontend).
+**Pendientes:** revisión de Codex del diff, autorización y publicación del
+nuevo commit sobre `codex/h056-session-integration` con actualización del
+PR #13, cuatro checks y probe del nuevo HEAD, CI remoto. H-062 sigue
+abierto como hallazgo preexistente separado; limitaciones declaradas:
+sin lector de pantalla real (Narrator no automatizable, NVDA ausente) y
+zoom 200 % aproximado por viewport equivalente — no se declara
+conformidad completa de accesibilidad.
+
+**Revisión propia de Codex:** diff y seis archivos comprobados, 101/101
+tests, lint, build/PWA, verify-sw, audit (0 vulnerabilidades), coherencia
+11/11 y verificadores contra b32247a y la base del PR (1d19593) OK.
+Hashes del informe y resultados externos verificados; inspeccionadas las
+capturas de request en vuelo y foco en enlace tras falla. Los 14 checks
+de navegador son evidencia de Devin, no ejecución independiente de Codex.
+Se precisa H-062: son paradas de Tab, no activaciones de los controles.
+Sin commit ni publicación de esta corrección; se prepara propuesta.
+
+**Autorización de publicación (2026-12-11T03:52:06-03:00):** el usuario autorizó
+commit, push y actualización de PR #13 sobre esta misma rama. Mensaje
+acordado: Preserve keyboard focus during session retries, sin trailers.
+Conservar borrador y base; comprobar cuatro checks y probe del nuevo SHA.
+Sin merge ni deploy. Resultados remotos se entregarán como evidencia de
+publicación, sin crear otro commit para registrar su propio CI.
+
+
+## 2026-12-10 — Revisión de preparación de release y reconciliación del runbook (D-034)
+
+**Pedido:** bloque `release-readiness-review` — reconciliar el
+roadmap/runbook con la candidata real y dejar preparada una publicación
+controlada. Trabajo documental y de inspección local; NO ejecutar la
+ventana; sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(`codex/migration-preflight-plan`, merge del PR #11); rama local nueva
+`codex/release-readiness-review` en worktree propio, creada por Devin con
+nombre y base indicados en el prompt; `git fetch` ejecutado, base y
+cambios ajenos preservados, sin reset/rebase/force.
+**Evidencia externa:** `RESULTADO.json` de Codex (observado_utc
+2026-12-10 21:20:04 UTC), SHA-256
+`3a6e9da4dd29e645424718775bb80b9f42f1adf72e49b777837a2beef9cf510b`
+verificado antes de usarla; copia verbatim versionada en
+[docs/evidencia/2026-12-10-pr11-merge-codex.json](docs/evidencia/2026-12-10-pr11-merge-codex.json)
+(mismo hash). Acredita el merge del PR #11 en `6e2c126`, los cuatro checks
+en verde y el probe 8/8 dentro de la imagen; no es ejecución propia.
+**Verificación local del candidato (lectura, sin servicios):**
+`Dockerfile` en la raíz (multi-stage, digests, `USER www-data`,
+`HEALTHCHECK /ready`); `docker-entrypoint.sh` con `migrate --force` en
+cada arranque, `storage:link` e `IMPORT_BULTO` opcional;
+`supervisord.conf` con `web`/`worker` (`queue:work` sin `--force`)/
+`file-cleanup --watch`; `routes/console.php` sin scheduler;
+`pallet:archive` sólo lectura (D-028); `/ready` = `select 1` → 200/503;
+`QUEUE_CONNECTION` default `database`; 39 archivos de migración (31
+históricas + 8 candidatas `2026_10_29`–`2026_10_31`, todas con `down()`);
+`git diff e06dda6..6e2c126 -- database/migrations` vacío; las migraciones
+históricas difieren de `e9af8ab` sólo en formato Pint.
+**Cambios documentales:** PLAN estado actual reconciliado (candidata
+`6e2c126`, probe publicado vía PR #11 y ejecutado en imagen, custodia
+KeePassXC elegida pero bóveda/recuperación no acreditadas y trabajo
+pausado por el usuario, casillas H-031/automatización actualizadas);
+RUNBOOK §1–§8 reconciliado (cuatro checks vigentes con distinción
+histórico/candidato/producción, orden de ventana con comprobación de
+recuperación explícita, límites concretos del rollback —volver a imagen
+anterior no revierte esquema, datos ni efectos externos—, clasificación
+preparación local / lectura remota / operaciones productivas y criterios
+go/no-go visibles); AUDITORIA H-031 con caveat actualizado por la nueva
+evidencia remota; DECISIONES sin cambios (no_aplica). `tools/backup-produccion`
+intacto con su pin; sin tocar código, workflows, master ni PRs #1–#3.
+**Límites declarados:** sin acceso a DB/R2/Render/Drive, sin backups ni
+restores, sin arranque del entrypoint productivo, sin lectura de `.env` ni
+datos sensibles; RPO/RTO, retención, ventana y responsables siguen sin
+definir; H-029/H-038/H-054–H-056 y GAP-RETENTION abiertos; las entregas
+paralelas H-056/OCR no se incorporaron.
+**Estado:** verificado localmente (gates documentales); entrega sin
+commit/push/PR/merge/deploy. Ver
+[registro](docs/bloques/2026-12-10-release-readiness-review.json).
+
+## 2026-12-11 — Continuación release-readiness-review: correcciones de revisión Codex (D-034)
+
+**Pedido:** aplicar tres correcciones documentales de la revisión de
+Codex sobre el runbook reconciliado; sólo documentación, sin commit ni
+operaciones remotas/productivas.
+**Correcciones aplicadas:** (1) RUNBOOK §2 — el orden de propagación de
+la candidata hacia `hardening/remove-dead-email-verification` es **PR
+#3 → #2 → #1** por la pila existente, con re-verificación de los cuatro
+checks sobre el SHA resultante de cada etapa; declarado como propuesta
+pendiente de autorización, sin ejecutar merges ni modificar PRs. (2)
+RUNBOOK §1/§7 — diff verificado `e9af8ab`→`6e2c126` por `git show`:
+el entrypoint desplegado conserva `RESET_ON_STARTUP=true` →
+`app:reset --confirm` (borrado) e `IMPORT_BULTO=true` →
+`app:import-bulto`, la imagen vieja corre sin `USER www-data` ni
+`HEALTHCHECK` y con un supervisord de dos programas sin `file-cleanup`;
+agregada la lectura de ambas variables del servicio como precondición
+obligatoria antes de cualquier rollback (la confirmación del usuario no
+es inspección de la configuración vigente). (3) RUNBOOK §5 paso 3 —
+separado el ensayo previo del procedimiento de restauración de la
+verificación del artefacto concreto elegido como punto de recuperación,
+con snapshot/run y punto de recuperación identificados; cualquier
+alternativa sujeta a RPO aprobado y evidencia específica. Criterio
+go/no-go de §8 ajustado en consecuencia.
+**Estado:** gates de coherencia y `git diff --check` re-ejecutados;
+entrega sin commit. Ver
+[registro](docs/bloques/2026-12-10-release-readiness-review.json).
+
+
+## 2026-12-11 — Integración preparada del runbook sobre la candidata vigente
+
+Codex trasladó la entrega documental revisada de Devin a un worktree separado,
+`codex/release-readiness-integration`, base `24f85c0`. El worktree original y
+sus registros quedan intactos. PLAN/AUDITORIA/EJECUCION se reconcilian por
+impacto, conservando CommonMark, H-056 y H-062. No hay cambios de código,
+esquema, workflows, dependencias ni al paquete pinneado de backup.
+Se verificaron hashes de las capturas PR #11 y PR #13; el diff de runtime y
+migraciones desde 6e2c126 está vacío. El runbook conserva las distinciones
+del artefacto viejo, exige un punto de retorno concreto verificable y mantiene
+PR #3 → #2 → #1 como propuesta sin autorización. Se precisa el origen de la
+imagen en Render (Dockerfile o imagen preconstruida), sin asumir un selector
+Nixpacks ni cerrar H-038; se citan docs públicas oficiales. La configuración
+productiva sigue sin inspección. No hay custodia recuperable, backup real,
+restauración productiva, ventana ni release acreditados; custodia pausada.
+Validación y límites en
+[registro](docs/bloques/2026-12-11-release-readiness-integration.json).
+Sin commit, push, PR, merge, deploy ni operaciones productivas de este bloque.
+
+Gates propios: coherencia 11/11, verificador contra 24f85c0 y diff check
+OK. Se comprobó además que e06dda6..24f85c0 no cambia migraciones.
+El inventario de ocho archivos es exclusivamente documental; DECISIONES
+y el paquete tools/backup-produccion no se modifican. Se retiró de la
+prioridad inmediata la integración de D-034, ya acreditada. La publicación
+de esta integración requiere aprobación; no autoriza la ventana.
+
+
+## 2026-12-11 — Nombres descriptivos y renombrado autorizado de ramas
+
+El usuario rechazó nombres de agentes/IA en ramas nuevas y existentes. Se
+renombraron 21 ramas locales y 13 remotas por la API nativa de GitHub, sin
+reescribir commits, sin borrar ramas de trabajo y sin modificar sus contenidos.
+Los SHAs locales divergentes de sus remotos se conservaron. Se actualizaron
+los upstreams y se verificó que no quedan nombres de agentes en refs locales
+ni remotas. Master sigue en e9af8ab. El usuario autorizó expresamente el
+impacto de las tres ramas de la pila y el cambio de destino del ruleset:
+#1→#14, #2→#15, #3→#16, reemplazos draft con los mismos commits.
+La protección cubrió ambos nombres durante el cambio y queda sobre
+release/migration-preflight-plan, con reglas y cuatro checks idénticos.
+La regla permanente se agrega a AGENTS, la skill, el contrato y D-034; el
+AGENTS del checkout principal conserva el cambio preexistente y suma sólo
+la preferencia de nombres. Los registros históricos y las capturas se
+conservan con los nombres originales. La publicación de preparación de
+release, ya autorizada, usa docs/release-readiness-integration contra la
+candidata renombrada. Sin merge ni deploy.
+[Registro de nomenclatura](docs/bloques/2026-12-11-branch-naming.json).
+
+CI relanzado por la recreación de PRs: #14 y #15 fallan en composer audit
+sobre sus SHAs conservados (dependencias anteriores a los parches de la
+candidata); container-security y PostgreSQL pasan. #16 registra Backend CI
+y Project consistency success en 24f85c0. No se declara verde toda la pila
+ni se propagan cambios sin autorización. La nueva publicación documental
+se verificará sobre su propio SHA. Coherencia local 11/11 y verificador OK.
+
+
+## 2026-12-10 — Validación de clientes a Form Request (H-020, rebanada)
+
+Rama `codex/h020-customer-validation`, creada desde `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(HEAD de `codex/migration-preflight-plan` tras el merge del PR #11), worktree
+propio. Se aplicaron `BE-ARCH`, `BE-VALID`, `BE-ERR`, `SEC-INPUT`, `SEC-AUTHZ`,
+`SEC-LOG`, `QA-INVARIANT`, `QA-LEVELS`, `QA-CONTRACT`, `QA-RISK`, `QA-STATIC`,
+`BE-GATE`, `QA-GATE`, `SEC-GATE`, `DOMINIO.md` y `PRODUCTO.md`. Alcance: sólo
+`CustomerController::store` — extracción de la validación inline a
+`StoreCustomerRequest` con contrato observable idéntico. Sin cambios en
+`index`/`show`, sin tocar H-049 ni H-060, sin frontend ni dependencias.
+**Trabajo:** antes del refactor se congeló el contrato real del endpoint con
+14 tests de caracterización nuevos en `tests/Feature/Customer/
+CustomerStoreContractTest.php` (73 assertions), todos en verde sobre el
+código sin tocar: `401` anónimo (`Unauthenticated.`) e inactivo
+(`Credenciales inválidas.`) aun con cuerpo inválido; `403` de `has.role`
+aun con cuerpo inválido; `422` con cuerpo exacto `{"message","errors"}` y
+orden de claves `name`→`quit`; reglas `name` required/string/max:255 y
+`quit` nullable/string/max:255/unique; `quit` ausente/`null`/`''` → `201`
+con `quit` null (normalización `ConvertEmptyStringsToNull` conservada);
+campos extra ignorados por la allowlist (`validated()` + `$fillable`);
+`201` con el modelo serializado. Después del refactor los mismos 14 tests
+pasaron sin modificación. Defecto encontrado y documentado aparte: `name`
+duplicado pasa la validación (sin regla `unique`) y la constraint `UNIQUE`
+de la tabla produce `500` genérico con `error_id` — registrado como H-060
+abierto, sin corregir por consigna de contrato.
+**Evidencia ejecutada:** `php artisan test --filter=CustomerStoreContractTest`
+14/14 antes y después; suite backend completa 508 passed/2 skipped;
+`pint --test` OK (tras normalizar fin de línea de los archivos nuevos);
+`phpstan analyse` sin errores; `composer audit` reporta 3 advisories
+medias/bajas sobre `league/commonmark` — preexistentes sobre el lock
+intacto, ajenas al bloque y sin actualizar dependencias por consigna;
+grupo `postgres` de CI no ejecutable localmente (sin PostgreSQL ni Docker —
+registrado como pendiente para el CI remoto del HEAD). `node --test
+tools/tests/coherencia.test.mjs`, `verificar-coherencia --base 6e2c126` y
+`git diff --check` OK.
+**Estado:** implementado y verificado localmente; entrega sin
+commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-h020-customer-validation.json).
+**Pendientes:** revisión de Codex del diff, publicación con aprobación,
+CI remoto del HEAD (incluye `composer audit`, que hoy reportaría los
+advisories de `league/commonmark` también sobre la base), H-020 sigue
+parcial por las familias restantes del inventario, H-049 y H-060 abiertos.
+
+## 2026-12-11 — Integración revisada de clientes H-020
+
+Entrega original importada sin modificar sus tres archivos PHP ni su registro,
+desde la base histórica `6e2c126` a `refactor/h020-customer-integration`
+sobre `c6e33c46d403d5c13c74953f9340c2036173214d` (PR #17). Worktree fuente intacto.
+PLAN/AUDITORIA conciliados selectivamente: CommonMark, H-056/D-035, H-062,
+runbook y nombres preservados; inventario H-020 sin recuento antiguo presentado
+como vigente. H-060 abierto, sin corregir el 500 por nombre duplicado. H-049
+mantiene claves validation.*; este test será otro consumidor al implementar traducciones.
+
+Evidencia propia: contrato 14/14 (73 assertions); suite SQLite 508 passed,
+2 skipped, 3262 assertions, sin fallos ni warnings; Pint y PHPStan OK;
+composer validate y audit --locked en 0; build frontend y verify-sw OK.
+Preparación igual que CI: .env.example copiado a .env ignorado y clave local
+generada; APP_LOCALE/APP_FALLBACK_LOCALE es, APP_URL local y SQLite :memory:.
+Las corridas iniciales detectaron diferencias de locale y falta del archivo
+.env de pruebas; se corrigió el entorno sin tocar expectativas ni código.
+El fallo de CommonMark del registro original se conserva como historia,
+resuelto en la base actual por PR #12; composer.lock permanece intacto.
+
+Captura externa del merge PR #17 importada verbatim y hash verificado
+(85ea01e1…10fc): cuatro checks verdes y probe 8/8 de c6e33c4, sin atribuirlos
+al futuro SHA. Grupo PostgreSQL, imagen y CI del cambio pendientes de publicación;
+los 14 tests nuevos no están en el grupo postgres. No se acredita ese contrato
+en PostgreSQL. Coherencia 11/11, verificador contra c6e33c4 y diff --check.
+
+Sin commit/push/PR ni merge/deploy; se presenta propuesta concreta al usuario
+según D-034. Custodia pausada y paquete de backup intacto. Ver
+[registro](docs/bloques/2026-12-11-h020-customer-integration.json).
