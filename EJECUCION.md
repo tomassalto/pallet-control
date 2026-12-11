@@ -1623,3 +1623,61 @@ adicionales al código del probe ni a dependencias.
 imagen real), publicación por Codex con aprobación, merge y deploy.
 Custodia de claves, backup/restauración, RPO/RTO, retención, ventana,
 OCR (H-054/H-055) y sesión (H-056) sin cambios.
+
+## 2026-12-11 — Cambio mínimo de seguridad Composer: league/commonmark 2.10.9 (D-034)
+
+**Pedido:** bloque `commonmark-security-fix` para corregir las tres
+advisories de `league/commonmark` 2.10.4 con una actualización mínima y
+compatible; sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e` (merge del PR
+#11), rama local `codex/commonmark-security-fix` creada en el worktree
+`C:/Users/tomis/.codex/worktrees/commonmark-security-fix/pallet-control`.
+**Ruta:** DO-SUPPLY, SEC-SUPPLY, QA-SEC, BE-GATE, QA-GATE, SEC-GATE y
+DO-CI/QA-STATIC por relación; D-034; PLAN y H-061 de AUDITORIA.
+**Evidencia:** estado comprobado por Codex en el prompt (audit
+`--locked` con 3 advisories; laravel/framework v12.77.0 requiere
+commonmark `^2.8.1`; parche más restrictivo en 2.10.9), reproducido
+localmente sobre la base; fuentes oficiales GHSA verificadas por Devin.
+Sin captura de CI remota para este bloque. Evidencia saneada en
+[docs/evidencia/2026-12-11-commonmark-security-audit.json](docs/evidencia/2026-12-11-commonmark-security-audit.json).
+**Cambios:** sólo `pallet-backend/composer.lock` — `league/commonmark`
+2.10.4 → 2.10.9 (0 installs, 1 update, 0 removals; `composer.json`
+intacto). Advisory cubiertas: GHSA-jj45-w5cj-2hc8/PKSA-2bmm-q557-5vc9
+(media, parche 2.10.9), GHSA-h4px-59g8-q37c/PKSA-m1cp-gj4q-vmzp (baja,
+parche 2.10.8) y GHSA-8q9g-2c37-97xp/PKSA-r8hh-2rbv-9n38 (media, parche
+2.10.8). Existen 2.10.10–2.10.12 en Packagist, fuera del cambio mínimo
+indicado; ninguna advisory publicada afecta a 2.10.9. Alcanzabilidad por
+lectura sin afirmar explotación: único dependiente `laravel/framework`;
+consumidores en Illuminate limitados a `Str::markdown()` y
+`Illuminate\Mail\Markdown`; sin llamadas `Str::markdown()`,
+`->markdown()`, `->notify()`, `Notification::` ni `Mail::` en `app/`; no
+hay `app/Notifications` ni `app/Mail`; `MAIL_MAILER=log`; los
+`parse_mode` `Markdown` de Telegram/WhatsApp son de la Bot API, no de la
+librería.
+**Evidencia ejecutada:** `composer validate` OK; instalación limpia desde
+lock en directorio aislado (126 installs, commonmark 2.10.9 verificado);
+`composer audit` y `composer audit --locked` en 0; Pint `--test`, PHPStan
+(larastan) y suite backend completa (494 passed, 2 skipped, 3189
+assertions) sobre PHP 8.4.27; frontend lint/test (75/75)/build/verify-sw
+y `npm audit --audit-level=moderate` (0 vulns); `npm audit` del backend en
+0. La primera corrida de `artisan test` falló sólo en `ExampleTest` por
+falta de `public/app/index.html` (build frontend pendiente, igual que en
+CI); tras `npm run build` la suite quedó verde. `whatsapp-bot` sin
+cambios.
+**Hallazgo:** H-061 registrado en AUDITORIA (🟡 seguridad/supply chain,
+corregido y verificado localmente). H-060 queda reservado por la entrega
+de clientes. No se afirma cierre productivo ni CI remoto del arreglo.
+**Estado:** verificado localmente, entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-11-commonmark-security-fix.json).
+**Pendientes:** postgres-concurrency y container-security no ejecutables
+localmente (sin PostgreSQL/Docker); siguen siendo gates remotos
+obligatorios sobre el nuevo HEAD junto a project-consistency. P2 (OCR),
+P3 (sesión), H-060 y los pendientes de backup/migración sin cambios.
+
+**Revisión de Codex (2026-12-11T02:23:56-03:00):** diff del lock limitado a CommonMark
+2.10.4 → 2.10.9; composer validate y audit --locked (0 advisories)
+confirmados; suite backend reejecutada: 494 passed, 2 skipped, 3189
+assertions. Se corrigieron en PLAN las frases históricas que todavía
+presentaban el probe de PR #11 como no publicado; el CI pendiente es el
+del nuevo árbol CommonMark. Las otras entregas permanecen en sus worktrees.
+Sin commit/push/PR/merge/deploy durante esta revisión.

@@ -1,0 +1,92 @@
+{
+  "id": "2026-12-11-commonmark-security-audit",
+  "fecha": "2026-12-11",
+  "zona": "America/Argentina/Buenos_Aires",
+  "bloque": "commonmark-security-fix",
+  "base_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+  "proposito": "Evidencia saneada de las tres advisories de league/commonmark 2.10.4 reportadas por Codex y reproducidas localmente, de la verificacion de las fuentes oficiales GHSA y de la validacion local del cambio minimo a 2.10.9. No contiene secretos, dumps ni datos de produccion.",
+  "estado_reportado_por_codex": {
+    "origen": "Prompt del bloque commonmark-security-fix (Codex, 2026-12-11): composer audit --locked sobre la base reporto 3 advisories; estado comprobado por Codex: league/commonmark 2.10.4 en composer.lock, laravel/framework v12.77.0 requiere commonmark ^2.8.1, advisory mas restrictivo con parche en 2.10.9.",
+    "nota": "No se recibio captura de CI remota para este bloque; la reproduccion local con composer audit --locked sobre la base confirmo identicas advisories."
+  },
+  "advisories": [
+    {
+      "packagist_advisory": "PKSA-2bmm-q557-5vc9",
+      "ghsa": "GHSA-jj45-w5cj-2hc8",
+      "paquete": "league/commonmark",
+      "severidad": "media",
+      "afectadas": "<=2.10.8",
+      "parche": "2.10.9",
+      "titulo": "Expresiones regulares ineficientes permiten denegacion de servicio, especialmente con PCRE JIT deshabilitado",
+      "publicada": "2026-11-25",
+      "fuente": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-jj45-w5cj-2hc8"
+    },
+    {
+      "packagist_advisory": "PKSA-m1cp-gj4q-vmzp",
+      "ghsa": "GHSA-h4px-59g8-q37c",
+      "paquete": "league/commonmark",
+      "severidad": "baja",
+      "afectadas": ">=2.6.0,<2.10.8",
+      "parche": "2.10.8",
+      "titulo": "max_delimiters_per_line subcontaba rachas largas de delimitadores",
+      "publicada": "2026-11-24",
+      "fuente": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-h4px-59g8-q37c"
+    },
+    {
+      "packagist_advisory": "PKSA-r8hh-2rbv-9n38",
+      "ghsa": "GHSA-8q9g-2c37-97xp",
+      "paquete": "league/commonmark",
+      "severidad": "media",
+      "afectadas": ">=2.0.0,<2.10.8",
+      "parche": "2.10.8",
+      "titulo": "Backtracking excesivo en el parseo de listas de atributos de AttributesExtension",
+      "publicada": "2026-11-24",
+      "fuente": "https://github.com/thephpleague/commonmark/security/advisories/GHSA-8q9g-2c37-97xp"
+    }
+  ],
+  "seleccion_de_versiones": {
+    "league_commonmark": {
+      "constraint": "transitiva: laravel/framework v12.77.0 requiere ^2.8.1; no hay constraint directo en composer.json",
+      "instalada_antes": "2.10.4 (ref 40821b7606d8d946bac57dbd2290076c722e3a65, 2026-10-17)",
+      "elegida": "2.10.9 (ref ab5ff8c80fd69abaeb4d57d7711d389248f219e4, Packagist 2026-11-25T20:08:31Z)",
+      "justificacion": "Minimo que cubre las tres advisories: GHSA-h4px-59g8-q37c y GHSA-8q9g-2c37-97xp parcheadas en 2.10.8; GHSA-jj45-w5cj-2hc8 (la mas restrictiva, afectadas <=2.10.8) parcheada en 2.10.9. composer audit --locked tras el update reporta 0 advisories, lo que confirma cobertura del conjunto publicado. En Packagist existen 2.10.10, 2.10.11 y 2.10.12 (esta ultima del 2026-12-10) pero quedan fuera del cambio minimo indicado por Codex; ninguna advisory publicada afecta a 2.10.9."
+    },
+    "sin_cambios": "composer.json intacto; ningun otro paquete del lock se modifico (0 installs, 1 update, 0 removals)."
+  },
+  "reproduccion_local": {
+    "comando_antes": "C:/php84/php.exe C:/xampp/php/composer.phar audit --locked (pallet-backend, sobre la base 6e2c126)",
+    "resultado_antes": "3 advisories sobre league/commonmark 2.10.4: PKSA-2bmm-q557-5vc9/GHSA-jj45-w5cj-2hc8 (media, <=2.10.8), PKSA-m1cp-gj4q-vmzp/GHSA-h4px-59g8-q37c (baja, >=2.6.0,<2.10.8) y PKSA-r8hh-2rbv-9n38/GHSA-8q9g-2c37-97xp (media, >=2.0.0,<2.10.8); identicas al estado reportado por Codex",
+    "dry_run": "composer update \"league/commonmark:2.10.9\" --dry-run -> Lock file operations: 0 installs, 1 update, 0 removals; Upgrading league/commonmark (2.10.4 => 2.10.9)",
+    "comando_aplicado": "composer update \"league/commonmark:2.10.9\"",
+    "resultado_aplicado": "0 installs, 1 update, 0 removals; post-autoload-dump y package:discover correctos; post-update-cmd vendor:publish --tag=laravel-assets sin recursos publicables; composer audit posterior: 0 advisories",
+    "diff_lock": "Solo la entrada de league/commonmark (version, source/dist reference y timestamp): 2.10.4 -> 2.10.9, ref 40821b76... -> ab5ff8c8...; git diff --stat: 5 inserciones, 5 eliminaciones; composer.json sin cambios"
+  },
+  "alcanzabilidad": {
+    "metodo": "Lectura del codigo propio (app/, routes/, config/, resources/) y de vendor/laravel; composer why para dependientes; sin afirmar explotacion ni exposicion productiva.",
+    "dependientes": "composer why league/commonmark -> solo laravel/framework v12.77.0 lo requiere (^2.8.1).",
+    "consumidores_laravel": "En Illuminate, commonmark solo se usa en Str::markdown()/Stringable::markdown() (Illuminate/Support/Str.php) y en Illuminate/Mail/Markdown (renderizado markdown de correos y notificaciones).",
+    "codigo_propio": "Sin coincidencias de commonmark/CommonMark/MarkdownConverter/GithubFlavoredMarkdownConverter ni de Str::markdown()/->markdown() en app/ ni routes/. No existen app/Notifications ni app/Mail; no hay llamadas ->notify(), Notification:: ni Mail:: en app/. El trait Notifiable de User no es invocado por codigo propio. MAIL_MAILER=log (.env.example) y resources/views solo contiene welcome.blade.php (Blade, no markdown).",
+    "telegram_whatsapp": "TelegramNotifier, TelegramBotClient y WhatsAppNotifier usan parse_mode 'Markdown' de la Bot API de Telegram: marcado interpretado del lado de Telegram, no por league/commonmark. No constituyen superficie de la libreria.",
+    "extension_attributes": "GHSA-8q9g-2c37-97xp requiere AttributesExtension opt-in; ningun codigo propio ni configuracion de Laravel la registra.",
+    "conclusion": "No se encontro consumidor de league/commonmark alcanzable desde codigo propio ni desde correos/notificaciones existentes; la correccion se aplica por presencia en la cadena de suministro, como exige DO-SUPPLY, sin afirmar ausencia absoluta de exposicion futura."
+  },
+  "gates_locales": {
+    "entorno": "PHP 8.4.27 (C:/php84/php.exe), Composer 2.10.2, Node v24.19.0, npm 11.17.0, worktree codex/commonmark-security-fix sobre 6e2c126",
+    "composer_validate": "composer.json valid",
+    "instalacion_limpia": "Directorio aislado C:/Users/tomis/AppData/Local/Temp/pallet-commonmark-lock-check con composer.json+composer.lock copiados: composer install --prefer-dist --no-interaction --no-progress --no-scripts -> 126 installs, 0 errores, autoload generado; league/commonmark instalado en 2.10.9 (verificado en vendor/composer/installed.json)",
+    "composer_audit": "composer audit y composer audit --locked -> 0 advisories tras el update",
+    "pint": "vendor/bin/pint --test -> passed",
+    "phpstan": "vendor/bin/phpstan analyse --memory-limit=1G -> No errors",
+    "backend_tests": "php artisan test -> 494 passed, 2 skipped, 0 failed (3189 assertions); la primera corrida fallo solo en ExampleTest por falta de public/app/index.html (build frontend aun no ejecutado, igual que en CI); tras npm run build la suite completa quedo verde",
+    "frontend": "npm ci; npm run lint OK; npm test 75/75 (12 archivos); npm run build OK (PWA generada); node scripts/verify-sw.mjs OK; npm audit --audit-level=moderate -> 0 vulnerabilities",
+    "backend_npm": "npm ci; npm audit -> 0 vulnerabilities",
+    "whatsapp_bot": "sin cambios; componente legado excluido de gates",
+    "gates_no_ejecutados_localmente": "postgres-concurrency y container-security requieren PostgreSQL/Docker no disponibles en este entorno (docker: command not found); siguen siendo gates remotos obligatorios sobre el nuevo HEAD. project-consistency remoto tambien queda pendiente del nuevo HEAD."
+  },
+  "fuentes_oficiales_consultadas": [
+    "https://github.com/thephpleague/commonmark/security/advisories/GHSA-jj45-w5cj-2hc8",
+    "https://github.com/thephpleague/commonmark/security/advisories/GHSA-h4px-59g8-q37c",
+    "https://github.com/thephpleague/commonmark/security/advisories/GHSA-8q9g-2c37-97xp",
+    "https://repo.packagist.org/p2/league/commonmark.json"
+  ]
+}
