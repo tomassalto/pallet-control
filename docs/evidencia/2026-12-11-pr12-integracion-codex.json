@@ -1,0 +1,266 @@
+{
+  "bloque": "commonmark-security-fix",
+  "operacion": "actualizacion y merge autorizado de PR #12; verificacion del nuevo SHA",
+  "verificado_utc": "2026-12-11 05:42:59 UTC",
+  "repositorio": "https://github.com/tomassalto/pallet-control",
+  "pr": {
+    "numero": 12,
+    "url": "https://github.com/tomassalto/pallet-control/pull/12",
+    "estado": "merged",
+    "metodo": "merge",
+    "source": "codex/commonmark-security-fix",
+    "source_sha": "7417df53ddc56d27405be9f3cd2fe84850a4db58",
+    "base": "codex/migration-preflight-plan",
+    "merge_sha": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb"
+  },
+  "merge": {
+    "parents": [
+      "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "7417df53ddc56d27405be9f3cd2fe84850a4db58"
+    ],
+    "tree": "8366cfa8f31f20b7f8039830185819a8671f5a57",
+    "tree_identico_al_head_revisado": true,
+    "mensaje": "Merge pull request #12 from tomassalto/codex/commonmark-security-fix\n\nPatch CommonMark security advisories",
+    "sin_atribuciones_de_agente": true
+  },
+  "checks": {
+    "commit_sha": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+    "workflow_event": "pull_request",
+    "runs": [
+      48722202987,
+      48722202988
+    ],
+    "jobs": [
+      {
+        "id": 149771083235,
+        "name": "project-consistency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48722202987,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48722202987/job/149771083235"
+      },
+      {
+        "id": 149771083624,
+        "name": "postgres-concurrency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48722202988,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48722202988/job/149771083624"
+      },
+      {
+        "id": 149771083943,
+        "name": "ci",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48722202988,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48722202988/job/149771083943"
+      },
+      {
+        "id": 149771084049,
+        "name": "container-security",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48722202988,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48722202988/job/149771084049"
+      }
+    ]
+  },
+  "probe": {
+    "job_id": 149771084049,
+    "evidencia": "logs del container-security del nuevo merge SHA",
+    "scenarios": [
+      {
+        "id": "S0-sync-sequential",
+        "status": "pass",
+        "detail": "5 GET /ok secuenciales sobre el mismo cliente",
+        "ms": 4.9
+      },
+      {
+        "id": "S1-async-sequential+concurrent",
+        "status": "pass",
+        "detail": "2 async secuenciales + 3 async concurrentes",
+        "ms": 1003
+      },
+      {
+        "id": "S2-post-echo-bodies",
+        "status": "pass",
+        "detail": "POST /echo sync x2 + async x1 con integridad sha256",
+        "ms": 1002.6
+      },
+      {
+        "id": "S3-upload-file-stream",
+        "status": "pass",
+        "detail": "POST /upload 256KiB ficticio sync + async, sha256 verificado",
+        "ms": 2002.3
+      },
+      {
+        "id": "S4-transport-failure-recovery",
+        "status": "pass",
+        "detail": "GET /drop (cierre sin respuesta) sync+async; /ok posterior OK en ambos",
+        "ms": 2003.7
+      },
+      {
+        "id": "S5-upload-cut-recovery",
+        "status": "pass",
+        "detail": "POST /upload-drop 256KiB sync+async; /ok y /echo (sha256) posteriores OK por modo",
+        "ms": 2004.6
+      },
+      {
+        "id": "S6-callback-throw-recovery",
+        "status": "pass",
+        "detail": "progress que lanza excepción centinela sync+async; request posterior OK",
+        "ms": 3003
+      },
+      {
+        "id": "S7-final-health",
+        "status": "pass",
+        "detail": "GET /ok final sobre el mismo cliente",
+        "ms": 1001.2
+      }
+    ],
+    "summary": {
+      "probe": "guzzle-transport",
+      "runtime": {
+        "php": "8.4.27",
+        "sapi": "cli",
+        "curl_ext": true,
+        "curl_version": {
+          "version_number": 529920,
+          "age": 11,
+          "features": 1438189197,
+          "feature_list": {
+            "AsynchDNS": true,
+            "CharConv": false,
+            "Debug": false,
+            "GSS-Negotiate": false,
+            "IDN": true,
+            "IPv6": true,
+            "krb4": false,
+            "Largefile": true,
+            "libz": true,
+            "NTLM": false,
+            "NTLMWB": false,
+            "SPNEGO": false,
+            "SSL": true,
+            "SSPI": false,
+            "TLS-SRP": false,
+            "HTTP2": true,
+            "GSSAPI": false,
+            "KERBEROS5": false,
+            "UNIX_SOCKETS": true,
+            "PSL": true,
+            "HTTPS_PROXY": true,
+            "MULTI_SSL": false,
+            "BROTLI": true,
+            "ALTSVC": true,
+            "HTTP3": false,
+            "UNICODE": false,
+            "ZSTD": true,
+            "HSTS": true,
+            "GSASL": false
+          },
+          "ssl_version_number": 0,
+          "version": "8.22.0",
+          "host": "x86_64-alpine-linux-musl",
+          "ssl_version": "OpenSSL/3.5.10",
+          "libz_version": "1.4",
+          "protocols": [
+            "dict",
+            "file",
+            "ftp",
+            "ftps",
+            "gopher",
+            "gophers",
+            "http",
+            "https",
+            "imap",
+            "imaps",
+            "mqtt",
+            "mqtts",
+            "pop3",
+            "pop3s",
+            "rtsp",
+            "smtp",
+            "smtps",
+            "telnet",
+            "tftp",
+            "ws",
+            "wss"
+          ],
+          "ares": "1.34.9",
+          "ares_num": 74249,
+          "libidn": "2.3.8",
+          "iconv_ver_num": 0,
+          "libssh_version": "",
+          "brotli_ver_num": 16785409,
+          "brotli_version": "brotli/1.2.1"
+        },
+        "allow_url_fopen": true,
+        "guzzle": "7.17.4.0",
+        "probe_dir": "tools/guzzle-transport-probe",
+        "curl_transport": {
+          "missing_functions": [],
+          "handlers": [
+            "GuzzleHttp\\Handler\\CurlMultiHandler",
+            "GuzzleHttp\\Handler\\CurlHandler",
+            "GuzzleHttp\\Handler\\StreamHandler"
+          ]
+        }
+      },
+      "fixture_port": 45389,
+      "scenarios": 8,
+      "failed": 0,
+      "result": "pass"
+    }
+  },
+  "referencias_remotas": {
+    "master": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+    "candidata": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+    "rama_fuente_conservada": "7417df53ddc56d27405be9f3cd2fe84850a4db58"
+  },
+  "prs_protegidos": [
+    {
+      "number": 1,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/staging-operational-evidence",
+      "head_sha_before": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "head_sha_after": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "base": "hardening/remove-dead-email-verification",
+      "head_change": null
+    },
+    {
+      "number": 2,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/frontend-dependency-security",
+      "head_sha_before": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "head_sha_after": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "base": "codex/staging-operational-evidence",
+      "head_change": null
+    },
+    {
+      "number": 3,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "codex/migration-preflight-plan",
+      "head_sha_before": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "head_sha_after": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+      "base": "codex/frontend-dependency-security",
+      "head_change": "avance automatico de la rama candidata; sin edicion del PR"
+    }
+  ],
+  "limites": {
+    "master_modificado": false,
+    "pr_1_3_editados_o_mergeados": false,
+    "deploy": false,
+    "cambios_de_protecciones": false,
+    "borrado_de_ramas": false
+  }
+}

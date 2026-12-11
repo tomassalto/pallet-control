@@ -1,0 +1,141 @@
+{
+  "id": "2026-12-11-h056-session-focus",
+  "objetivo": "Corregir de forma acotada el hallazgo H-UI-1 de la revisión UI/accesibilidad de H-056: conservar el foco de teclado en «Reintentar» durante y después del reintento del estado de sesión recuperable, manteniendo una sola solicitud en vuelo.",
+  "alcance": "Sólo el botón local de SessionUnavailable.jsx (aria-disabled + guard de activación) y regresiones Vitest en sessionResilience.test.jsx, más documentación de seguimiento (PLAN, EJECUCION, AUDITORIA) y registro H-062 del hallazgo preexistente del drawer móvil. No incluye Button compartido, AuthContext, SidebarLayout, gestión global del foco, backend, dependencias, custodia pausada, PR #1–#3, master, commit, push, merge, deploy ni operaciones productivas.",
+  "base_sha": "b32247a9af8882bad51f3c20012d6578d10277e0",
+  "inicio": "2026-12-11T03:37:00-03:00",
+  "cierre": "2026-12-11T03:52:06-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-11-h056-session-focus.json",
+    "pallet-frontend/src/auth/SessionUnavailable.jsx",
+    "pallet-frontend/src/auth/sessionResilience.test.jsx"
+  ],
+  "normas": [
+    {
+      "id": "FE-SESSION",
+      "aplicacion": "El reintento del estado recuperable conserva su semántica: una verificación en vuelo, reactivación tras falla y cierre por 401 intactos.",
+      "evidencia": "pallet-frontend/src/auth/sessionResilience.test.jsx"
+    },
+    {
+      "id": "FE-A11Y",
+      "aplicacion": "aria-disabled mantiene el control enfocable y expone su estado a la API de accesibilidad durante el vuelo; el guard bloquea reactivaciones; no hay gestión forzada de foco si el usuario navegó voluntariamente. No acredita anuncios de lector de pantalla.",
+      "evidencia": "pallet-frontend/src/auth/SessionUnavailable.jsx"
+    },
+    {
+      "id": "QA-A11Y",
+      "aplicacion": "Verificación en navegador real por CDP con teclado (Enter/Espacio): foco conservado durante y después del vuelo, no secuestro de foco; jsdom no se presenta como reproducción del foco nativo. Evidencia externa results-hui1.json (14/14) registrada en evidencias.",
+      "evidencia": "docs/bloques/2026-12-11-h056-session-focus.json"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Regresiones Vitest del comportamiento del botón (aria-disabled, guard, reactivación) sin debilitar los 24 casos previos de sessionResilience.",
+      "evidencia": "pallet-frontend/src/auth/sessionResilience.test.jsx"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Suite frontend completa, lint, build, verify-sw, audit y gates de coherencia ejecutados sobre el nuevo diff; los checks remotos del futuro commit quedan separados.",
+      "evidencia": "EJECUCION.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Estado real de H-056: PR #13 draft en b32247a, corrección de foco pendiente de publicación y H-062 abierto."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Registro del bloque h056-session-focus-fix con cambios, pruebas y pendientes."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Continuación en H-056 (H-UI-1 corregido) y nuevo H-062 por el hallazgo preexistente del drawer móvil; totales y proveniencia actualizados."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "No cambia ninguna decisión: D-035 ya aprobada rige la adaptación de sesión; la corrección de foco es aplicación de FE-A11Y sin nueva decisión."
+    }
+  },
+  "checks": [
+    {
+      "comando": "npm test -- sessionResilience (Vitest)",
+      "resultado": "ok",
+      "detalle": "26/26 pruebas en el archivo, incluidas las 2 regresiones nuevas de aria-disabled/guard."
+    },
+    {
+      "comando": "npm test (suite frontend completa)",
+      "resultado": "ok",
+      "detalle": "13 archivos, 101/101 pruebas."
+    },
+    {
+      "comando": "npm run lint",
+      "resultado": "ok",
+      "detalle": "ESLint sin errores."
+    },
+    {
+      "comando": "npm run build",
+      "resultado": "ok",
+      "detalle": "Vite/PWA build completado; salida ignorada por Git."
+    },
+    {
+      "comando": "node scripts/verify-sw.mjs",
+      "resultado": "ok",
+      "detalle": "Service worker sin caches privadas, shell y manifest presentes."
+    },
+    {
+      "comando": "npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades."
+    },
+    {
+      "comando": "Verificación en navegador del foco (harness CDP loopback, API ficticia)",
+      "resultado": "ok",
+      "detalle": "14/14 checks: foco conservado en «Reintentar» durante el request y tras la falla, aria-disabled sin disabled nativo, Enter/Espacio repetidos = una sola solicitud, reactivación tras falla, foco voluntario en /login no secuestrado, segundo vuelo igual, recuperación con 200 válido y cierre con 401 intactos. Evidencia nueva separada (results-hui1.json + shots-hui1/)."
+    },
+    {
+      "comando": "PHPUnit / build de contenedor local",
+      "resultado": "no_aplica",
+      "detalle": "Diff sólo frontend; sin cambios PHP, dependencias ni Docker.",
+      "riesgo": "Integración backend del nuevo árbol sin acreditar localmente.",
+      "responsable": "Codex verifica los cuatro checks y probe remoto del futuro SHA",
+      "vencimiento": "Antes de merge"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "Tests del contrato de coherencia en verde."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base b32247a9af8882bad51f3c20012d6578d10277e0",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK y cobertura de los archivos del diff."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "externa",
+      "ruta": "h056-ui-review/INFORME.md",
+      "origen": "Revisión UI/accesibilidad de H-056 (bloque anterior), fuera del checkout",
+      "sha256": "d40e9c11c3562124774a79c0ddb9f0e771a4e7d02b304b71ab066c07ce152bcd",
+      "alcance": "Matriz de recorridos, hallazgos H-UI-1/H-UI-2 y limitaciones declaradas; evidencia previa al arreglo."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "h056-ui-review/data/results-hui1.json",
+      "origen": "Verificación en navegador de la corrección H-UI-1 con el mismo harness loopback",
+      "sha256": "db61f80e56de49d7fff44404d62a9bbaf49b37b09c02c6ca31067e94648c5ced",
+      "alcance": "14/14 checks de foco, una sola solicitud en vuelo, reactivación, no secuestro de foco, recuperación 200 y cierre 401. No acredita CI remoto ni conformidad completa de accesibilidad."
+    }
+  ],
+  "siguiente_paso": "El usuario autorizó commit, push y actualización del PR #13 el 2026-12-11. Ejecutar publicación del diff revisado en codex/h056-session-integration con mensaje Preserve keyboard focus during session retries, sin trailers. Conservar PR #13 en borrador y su base codex/migration-preflight-plan. Verificar los cuatro checks y el probe dentro de la imagen del nuevo SHA, sin reutilizar el verde de b32247a. Sin merge ni deploy. H-062 permanece abierto y separado; lector de pantalla real y zoom literal no acreditados."
+}

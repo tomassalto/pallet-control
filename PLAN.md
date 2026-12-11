@@ -4,8 +4,8 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-11 · PR #11 integró el probe de transporte
-Guzzle; bloque `commonmark-security-fix` sobre la base `6e2c126` (D-034).
+**Actualización:** 2026-12-11 · candidata remota `1d19593` (PR #12 integrado);
+preparación local de H-056 con D-035 y publicación aprobadas (D-034).
 **Trabajo actual:** la base `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
 (merge del PR #11: probe de transporte `3d37450` sobre la candidata
 `597be49`) contiene el parche de Carbon (`4a43573`), el saneamiento de
@@ -23,7 +23,10 @@ correos ni notificaciones; los `parse_mode` de Telegram/WhatsApp son de
 la Bot API. `composer audit`/`--locked` en 0, instalación limpia desde
 lock, Pint, PHPStan, suite backend (494 passed/2 skipped), frontend
 lint/test/build/verify-sw y audits npm en verde localmente; H-061
-registrado. Entrega sin commit; CI remoto, merge y deploy pendientes.
+registrado. Publicado en `7417df5` e integrado mediante PR #12, merge
+`1d19593c246a6553a5f67ad80de2b5011e0bbdcb`: cuatro checks en verde y probe
+8/8 dentro de la imagen del nuevo SHA, sin deploy. Ver
+[captura externa de Codex](docs/evidencia/2026-12-11-pr12-integracion-codex.json).
 Evidencia externa de Codex del 2026-12-10: ambos merges con los cuatro
 checks en verde sobre sus SHAs
 ([captura](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json),
@@ -42,10 +45,10 @@ real validada en S4/S5 sin fijar errno; controles negativos
 reproducibles en verde (cURL deshabilitado y excepción ajena → exit 1).
 Probe local: 8/8 escenarios en verde con PHP 8.4.27, libcurl 8.23.0 y
 Guzzle 7.17.4. El probe quedó publicado e integrado mediante PR #11
-(6e2c126); el nuevo árbol con CommonMark aún requiere su propio CI remoto,
-incluido el probe dentro de la imagen. No hubo deploy.
+(6e2c126); el árbol con CommonMark quedó verificado por su propio CI remoto
+y el probe dentro de la imagen en `1d19593`. No hubo deploy.
 PR #7 está integrado en la candidata, cuya ref remota se confirmó en
-6e2c126 el 2026-12-11. Esa rama alimenta el PR #3; su último estado
+1d19593 el 2026-12-11. Esa rama alimenta el PR #3; su último estado
 observado era draft.
 La preservación
 histórica quedó documentada en
@@ -82,10 +85,11 @@ previo: 13 objetos, 1 referenciado en las tres tablas consultadas; los otros 12 
 preservan sin reinsertarlos ni considerarlos descartables. Alcance pendiente:
 PostgreSQL, objetos R2 sin referencia dentro del alcance aprobado,
 configuración/APP_KEY, cifrado y claves separadas; Drive privado elegido para
-sobres. **El usuario NO tiene gestor de contraseñas**: la custodia recuperable
-de claves sigue pendiente de medio y procedimiento (la nota del paquete
-importado que asume gestor de contraseñas es una suposición no verificada —
-salvedad registrada aquí, sin alterar el paquete ni su pin de procedencia).
+sobres. El usuario eligió **KeePassXC**, pero la bóveda y su recuperación no están
+acreditadas. No dispone de medio extraíble y la ubicación alternativa sigue
+pendiente; el trabajo de custodia está pausado por pedido del usuario. La nota
+del paquete que asume gestor configurado no acredita esa preparación; se
+conservan intactos el paquete y su pin de procedencia.
 Sin copias reales aún; sin backup ni recuperación productiva acreditados.
 **Saneamiento de logs de Telegram (2026-12-09):** bloque acotado en
 `codex/telegram-log-redaction` desde `2f8259d` (HEAD local de
@@ -121,28 +125,59 @@ GHSA-4829 a 12.77.0 quedó verificado (advisory, release notes, Packagist);
 no se saltó a Laravel 13. Ver
 [registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json) y
 [evidencia](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
-**Siguiente paso:** Codex presenta la propuesta concreta de commit/push/PR
-del parche CommonMark para aprobación del usuario. Tras su publicación,
-verifica los cuatro checks sobre el nuevo SHA y el probe dentro de la
-imagen; los resultados anteriores no acreditan ese árbol. La
-preparación recuperable del runbook sigue pendiente: resolver custodia de
-claves y luego autorizar por alcance configuración/APP_KEY, destinos
-privados, congelamiento real y backup/restauración. P2 (OCR) y P3 (sesión)
-siguen como candidatos sin implementar ni aprobar.
+**Sesión resiliente H-056 (2026-12-10):** bloque `h056-session-resilience`
+sobre `6e2c126` (candidata `codex/migration-preflight-plan` con PR #11
+integrado): `GET /auth/me` con `5xx`, timeout, corte de red o `200` con
+identidad inválida ya no ejecuta `endSession` — conserva el token, termina
+`booting` y muestra un estado recuperable con «Reintentar»
+(`SessionUnavailable`); la identidad sólo se confirma con la forma real
+del contrato (`user` con `id` numérico, `name` y `email`) y `401`/`403` más
+cualquier otro error HTTP no previsto mantienen el cierre por la autoridad
+única, con limpieza de caches y protección ante respuestas tardías. Sin
+identidad publicada ni pantallas privadas hasta el `200`. Regresión nueva
+`sessionResilience.test.jsx` (24 tests; 9 fallaban antes reproduciendo
+H-056 y 10 casos de la corrección de revisión fallaban sobre la primera
+versión); suite frontend 99/99, lint, build, verify-sw y audit en verde.
+Adaptación de D-024/D-030 aprobada en D-035 por el usuario el 2026-12-11.
+Commit/push/PR draft autorizados; merge y deploy pendientes. Ver
+[registro](docs/bloques/2026-12-10-h056-session-resilience.json).
+El 2026-12-11 Codex publicó el diff como PR #13 draft en `b32247a` sobre
+`1d19593`, con los cuatro checks y el probe 8/8 verificados sobre ese SHA.
+La revisión UI/accesibilidad posterior (harness loopback, evidencia
+externa `h056-ui-review`) confirmó los recorridos y detectó la pérdida de
+foco de «Reintentar»; la corrección acotada (`aria-disabled` + guard)
+queda implementada y verificada localmente sin commit. H-062 registra el
+hallazgo preexistente del drawer móvil, pendiente de bloque separado.
+Publicación del nuevo diff, CI remoto del nuevo HEAD, merge y deploy
+siguen pendientes de Codex.
+Ver [registro UI](docs/bloques/2026-12-11-h056-session-focus.json).
+**Siguiente paso:** ejecutar el commit/push autorizado del diff revisado
+de corrección de foco sobre `codex/h056-session-integration`, actualizar
+el PR #13 manteniéndolo en borrador y verificar
+de los cuatro checks y el probe del nuevo HEAD. La entrega original de Devin
+en `codex/h056-session-resilience` queda intacta; la preparación preserva
+CommonMark 2.10.9 y las evidencias existentes.
+Custodia pausada; backup y recuperación productiva siguen pendientes de
+autorización por alcance. OCR (H-054/H-055) conserva su propuesta de diseño
+sin aprobar, sin implementación. Las otras cinco entregas revisadas permanecen
+sin publicar en sus worktrees; no se incorporan ni aprueban en este bloque.
 RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
-H-054 a H-056 del relevamiento siguen abiertos; H-053, H-057, H-058 y H-059
+H-054/H-055 siguen abiertos; H-056 está corregido y verificado localmente,
+D-035 aprobada y publicación autorizada; publicado como PR #13 draft en
+`b32247a` con cuatro checks y probe 8/8 verificados por Codex, corrección
+de foco H-UI-1 pendiente de commit/publicación y H-062 abierto como
+hallazgo separado; H-053, H-057, H-058 y H-059
 corregidos y verificados, integrados en la candidata `597be49` (PR #8, PR #9
 y PR #10 mergeados; evidencia externa de checks verdes en
 [docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json)),
-sin deploy; H-061 corregido y verificado localmente sobre `6e2c126` en
-`codex/commonmark-security-fix`, sin commit ni integración;
+sin deploy; H-061 corregido e integrado mediante PR #12 (`1d19593`),
+con cuatro checks y probe en imagen verificados, sin deploy;
 la comprobación de transporte Guzzle/libcurl de la imagen quedó
 cubierta por `tools/guzzle-transport-probe` con verde local tras la
 corrección de aserciones de la revisión de Codex e integración en PR #11
-(6e2c126); la ejecución en imagen del parche CommonMark sigue pendiente
-de su nuevo CI;
+(6e2c126) y el probe del parche CommonMark pasó 8/8 en el CI de `1d19593`;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
 del stack quedó activa en `codex/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.

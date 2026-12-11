@@ -1383,9 +1383,45 @@ transitorios sin respuesta de invalidación.
 **Impacto:** indisponibilidad evitables de la sesión ante inestabilidad del
 backend o de la red; en producción con Render Free (cold starts) el arranque
 puede coincidir con `/auth/me` lento.
-**Estado:** 🔲 abierto — documentado en `docs/relevamientos/manejo-fallos.md`
-(Recorrido 1, propuesta P3; requiere decisión sobre UX del estado degradado y
-acotar la excepción a fallos sin `401`).
+**Estado:** ✅ corregido y verificado localmente sobre la base `6e2c126`,
+rama `codex/h056-session-resilience`, con cambios sin commit al cierre del
+bloque. `refreshMe` ya no ejecuta `endSession` ante cualquier fallo: la
+excepción quedó acotada a los fallos transitorios previstos —`5xx` con
+respuesta, timeout, corte de red sin respuesta y `200` con identidad
+inválida según el contrato— que conservan el token y publican un estado
+recuperable con reintento manual (`SessionUnavailable` + `retrySession`),
+sin identidad ni pantallas privadas hasta el `200`. La identidad sólo se
+confirma con la forma real de `AuthController::me` (`user` objeto con `id`
+numérico, `name` y `email` no vacíos): un `200` truthy con `{}`, array,
+string o campos faltantes no publica usuario. `401`/`403` y cualquier otro
+error HTTP —incluidos otros `4xx`— mantienen el cierre por la autoridad
+única de D-024. Las respuestas tardías se descartan si el token cambió o
+la sesión se cerró. Regresión
+`src/auth/sessionResilience.test.jsx`: 9/11 tests fallaban antes del
+arreglo reproduciendo H-056; tras la corrección de la revisión de Codex,
+10/13 casos nuevos fallaban sobre la versión anterior (identidad truthy y
+`404` degradado) y los 24/24 pasan junto a la suite frontend completa
+(99/99), lint, build, verify-sw y audit en verde. La adaptación de
+D-024/D-030 quedó aprobada por el usuario en D-035 el 2026-12-11.
+Commit/push/PR draft autorizados; CI del nuevo HEAD, merge y deploy
+no acreditados por esta evidencia local.
+**Continuación 2026-12-11:** la revisión UI/accesibilidad del cambio
+publicado (PR #13 draft en `b32247a`, harness CDP loopback con API
+ficticia; informe externo `h056-ui-review`) verificó los recorridos de
+arranque, reintento, teclado, responsive y contraste, y detectó una
+pérdida de foco: `disabled={checking}` enviaba el foco a `body` al
+activar «Reintentar» por teclado y no lo recuperaba tras la falla.
+Corrección acotada en el bloque `h056-session-focus-fix`:
+`SessionUnavailable` usa `aria-disabled` más guard en `onClick`, sin
+`disabled` nativo ni gestión forzada de foco; regresiones Vitest nuevas
+y verificación en navegador 14/14 (foco conservado durante y después del
+vuelo, un solo envío, reactivación tras falla, sin secuestro de foco,
+recuperación 200 y cierre 401 intactos). El hallazgo del drawer móvil se
+registró aparte como H-062 (preexistente, fuera del diff). Limitaciones
+declaradas: sin lector de pantalla real y zoom 200 % aproximado por
+viewport equivalente; la conformidad completa de accesibilidad no se
+declara. Publicación del nuevo diff, CI remoto, merge y deploy pendientes
+de Codex.
 
 #### H-057 — Los catch de Telegram registran `getMessage()` y pueden volcar el token del bot
 ```
@@ -1566,6 +1602,38 @@ publicada afecta a 2.10.9. Evidencia saneada en
 `docs/evidencia/2026-12-11-commonmark-security-audit.json`.
 Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo sigue
 pendiente de la revisión de Codex.
+**Actualización de Codex 2026-12-11:** publicado en `7417df5` e integrado
+mediante PR #12 (`1d19593`); cuatro checks y probe 8/8 verificados sobre
+el SHA de merge. Captura externa saneada en
+`docs/evidencia/2026-12-11-pr12-integracion-codex.json`. Sin deploy.
+
+#### H-062 — Drawer móvil fuera de pantalla permanece en el orden de Tab
+```
+Severidad:   🟡 medio · Categoría: calidad / accesibilidad
+Ubicación:   pallet-frontend/src/ui/SidebarLayout.jsx (`aside` con
+             `-translate-x-full` por debajo de `lg` sin `visibility:hidden`
+             ni `inert` mientras está cerrado)
+Referencia:  `FE-A11Y`, `FE-UI`, `QA-A11Y`
+Origen:      revisión UI/accesibilidad del estado H-056 (2026-12-11,
+             harness CDP loopback, informe externo `h056-ui-review`);
+             preexistente al diff del PR #13
+```
+**Qué está pasando:** en viewport <`lg` el `<aside>` queda trasladado fuera
+de pantalla (`-translate-x-full`) pero sigue renderizado y enfocable: las
+primeras ~10 paradas de Tab («Cerrar menú», los 8 enlaces del nav y el
+toggle de tema del sidebar) caen sobre controles con `rect.right <= 0`,
+antes de alcanzar los controles visibles («Abrir menú», «Modo oscuro» del
+header y el contenido). Afecta a toda ruta autenticada en móvil, no sólo
+al estado recuperable de H-056.
+**Impacto:** el usuario de teclado móvil debe atravesar ~10 paradas de Tab
+con foco invisible antes de llegar a la acción principal; el foco no es visible
+(WCAG 2.4.3 Focus Order y 2.4.7 Focus Visible). No bloquea la tarea pero
+degrada la navegación por teclado en móvil.
+**Estado:** 🔲 abierto — hallazgo preexistente registrado durante la
+revisión UI de H-056; fuera del diff de ese PR y sin corrección en él.
+Corrección acotada propuesta: `max-lg:invisible` (o `inert` +
+`aria-hidden`) en el `aside` cerrado en móvil para excluirlo del tab
+order; pendiente de bloque separado.
 
 ---
 
@@ -1576,10 +1644,10 @@ pendiente de la revisión de Codex.
 | Seguridad | 1 | 3 | 9 | 0 | 13 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
-| Calidad | 0 | 3 | 12 | 8 | 23 |
-| **Total** | **8** | **12** | **26** | **10** | **56** |
+| Calidad | 0 | 3 | 13 | 8 | 24 |
+| **Total** | **8** | **12** | **27** | **10** | **57** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`. H-060 queda reservado por la entrega de clientes.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`; H-062, de la revisión UI/accesibilidad de H-056 del mismo día sobre `b32247a` (PR #13). H-060 queda reservado por la entrega de clientes.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 

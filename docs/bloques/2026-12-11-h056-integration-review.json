@@ -1,0 +1,154 @@
+{
+  "id": "2026-12-11-h056-integration-review",
+  "objetivo": "Preparar y revisar H-056 sobre la candidata actual, preservando CommonMark y la entrega de Devin; registrar D-035 y la publicación aprobadas por el usuario.",
+  "alcance": "Traslado local de la entrega h056-session-resilience sin cambios de código respecto de la versión revisada; reconciliación documental y evidencia externa del merge PR #12. No incluye las otras cinco entregas, backend, dependencias, custodia pausada, PR #1–#3, master, merge, deploy ni operaciones productivas.",
+  "base_sha": "1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+  "inicio": "2026-12-11T02:58:05-03:00",
+  "cierre": "2026-12-11T03:06:47-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "parcial",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "DECISIONES.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-10-h056-session-resilience.json",
+    "docs/bloques/2026-12-11-h056-integration-review.json",
+    "docs/evidencia/2026-12-11-pr12-integracion-codex.json",
+    "pallet-frontend/src/auth/AuthContext.jsx",
+    "pallet-frontend/src/auth/RequireAuth.jsx",
+    "pallet-frontend/src/auth/SessionUnavailable.jsx",
+    "pallet-frontend/src/auth/auth-flows.test.jsx",
+    "pallet-frontend/src/auth/sessionResilience.test.jsx"
+  ],
+  "normas": [
+    {
+      "id": "FE-SESSION",
+      "aplicacion": "Revisión del estado de sesión y pruebas de rutas protegidas, cierre por errores HTTP y recuperación transitoria.",
+      "evidencia": "pallet-frontend/src/auth/AuthContext.jsx"
+    },
+    {
+      "id": "SEC-IDENTITY",
+      "aplicacion": "Token conservado no confirma identidad; se descartan respuestas tardías de otra sesión y se verifica el contrato de usuario.",
+      "evidencia": "pallet-frontend/src/auth/sessionResilience.test.jsx"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "99 pruebas con cliente real y fetch controlado; 24 regresiones H-056.",
+      "evidencia": "pallet-frontend/src/auth/sessionResilience.test.jsx"
+    },
+    {
+      "id": "FE-A11Y",
+      "aplicacion": "Revisión estática de alert, botón y enlace; no se afirma conformidad visual ni prueba de lector de pantalla.",
+      "evidencia": "pallet-frontend/src/auth/SessionUnavailable.jsx"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Gates locales ejecutados sobre el nuevo worktree; checks remotos del futuro commit separados de la evidencia de PR #12.",
+      "evidencia": "EJECUCION.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Integración preparada de H-056 y estado real de PR #12, preservando avances."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Integración preparada de H-056 y estado real de PR #12, preservando avances."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Integración preparada de H-056 y estado real de PR #12, preservando avances."
+    },
+    "DECISIONES.md": {
+      "estado": "actualizado",
+      "motivo": "D-035 y las revisiones de D-024/D-030 aprobadas expresamente por el usuario el 2026-12-11; sin autorización de merge/deploy."
+    }
+  },
+  "checks": [
+    {
+      "comando": "Comparación de los cinco archivos frontend contra la entrega original de Devin",
+      "resultado": "ok",
+      "detalle": "Contenido idéntico, salvo normalización de fin de línea; entrega original sin modificaciones. composer.lock y tools/backup-produccion sin diff."
+    },
+    {
+      "comando": "npm ci --no-audit --no-fund",
+      "resultado": "ok",
+      "detalle": "526 paquetes instalados desde lock en worktree nuevo."
+    },
+    {
+      "comando": "npm test",
+      "resultado": "ok",
+      "detalle": "13 archivos y 99/99 pruebas; incluye 24 casos de sessionResilience.test.jsx."
+    },
+    {
+      "comando": "npm run lint",
+      "resultado": "ok",
+      "detalle": "ESLint sin errores."
+    },
+    {
+      "comando": "npm run build",
+      "resultado": "ok",
+      "detalle": "Vite/PWA build completado; salida ignorada por Git."
+    },
+    {
+      "comando": "node scripts/verify-sw.mjs",
+      "resultado": "ok",
+      "detalle": "Service worker sin caches privadas, shell y manifest presentes."
+    },
+    {
+      "comando": "npm audit --audit-level=moderate",
+      "resultado": "ok",
+      "detalle": "0 vulnerabilidades."
+    },
+    {
+      "comando": "Revisión runtime de teclado, foco, responsive y lector de pantalla",
+      "resultado": "pendiente",
+      "detalle": "No ejecutada en esta preparación. Sólo semántica estática revisada; no se afirma accesibilidad completa.",
+      "riesgo": "Defecto visual o de navegación asistida no detectado por Vitest.",
+      "responsable": "Codex y usuario en revisión funcional del PR",
+      "vencimiento": "Antes de autorizar el merge de H-056"
+    },
+    {
+      "comando": "PHPUnit / build de contenedor local",
+      "resultado": "no_aplica",
+      "detalle": "Sin cambios PHP, dependencias o Docker. CI completo y probe de imagen del futuro HEAD pendientes tras publicación, sin reutilizar resultados de PR #12.",
+      "riesgo": "Integración backend o runtime del nuevo árbol sin acreditar localmente.",
+      "responsable": "Codex verifica los cuatro checks y probe remoto del futuro SHA",
+      "vencimiento": "Antes de merge"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato de coherencia."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 1d19593c246a6553a5f67ad80de2b5011e0bbdcb",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK y cobertura de los 12 archivos del diff preparado."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/bloques/2026-12-10-h056-session-resilience.json",
+      "origen": "Entrega original de Devin sobre 6e2c126, preservada sin modificar",
+      "alcance": "Evidencia histórica de reproducción y gates de implementación; no acredita CI remoto de esta preparación."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "docs/evidencia/2026-12-11-pr12-integracion-codex.json",
+      "origen": "Codex: .worktrees/revision-merge-pr12/RESULTADO.json",
+      "sha256": "b5be48481614c8eb9aa132d2eddc1f3e20bd01e44890c97747420b8441a41c16",
+      "alcance": "Merge PR #12 en 1d19593, cuatro checks verdes y probe 8/8 en imagen. No acredita el futuro HEAD de H-056."
+    }
+  ],
+  "siguiente_paso": "Ejecutar el commit/push/PR draft autorizado por el usuario el 2026-12-11. Rama codex/h056-session-integration; base 1d19593; mensaje completo de commit Preserve sessions during transient authentication failures, sin trailers; push origin refs/heads/codex/h056-session-integration; PR draft contra codex/migration-preflight-plan con el mismo título. D-035 aprobada. Verificar cuatro checks y probe del nuevo SHA tras publicación. Merge y deploy requieren autorización independiente. Revisión manual de UI/accesibilidad pendiente antes de merge."
+}
