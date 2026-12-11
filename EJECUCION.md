@@ -782,7 +782,7 @@ Commits: `f085567` (retiro y tests), `612701c` (documentación), `666ea67` (reve
 
 ## Sesión documental — consolidación de evidencia staging/DR (2026-12-03)
 
-Rama `codex/staging-operational-evidence`, creada desde `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9`. Sólo se actualizaron `AGENTS.md`, `PLAN.md`, `AUDITORIA.md` y `EJECUCION.md`; no hubo cambios de aplicación, commits fuera de esta rama, push, merge ni deploy.
+Rama `codex/staging-operational-evidence`, creada desde `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9`. Sólo se actualizaron `AGENTS.md`, `PLAN.md`, `AUDITORIA.md` y `EJECUCION.md`; no hubo cambios de aplicación, commits fuera de esta rama, merge ni deploy. Al cierre autorizado del bloque se creó el commit `3de6e2e`, se hizo push de la rama y se abrió el PR borrador #1 contra `hardening/remove-dead-email-verification`.
 
 ### Evidencia revisada
 
@@ -790,7 +790,7 @@ Los informes Markdown y los archivos de texto/estado citados fueron inspeccionad
 
 | Ensayo | Ruta / identificador | Fecha | Entorno | SHA | Hash SHA-256 principal |
 |---|---|---|---|---|---|
-| Migración `e9af8ab`→`9a1dbd9`, casos A/B/C | `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence/` — sin informe Markdown consolidado; evidencia por archivos | 2026-12-03 UTC (archivos locales 2026-12-02 -03) | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | viejo `e9af8abc32e1c78c312978101d903c0209d78cd1`; candidato `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9` | `environment.txt` `fefcaaf138c60c85af9aa0e9235091742843840d9671b2368fc3e016b472a7c5`; `migration-inventory.txt` `89454c2620f270acd2943777466a05befe0493722128c57590aa233f53a98300` |
+| Migración `e9af8ab`→`9a1dbd9`, casos A/B/C | `C:/Users/tomis/AppData/Local/Temp/pallet-migration-lab/evidence/` — sin informe Markdown consolidado; evidencia por archivos | 2026-12-02 UTC (logs locales 2026-12-02 19:05–19:10 -03) | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | viejo `e9af8abc32e1c78c312978101d903c0209d78cd1`; candidato `9a1dbd9cfdc1232b8f952df0b30f95b7fd8b3ab9` | `environment.txt` `fefcaaf138c60c85af9aa0e9235091742843840d9671b2368fc3e016b472a7c5`; `migration-inventory.txt` `89454c2620f270acd2943777466a05befe0493722128c57590aa233f53a98300` |
 | Backup/restauración PostgreSQL | `C:/Users/tomis/AppData/Local/Temp/pallet-dr-backup-lab/evidence/INFORME-DR-POSTGRESQL-2026-12-02.md` | 2026-12-02 22:36–22:41 UTC | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | candidato `9a1dbd9`; antecedente `e9af8ab` | informe `6381a967818b34bbffe84981caf149d743060406f6fea0b90f7115c8a0716e9c`; manifiesto `1f22f009f3d1071ff59f444a34bbf906ca11d0848d2b78f3ca4abd7dc1aeed36` |
 | Recuperación de migración parcial, caso C | `C:/Users/tomis/AppData/Local/Temp/pallet-recovery-lab/evidence/INFORME-RECUPERACION-MIGRACION-PARCIAL-CASO-C.md` | 2026-12-02 | PHP 8.4.27, PostgreSQL 17.12, `127.0.0.1:55432` | candidato `9a1dbd9`; esquema anterior `e9af8ab` | informe `5955465c704218f93d6cfded82f1a430944da7a8a0199303bd0698869da87b4a`; manifiesto `d468d694fea85957947fe1d9607242428f6d80bcc6064f0f828c56f320984c4b` |
 | Recuperación de objetos R2 | `C:/Users/tomis/Documents/pallet-dr-lab/20261203T004931Z-ed48088e/INFORME-DR-LAB.md` | 2026-12-03 UTC | bucket `pallet-control-staging`, PHP 8.4.27, Laravel 12.74.0, AWS SDK 3.393.5 | `9a1dbd9` | informe `a3a9c3ed9f329ef9720db451a1d4f495533d04fcb64712d93d189944dfea3e9c`; `execution-results.json` `25b3dadb02d9df8a5d6bf3cb4c06fed72617da5f69ef68dee091841da2a67a0e`; `backup.encrypted.json` `7e78dea4e23827a58071db1876f7f9a4c1390f7a8a71c1ed6e86509f2c5cd7f5` |
@@ -804,7 +804,7 @@ Los informes Markdown y los archivos de texto/estado citados fueron inspeccionad
 - **Recuperación de migración parcial:** dos rutas ensayadas. Restaurar el backup previo recuperó el esquema viejo sin corregir la sobreasignación `11/10`; completar hacia adelante requirió una corrección ficticia explícita `6→5` y dejó 39 migraciones, token estable y guardas activas. Tampoco es una restauración en PostgreSQL 18.7.
 - **Objetos R2:** dos WebP ficticios se respaldaron localmente con AES-256-GCM, se restauraron a claves `restored/` ausentes y se verificaron por bytes/SHA256/metadatos y `Storage::disk('r2')`. No fue recuperación conjunta DB+storage.
 - **Recuperación conjunta autoritativa `20261203T015349Z-fe9ccbf7`:** con escrituras congeladas y una sola sesión orquestada, PostgreSQL y los dos objetos referenciados por `pallet_photos` se restauraron desde backups protegidos; el remapeo transaccional `source/`→`restored/` quedó auditado y Laravel/Storage/URL TLS verificaron ambos objetos. Es la evidencia más fuerte disponible, pero sigue limitada a laboratorio PostgreSQL 17.11 y fixture mínimo.
-- **Worker/barrido staging `wbswp-20261203T1724Z-k7m2`:** caso A acreditó worker sobre intención 2/job 6 con `available_at` todavía futuro; caso B acreditó barrido supervisado sobre intención 3 sin job. `storage:cleanup-status` se ejecutó localmente contra la DB externa de staging y terminó exit 0 sin pendientes, agotadas, leases activos/vencidos ni failed jobs del ensayo.
+- **Worker/barrido staging `wbswp-20261203T1724Z-k7m2`:** caso A acreditó worker sobre intención 2/job 6 (`6284dbb2-1862-460a-98fb-770b4d3e77c0`) con `available_at` todavía futuro; la preparación registró auditorías 57 (creación) y 58 (corrección horaria documentada antes del encolado). Caso B acreditó barrido supervisado sobre intención 3 sin job (auditoría 59). `storage:cleanup-status` se ejecutó localmente contra la DB externa de staging y terminó exit 0 sin pendientes, agotadas, leases activos/vencidos ni failed jobs del ensayo.
 
 ### Separación de entornos
 
@@ -816,6 +816,29 @@ Los ensayos de migración, backup PostgreSQL, migración parcial, objetos R2 y r
 - `H-038`: permanece abierto; staging mostró runtime Docker y logs de `supervisord`, pero falta resolver formalmente la vigencia de `nixpacks.toml`.
 - Recuperación productiva integral, RPO/RTO, backups automatizados fuera del fallo principal, claves y coordinación de tráfico/cola/limpieza siguen pendientes.
 - `PLAN.md` deja como próximo paso preparar preflights de migración sobre datos reales con alcance y autorización separados.
+
+## Sesión supply chain — remediación audit frontend (2026-12-03)
+
+Rama `codex/frontend-dependency-security`, creada desde `3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e`. Alcance: `pallet-frontend/package.json`, `pallet-frontend/package-lock.json`, `PLAN.md`, `AUDITORIA.md`, `EJECUCION.md` y `DECISIONES.md`. No hubo cambios de backend, Docker, workflows, configuración desplegada, staging, producción, DB, R2, merge ni deploy.
+
+El CI del PR documental #1 (`https://github.com/tomassalto/pallet-control/actions/runs/47174517767`, sobre `3de6e2e`) falló sólo en el paso frontend `npm audit --audit-level=moderate` del job `ci`: 12 vulnerabilidades (4 moderadas, 7 altas, 1 crítica). `postgres-concurrency` y `container-security` quedaron verdes. La reproducción local con Node 22.18.0/npm 10.9.3 y `npm ci` limpio confirmó el mismo estado antes de corregir.
+
+### Clasificación y corrección
+
+- `cross-spawn` 7.0.6→7.1.2 resolvió GHSA-ghv9-86vm-4v8m (crítica): cadena `eslint`, exposición en tooling de lint bajo Windows; no es runtime del navegador.
+- `react-router`/`react-router-dom` 7.18.2→7.18.7 resolvió los seis advisories de routing reportados sobre la versión instalada (tres altos y tres moderados según `npm-audit-before.json`), incluyendo prototype pollution, ReDoS, open redirect/normalización y bypass CSRF cross-scheme.
+- `terser` 5.46.1→5.51.4 resolvió GHSA-6jpm-p5cq-9q44 (moderada): tooling de build/sourcemaps.
+- Overrides `D-029` actualizados de `glob@14.0.3`/`minimatch@11.0.4` a `glob@14.0.7`/`minimatch@11.0.10` para GHSA-qxr8-q827-836c y los tres advisories de minimatch; los consumidores seguían sin rangos corregidos, por lo que los overrides se mantienen.
+- `npm update` selectivo actualizó además `eslint`/`@eslint/*`, `set-cookie-parser` y `@isaacs/nonrecursive-glob-match` dentro de las líneas compatibles. No se usó `npm audit fix --force`, upgrades de major, downgrades oportunistas ni reducción del umbral.
+- `npm audit --audit-level=moderate` quedó en exit 0 y `npm audit --json` reportó 0 vulnerabilidades en el lockfile corregido.
+
+### Gates frontend
+
+Desde `npm ci` limpio con Node 22.18.0/npm 10.9.3: `npm ls --all`, `npm run lint`, `npm test` (59 tests en 11 archivos), `npm run build`, `node scripts/verify-sw.mjs` y `npm audit --audit-level=moderate` quedaron verdes. El service worker siguió la política `D-030`: sin `runtimeCaching` y con purga de `api-cache`/`photos-cache` en `src/auth/privateCaches.js`. Las instalaciones emitieron warnings `EBADENGINE` preexistentes: paquetes dev del lockfile corregido (`jsdom@30.1.3`, `undici@8.12.3`, `@asamuzakjp/css-color`, `@asamuzakjp/dom-selector`, `w3c-xmlserializer`) declaran engines `>=22.19.0`/`^22.22.2` que Node 22.18.0 no satisface; npm los trató como warning y los gates pasaron, pero ese entorno local no es equivalente a uno con engines conformes.
+
+La evidencia cruda quedó fuera del repositorio en `C:/Users/tomis/pallet-control-frontend-security-evidence/2026-12-03-audit/` (`npm-audit-before.json`, `npm-audit-after.json`, `npm-audit-after-overrides.json`, `npm-audit-moderate.txt`, `npm-ci.log`, `npm-install-overrides.log`, `npm-update-targeted.log` y `explain-*.txt`).
+
+Evidencia CI: Actions run `47190928088` (evento `pull_request`, PR #2) sobre `591f2beea5dc026e67d55dcfdfaefe34fb261ef0` terminó en verde con los tres jobs (`ci`, `postgres-concurrency`, `container-security`); el job `ci` ejecutó con Node 22.23.5/npm 10.9.9. Ese verde acredita el pipeline sobre la versión de Node que `setup-node` resuelve para `22` —que sí satisface los engines citados—, no una repetición de los gates locales en un entorno equivalente.
 
 ## Próxima sesión
 
