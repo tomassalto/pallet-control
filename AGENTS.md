@@ -155,3 +155,15 @@ Laravel backend scripts (`composer.json` scripts section) are the source of trut
 - `DOMINIO.md`, `PRODUCTO.md` — business language and product intent
 - `PLAN.md`, `AUDITORIA.md`, `DECISIONES.md`, `EJECUCION.md` — operational state
 - `AUDITORIA-BIBLIAS.md` — trace of the foundational documentation restructuring
+
+
+## Nombres de ramas — preferencia vigente del usuario 2026-12-11
+
+- Usar nombres descriptivos del trabajo con prefijos como `fix/`, `security/`,
+  `docs/`, `refactor/`, `release/` o `test/`.
+- No usar nombres, marcas ni atribuciones de asistentes, agentes o modelos en
+  ramas nuevas o renombradas. Esta preferencia reemplaza el prefijo anterior.
+- Conservar commits, autores y evidencia histórica. Un renombrado de ramas no
+  autoriza reescribir historial ni sustituir cambios de otros worktrees.
+- Antes de renombrar una rama con PR abierto o protección, revisar el impacto y
+  obtener autorización sobre cierres/reemplazos de PR y cambios de protección.

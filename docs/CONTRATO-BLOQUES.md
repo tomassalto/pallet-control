@@ -20,7 +20,7 @@ Las publicaciones anteriores autorizadas se conservan como historia; no se
 reescriben commits, autores o informes para adaptarlos a este reparto.
 
 1. **Codex prepara el bloque:** verifica estado local/remoto y versión candidata,
-   selecciona base y nombre `codex/<bloque>`, define alcance, gates y entrega. El
+   selecciona base y nombre descriptivo `<tipo>/<bloque>`, define alcance, gates y entrega. El
    prompt indica el worktree/rama existente o autoriza crear una rama local desde
    una base concreta. No usar un SHA histórico como si fuera siempre el actual.
 2. **Devin ejecuta:** conserva cambios ajenos, implementa y actualiza documentos
@@ -154,3 +154,15 @@ Fuentes de integración: [AGENTS en Devin](https://docs.devin.ai/onboard-devin/a
 [skills de Devin](https://docs.devin.ai/product-guides/skills),
 [checkout v4.2.2](https://github.com/actions/checkout/releases/tag/v4.2.2),
 [setup-node v4.4.0](https://github.com/actions/setup-node/releases/tag/v4.4.0).
+
+
+## Nombres de ramas — actualización del usuario 2026-12-11
+
+Los nombres describen la tarea (`docs/`, `fix/`, `security/`, `refactor/`,
+`release/`, `test/`); no incluyen nombres de agentes, modelos ni marcas de IA.
+La preferencia reemplaza el prefijo anterior. La trazabilidad histórica y los
+commits se conservan. El usuario autorizó el renombrado existente y reemplazar
+los PR #1–#3 por borradores #14–#16; el ruleset `pallet-control-stack-ci`
+apunta ahora a `release/migration-preflight-plan` con las mismas reglas y
+checks. La propagación de la pila y cualquier merge o deploy siguen requiriendo
+autorización independiente. Ver el registro de nomenclatura en docs/bloques.

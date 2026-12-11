@@ -16,6 +16,9 @@ description: Abrir y cerrar bloques de Pallet Control con contexto selectivo y e
    `node tools/contexto-proyecto.mjs --ids ID,ID`. Añadir las D/H pertinentes,
    DOMINIO/PRODUCTO si cambia comportamiento e instrucciones locales de la ruta.
 4. Codex define objetivo, límites, base, nombre de rama/worktree, criterios y gates;
+   Usar nombres descriptivos con prefijos como docs/, fix/, security/, refactor/,
+   release/ o test/, sin nombres de asistentes, agentes o modelos (preferencia
+   del usuario 2026-12-11).
    Devin confirma que trabaja allí. Crear otra rama local requiere indicación
    concreta en el prompt; publicar no queda autorizado por crearla.
    Si hay GAP teórico, detener la parte afectada según gobierno.

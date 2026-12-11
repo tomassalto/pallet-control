@@ -4,9 +4,9 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-11 · candidata remota `1d19593` (PR #12 integrado);
-preparación local de H-056 con D-035 y publicación aprobadas (D-034).
-**Trabajo actual:** la base `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+**Actualización:** 2026-12-11 · candidata remota `24f85c0` (PR #13 integrado);
+preparación de integración documental del runbook de release (D-034).
+**Base histórica de los bloques siguientes:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
 (merge del PR #11: probe de transporte `3d37450` sobre la candidata
 `597be49`) contiene el parche de Carbon (`4a43573`), el saneamiento de
 logs de Telegram (PR #9, `bd43c901`), el cambio mínimo Laravel/Guzzle
@@ -48,8 +48,7 @@ Guzzle 7.17.4. El probe quedó publicado e integrado mediante PR #11
 (6e2c126); el árbol con CommonMark quedó verificado por su propio CI remoto
 y el probe dentro de la imagen en `1d19593`. No hubo deploy.
 PR #7 está integrado en la candidata, cuya ref remota se confirmó en
-1d19593 el 2026-12-11. Esa rama alimenta el PR #3; su último estado
-observado era draft.
+1d19593 el 2026-12-11. Esa rama alimenta el PR #16 (reemplazo de #3 tras renombrado); sigue draft.
 La preservación
 histórica quedó documentada en
 [2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
@@ -92,8 +91,8 @@ del paquete que asume gestor configurado no acredita esa preparación; se
 conservan intactos el paquete y su pin de procedencia.
 Sin copias reales aún; sin backup ni recuperación productiva acreditados.
 **Saneamiento de logs de Telegram (2026-12-09):** bloque acotado en
-`codex/telegram-log-redaction` desde `2f8259d` (HEAD local de
-`codex/h053-finalize-feedback`): los cuatro `catch` de `Throwable` del
+`security/telegram-log-redaction` desde `2f8259d` (HEAD local de
+`fix/h053-finalize-feedback`): los cuatro `catch` de `Throwable` del
 notifier y del bot dejaban de volcar `getMessage()` al log —riesgo
 sustentado por lectura: la URI con `bot{token}` en mensajes cURL de
 Guzzle— y pasaron a mensaje estático con contexto mínimo, conservando
@@ -104,7 +103,7 @@ en la candidata `597be49` mediante PR #8, sin deploy. Ver
 **Gate de seguridad de PR #8 (2026-12-09):** el job `ci` falló en
 `composer audit` sobre `bd43c901` por dos advisories moderadas de
 `nesbot/carbon` 3.15.1 (GHSA-2v85-79j8-g549 y GHSA-5m4p-gmwq-gpww, parche
-3.15.2). Bloque acotado en `codex/carbon-security-fix`: `composer update
+3.15.2). Bloque acotado en `security/carbon-security-fix`: `composer update
 nesbot/carbon` mínimo (sólo el lock, 3.15.1 → 3.15.2, `composer.json`
 intacto). H-058 se publicó en PR #10 (commit `4a43573`, 2026-12-10),
 después integrado vía `b4298ad` y PR #8 en la candidata `597be49`.
@@ -126,7 +125,7 @@ no se saltó a Laravel 13. Ver
 [registro](docs/bloques/2026-12-10-laravel-guzzle-security-fix.json) y
 [evidencia](docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json).
 **Sesión resiliente H-056 (2026-12-10):** bloque `h056-session-resilience`
-sobre `6e2c126` (candidata `codex/migration-preflight-plan` con PR #11
+sobre `6e2c126` (candidata `release/migration-preflight-plan` con PR #11
 integrado): `GET /auth/me` con `5xx`, timeout, corte de red o `200` con
 identidad inválida ya no ejecuta `endSession` — conserva el token, termina
 `booting` y muestra un estado recuperable con «Reintentar»
@@ -143,32 +142,47 @@ Commit/push/PR draft autorizados; merge y deploy pendientes. Ver
 [registro](docs/bloques/2026-12-10-h056-session-resilience.json).
 El 2026-12-11 Codex publicó el diff como PR #13 draft en `b32247a` sobre
 `1d19593`, con los cuatro checks y el probe 8/8 verificados sobre ese SHA.
-La revisión UI/accesibilidad posterior (harness loopback, evidencia
-externa `h056-ui-review`) confirmó los recorridos y detectó la pérdida de
-foco de «Reintentar»; la corrección acotada (`aria-disabled` + guard)
-queda implementada y verificada localmente sin commit. H-062 registra el
-hallazgo preexistente del drawer móvil, pendiente de bloque separado.
-Publicación del nuevo diff, CI remoto del nuevo HEAD, merge y deploy
-siguen pendientes de Codex.
+La revisión UI/accesibilidad posterior detectó la pérdida de foco de
+«Reintentar»; la corrección (`aria-disabled` + guard) se publicó como
+`a0133a7`. PR #13 quedó integrado en `24f85c0`, con los cuatro checks
+y el probe 8/8 verificados sobre el merge. Suite frontend local 101/101
+y evidencia externa del foco 14/14. D-035 está aprobada; H-056 está
+integrado en candidata, sin deploy. H-062 permanece abierto y separado;
+lector de pantalla real y zoom literal no acreditados. Ver
+[captura de Codex](docs/evidencia/2026-12-11-pr13-integracion-codex.json).
 Ver [registro UI](docs/bloques/2026-12-11-h056-session-focus.json).
-**Siguiente paso:** ejecutar el commit/push autorizado del diff revisado
-de corrección de foco sobre `codex/h056-session-integration`, actualizar
-el PR #13 manteniéndolo en borrador y verificar
-de los cuatro checks y el probe del nuevo HEAD. La entrega original de Devin
-en `codex/h056-session-resilience` queda intacta; la preparación preserva
-CommonMark 2.10.9 y las evidencias existentes.
-Custodia pausada; backup y recuperación productiva siguen pendientes de
-autorización por alcance. OCR (H-054/H-055) conserva su propuesta de diseño
-sin aprobar, sin implementación. Las otras cinco entregas revisadas permanecen
-sin publicar en sus worktrees; no se incorporan ni aprueban en este bloque.
+**Preparación de release:** la entrega revisada `release-readiness-review`
+se trasladó desde `6e2c126` a `docs/release-readiness-integration`, base
+`24f85c0`, preservando CommonMark, H-056/D-035 y H-062. El runbook separa
+ensayo de restauración y artefacto concreto de retorno, exige controlar
+escritores y explicita el riesgo de `RESET_ON_STARTUP`/`IMPORT_BULTO` del
+artefacto viejo. La propagación propuesta PR #16 → #15 → #14 no está
+autorizada ni ejecutada; tampoco están decididas la ref final de release
+ni las condiciones de ventana. No hay WINDOW_OK ni recuperación
+productiva acreditada. Ver
+[registro de integración](docs/bloques/2026-12-11-release-readiness-integration.json).
+**Nombres de ramas:** preferencia del usuario aplicada: 21 locales y 13
+remotas renombradas sin modificar commits ni trabajo pendiente. PR #1–#3
+cerrados por GitHub al renombrar sus heads, con autorización expresa;
+reemplazos #14–#16 en borrador y mismos commits. #14/#15 fallan composer
+audit con dependencias antiguas; #16 está verde en 24f85c0. Su corrección
+por propagación requiere autorización independiente. Ruleset trasladado a
+`release/migration-preflight-plan`, conservando todas las reglas.
+**Siguiente paso:** ejecutar el commit/push/PR draft ya autorizado de esta
+integración documental en `docs/release-readiness-integration`, contra
+`release/migration-preflight-plan`, y verificar los cuatro checks y probe
+del nuevo SHA. Sin código, merge ni operaciones productivas.
+Custodia KeePassXC pausada: bóveda y recuperación no acreditadas; sin
+medio externo ni ubicación alternativa elegida. Backup/restauración
+productivos pendientes. Las otras cuatro entregas (H-020, propuesta H-049,
+propuesta OCR y relevamiento H-038) siguen sin publicar; las propuestas
+no son decisiones aprobadas ni implementaciones.
 RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
 persistencia productiva por extrapolación; H-038 requiere decisión sobre Nixpacks;
-H-054/H-055 siguen abiertos; H-056 está corregido y verificado localmente,
-D-035 aprobada y publicación autorizada; publicado como PR #13 draft en
-`b32247a` con cuatro checks y probe 8/8 verificados por Codex, corrección
-de foco H-UI-1 pendiente de commit/publicación y H-062 abierto como
-hallazgo separado; H-053, H-057, H-058 y H-059
+H-054/H-055 siguen abiertos; H-056 está integrado mediante PR #13
+(`24f85c0`, D-035 aprobada), con cuatro checks y probe 8/8 del merge
+verificados, sin deploy; H-062 permanece abierto y separado; H-053, H-057, H-058 y H-059
 corregidos y verificados, integrados en la candidata `597be49` (PR #8, PR #9
 y PR #10 mergeados; evidencia externa de checks verdes en
 [docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json](docs/evidencia/2026-12-10-pr10-pr8-integracion-codex.json)),
@@ -179,7 +193,7 @@ cubierta por `tools/guzzle-transport-probe` con verde local tras la
 corrección de aserciones de la revisión de Codex e integración en PR #11
 (6e2c126) y el probe del parche CommonMark pasó 8/8 en el CI de `1d19593`;
 GAP-RETENTION bloquea borrados/archivados de negocio. La protección
-del stack quedó activa en `codex/migration-preflight-plan`; la elección del
+del stack quedó activa en `release/migration-preflight-plan`; la elección del
 modelo en Devin no se cambió.
 <!-- ESTADO-ACTUAL:FIN -->
 
@@ -203,7 +217,9 @@ Fase 6 — Presentación          🔲
 
 ## 🔥 PRIORIDAD INMEDIATA
 
-1. Integrar el contrato D-034 y comprobar continuidad en una sesión nueva.
+1. Publicar la integración documental de preparación de release sobre la
+   candidata actual, preservando las entregas pendientes. D-034 ya está
+   integrado y su continuidad acreditada; no repetir ese bloque.
 2. Completar preparación recuperable y decisiones de ventana del
    [runbook](RUNBOOK-MIGRACION-PRODUCCION.md); no ejecutar migración por un LIMPIO anterior.
 3. Conservar controles de escritores, respaldo, preflight final, migración,
@@ -278,7 +294,7 @@ Dentro de cada categoría, por severidad (`AUDITORIA.md` §3). El detalle de "qu
 |---|---|---|---|---|
 | H-039 | Red de caracterización incorporada — ✅ cerrado en candidato (AUDITORIA) | 🔴 alto | Alto | 🟡 parcial (scaffolding sí, tests de negocio no) |
 | H-018 | Sin handler global de excepciones — ✅ resuelto | 🟡 medio | Medio | ❌ no |
-| H-031 | CI implementado y con runs remotos históricos verdes; nuevo gate D-034 pendiente remoto | 🟢 bajo | Alto | ✅ sí |
+| H-031 | CI y cuatro checks vigentes acreditados en la candidata `24f85c0`; protección efectiva limitada a `release/migration-preflight-plan` | 🟢 bajo | Alto | ✅ sí |
 | H-020 | Controladores validan inline — 🟡 parcial: fotos (D-022), pendientes, solicitudes de faltantes y `attachPallet` migrados; quedan 12 con inventario en `AUDITORIA.md` | 🔴 alto (por familias) | Bajo | 🟡 parcial |
 | H-049 | Mensajes de validación devueltos como claves sin traducir (`validation.required`) | 🟢 bajo | Bajo | ❌ no (requiere decisión de texto) |
 | H-050 | Id no tipado en regla `exists` o route binding sobre `bigint` produce `500` en PostgreSQL — ✅ resuelto: `exists` y los bindings `{pendingItem}`/`{user}`/`{missingItemRequest}`/`{order}`/`{pallet}`/`{ticket}`/`{photo}` de tickets/`{base}` de PalletBaseController/`{customer}`/`{item}` corregidos con el trait `RejectsInvalidIntegerRouteBindings` (`D-033`, 56 rutas con binding implícito), las 5 resoluciones manuales `{base}`/`{photo}` de fotos y anotaciones con la API pública del mismo trait y el `{id}` escalar de admin storage con `normalizeRouteId` dentro de la acción. Matriz y plan por familias en `AUDITORIA.md`; la uniformación `bail`/`exists` restante sigue bajo H-020 | 🟡 medio | Medio | ✅ sí |
@@ -496,7 +512,7 @@ No habilitan implementación hasta completar `BIBLIAS-GOBERNANZA.md §8`:
 
 | Tooling | Reemplaza arreglo manual de | Estado |
 |---|---|---|
-| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ CI existente acreditado en runs históricos; nuevo gate D-034 pendiente remoto |
+| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ Cuatro checks vigentes acreditados en `24f85c0`, incluido `project-consistency`; no equivale a protección de `master` |
 | **Larastan/PHPStan nivel 5 + baseline** | Errores de tipos y nulls sin bloquear por deuda legacy | ✅ implementado (H-041) |
 | **Pint** | Estilo de código | ✅ ejecutado por CI en modo `--test` |
 | **`composer audit` en CI** | Revisión manual de dependencias PHP vulnerables | ✅ composer audit + npm audit frontend activos; bot legado fuera de gates |
