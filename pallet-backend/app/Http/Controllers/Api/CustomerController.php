@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreCustomerRequest;
 use App\Models\Customer;
 use Illuminate\Http\Request;
 
@@ -39,14 +40,9 @@ class CustomerController extends Controller
         return response()->json($customer);
     }
 
-    public function store(Request $request)
+    public function store(StoreCustomerRequest $request)
     {
-        $data = $request->validate([
-            'name' => 'required|string|max:255',
-            'quit' => 'nullable|string|max:255|unique:customers,quit',
-        ]);
-
-        $customer = Customer::create($data);
+        $customer = Customer::create($request->validated());
 
         return response()->json($customer, 201);
     }

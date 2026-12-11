@@ -1,0 +1,172 @@
+{
+  "id": "2026-12-10-h020-customer-validation",
+  "objetivo": "Extraer la validación inline de CustomerController::store a StoreCustomerRequest preservando exactamente el contrato observable del endpoint POST /api/v1/customers; rebanada acotada de H-020, no su cierre.",
+  "alcance": "Sólo CustomerController::store y el nuevo Form Request. Tests de caracterización nuevos del endpoint real. Documentación de tracking y registro del bloque. Sin cambios en index/show, sin renombrar quit, sin agregar validaciones, sin resolver H-049 ni H-060, sin frontend, dependencias ni lógica de aplicación.",
+  "base_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+  "inicio": "2026-12-10T19:34:50-03:00",
+  "cierre": "2026-12-10T19:44:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "implementado",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "pallet-backend/app/Http/Controllers/Api/CustomerController.php",
+    "pallet-backend/app/Http/Requests/StoreCustomerRequest.php",
+    "pallet-backend/tests/Feature/Customer/CustomerStoreContractTest.php",
+    "docs/bloques/2026-12-10-h020-customer-validation.json"
+  ],
+  "normas": [
+    {
+      "id": "BE-ARCH",
+      "aplicacion": "El controlador queda sólo coordinando HTTP: la forma y límites de la entrada viven en StoreCustomerRequest; authorize() en true porque la autorización real sigue en los middlewares auth:sanctum, user.active y has.role.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "BE-VALID",
+      "aplicacion": "Mismas reglas, orden y semántica que la validación inline (name required|string|max:255; quit nullable|string|max:255|unique:customers,quit); consumo de validated() como allowlist hacia Customer::create; invariante unique de quit verificada en el contrato.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "SEC-INPUT",
+      "aplicacion": "Allowlist de campos verificada: campos extra (role, id, is_active, orders) ignorados; nombre/quit con tipo y largo límite probados; mensajes validation.* sin traducir conservados (H-049 abierto).",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "SEC-AUTHZ",
+      "aplicacion": "Precedencia acreditada por tests: 401 anónimo, 401 usuario inactivo y 403 sin rol ganan a cualquier cuerpo, válido o inválido; la autorización no se movió al Form Request.",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-LEVELS",
+      "aplicacion": "Caracterización feature/HTTP previa al refactor (QA-LEVELS: caracterizar antes de refactorizar comportamiento legacy incierto); los mismos tests pasaron antes y después sin modificación.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Contrato observable fijado: status, forma {message, errors}, orden de claves, cuerpo 201 con el modelo serializado, 500 genérico con error_id para name duplicado (H-060), cero filas nuevas ante 422.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-INVARIANT",
+      "aplicacion": "Rechazo sin filas nuevas verificado con assertDatabaseCount tras cada 422 y tras el 500 por unique de base; allowlist de persistencia verificada sobre el modelo.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-RISK",
+      "aplicacion": "Riesgo acotado: extracción sin cambio de comportamiento sobre endpoint autenticado; los tests de contrato cubren feliz, inválido, límites, permisos y el defecto de unicidad. Defecto encontrado documentado aparte (H-060) sin ampliar alcance.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Pint --test y PHPStan nivel 5 con baseline en verde tras el cambio.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Pint, PHPStan, suite backend completa y composer audit ejecutados; auditoría npm y build de frontend no aplican al diff (sin cambios frontend/dependencias) aunque el build local se generó para satisfacer ExampleTest como en CI.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Comportamiento, evidencia y documentación coherentes; H-020 actualizado sólo por esta familia y mantenido parcial; H-060 registrado abierto; PLAN/EJECUCION/AUDITORIA actualizados y DECISIONES justificado no_aplica.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "Sin boundary nuevo ni superficie de abuso: mismas reglas y autorización; tests negativos de autenticación/autorización/validación en verde; el 500 por name duplicado queda como hallazgo H-060 con evidencia.",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Gates del job ci de Backend CI reproducidos localmente (Pint, PHPStan, suite, audit); el grupo postgres y la ejecución remota quedan declarados pendientes para el HEAD publicado.",
+      "evidencia": "DEVOPS-BIBLIA.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Fila H-020: CustomerController::store sumado a las familias migradas, H-020 sigue parcial; línea de Fase 3+ actualizada con customers."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada fechada de sesión con alcance, evidencia, estado y pendientes; encabezado Último bloque actualizado."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Avance de H-020 para la familia clientes, bullet del inventario marcado como migrado y nuevo hallazgo H-060 (name duplicado → 500) con resumen por categoría ajustado."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Refactor de contrato idéntico sin trade-off adoptado; la corrección del defecto H-060 queda como decisión pendiente propia, no decidida en este bloque."
+    }
+  },
+  "checks": [
+    {
+      "comando": "php artisan test --filter=CustomerStoreContractTest (antes del refactor, código base intacto)",
+      "resultado": "ok",
+      "detalle": "14/14 tests, 73 assertions en verde sobre 6e2c126 sin tocar: contrato congelado (401/403/422/201/500, orden de claves, allowlist, quit null/vacío, name duplicado → 500 genérico)."
+    },
+    {
+      "comando": "php artisan test --filter=CustomerStoreContractTest (después del refactor)",
+      "resultado": "ok",
+      "detalle": "Los mismos 14 tests pasaron sin modificación alguna: contrato observable preservado."
+    },
+    {
+      "comando": "php artisan test (suite backend completa, SQLite :memory:)",
+      "resultado": "ok",
+      "detalle": "508 passed, 2 skipped, 0 failed (3262 assertions) tras construir el frontend como en CI (public/app requerido por ExampleTest)."
+    },
+    {
+      "comando": "vendor/bin/pint --test",
+      "resultado": "ok",
+      "detalle": "Verde tras normalizar fin de línea de los dos archivos nuevos (line_ending); sin otros fixers."
+    },
+    {
+      "comando": "vendor/bin/phpstan analyse --memory-limit=1G",
+      "resultado": "ok",
+      "detalle": "Sin errores (nivel 5, baseline existente)."
+    },
+    {
+      "comando": "composer audit",
+      "resultado": "fallo",
+      "detalle": "3 advisories sobre league/commonmark (1 media DoS PCRE JIT, 1 baja max_delimiters_per_line, 1 media ReDoS AttributesExtension; reportadas 2026-11-24/25). composer.lock intacto: fallo preexistente de la base 6e2c126 frente a la base de advisories actual, ajeno al diff. No se actualizaron dependencias por consigna; el CI remoto del HEAD lo reproducirá.",
+      "riesgo": "El job ci fallará en el paso composer audit sobre el HEAD publicado aunque el refactor sea correcto; requiere bloque de seguridad propio (actualización mínima de league/commonmark o decisión documentada).",
+      "responsable": "Codex/usuario: decidir el tratamiento del advisory antes o junto con la publicación de este bloque.",
+      "vencimiento": "Antes de declarar verde el CI del HEAD que incluya este cambio."
+    },
+    {
+      "comando": "phpunit --configuration phpunit.postgres.xml --group postgres",
+      "resultado": "pendiente",
+      "detalle": "Sin PostgreSQL local ni Docker en el entorno; no ejecutable aquí. El cambio es extracción de validación sin bindings, transacciones ni SQL propio (la regla unique es un SELECT estándar); el gate postgres-concurrency de CI lo correrá sobre el HEAD publicado.",
+      "riesgo": "Bajo: no hay superficie específica de motor en el diff; el contrato quedó acreditado en SQLite.",
+      "responsable": "CI remoto postgres-concurrency del HEAD publicado.",
+      "vencimiento": "Antes de merge/deploy de la rama."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Coherencia mecánica OK tras registrar este bloque y EJECUCION."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/tests/Feature/Customer/CustomerStoreContractTest.php",
+      "origen": "Escrita en este bloque; congeló el contrato antes del refactor (14/14 verde pre y post).",
+      "alcance": "POST /api/v1/customers: autenticación, autorización, 422 exactos, 201, allowlist, unicidad y defecto H-060."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff (controller, FormRequest, test de caracterización y docs) y presenta propuesta concreta de commit/push/PR para aprobación del usuario. Antes o junto con la publicación decidir el tratamiento de los 3 advisories de league/commonmark (composer audit en rojo también sobre la base) y ejecutar el CI remoto del HEAD, que cubre el grupo postgres no disponible localmente. H-020 sigue parcial por las familias restantes del inventario; H-049 (mensajes sin traducir) y H-060 (name duplicado → 500) quedan abiertos como decisiones propias."
+}

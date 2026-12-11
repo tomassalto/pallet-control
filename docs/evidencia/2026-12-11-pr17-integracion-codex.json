@@ -1,0 +1,284 @@
+{
+  "bloque": "release-readiness-integration",
+  "operacion": "Actualizacion y merge de PR #17 autorizados por el usuario; verificacion del nuevo SHA",
+  "verificado_utc": "2026-12-11 08:05:02 UTC",
+  "repositorio": "https://github.com/tomassalto/pallet-control",
+  "pr": {
+    "numero": 17,
+    "url": "https://github.com/tomassalto/pallet-control/pull/17",
+    "state": "closed",
+    "draft": false,
+    "merged": true,
+    "source": "docs/release-readiness-integration",
+    "source_sha": "0f128c087c5875eb33f282ad3e8a4047270cb73a",
+    "base": "release/migration-preflight-plan",
+    "base_sha_antes": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+    "merge_sha": "c6e33c46d403d5c13c74953f9340c2036173214d",
+    "body_final": "Reconcile the production migration runbook with candidate 24f85c0: distinguish the old entrypoint and rollback side effects, require recovery verification of the concrete backup artifact, preserve unresolved RPO/RTO, retention, writer coordination, custody, and release decisions, and record the merged session-resilience changes.\n\nApply the user-requested descriptive branch naming policy in the project instructions. The authorized rename preserved all commit SHAs and worktree changes: 21 local branches and 13 remote branches were renamed. Draft PRs #14, #15, and #16 replace #1, #2, and #3; the original discussions remain available. The existing ruleset targets release/migration-preflight-plan with the same rules and required checks.\n\nDocumentation only. Local coherence tests passed 11/11; consistency verification against 24f85c0 and git diff --check passed. Runtime and migration files are unchanged from the reviewed candidate. Verified on 0f128c087c5875eb33f282ad3e8a4047270cb73a: ci, project-consistency, postgres-concurrency, and container-security all passed. The transport probe passed 8/8 scenarios with 0 failures inside the image (PHP 8.4.27, libcurl 8.22.0, Guzzle 7.17.4.0).\n\nPRs #14 and #15 retain older dependency locks and currently fail composer audit; their container and PostgreSQL checks pass. PR #16 is green on 24f85c0. Propagating the candidate through that stack requires separate authorization.\n\nThe user authorized merging only this PR into release/migration-preflight-plan on 2026-12-11. Verify the four checks and image probe on the resulting merge SHA. PRs #14–#16 are not to be edited or merged. Key custody remains paused; no deployment, production inspection, backup/restore, migration, or release window is authorized.\n\nIntegration verified: merged into release/migration-preflight-plan at c6e33c46d403d5c13c74953f9340c2036173214d. All four checks (ci, project-consistency, postgres-concurrency, container-security) passed on this merge SHA. The transport probe passed 8/8 scenarios with 0 failures in its image (PHP 8.4.27, libcurl 8.22.0, Guzzle 7.17.4.0). PRs #14–#16 remain open drafts; their metadata was not edited. No deployment was performed."
+  },
+  "merge": {
+    "metodo": "merge",
+    "parents": [
+      "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "0f128c087c5875eb33f282ad3e8a4047270cb73a"
+    ],
+    "tree": "dcc620a4a3ff4aeead582b33ed98b1d0d80f3636",
+    "tree_identico_al_head_revisado": true,
+    "mensaje_completo": "Merge pull request #17 from tomassalto/docs/release-readiness-integration\n\nReconcile release readiness with the current candidate",
+    "sin_trailers_de_agente": true
+  },
+  "checks": {
+    "commit_sha": "c6e33c46d403d5c13c74953f9340c2036173214d",
+    "event": "pull_request",
+    "runs": [
+      48740945983,
+      48740945999
+    ],
+    "jobs": [
+      {
+        "id": 149832798528,
+        "name": "project-consistency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48740945983,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48740945983/job/149832798528"
+      },
+      {
+        "id": 149832798627,
+        "name": "ci",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48740945999,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48740945999/job/149832798627"
+      },
+      {
+        "id": 149832798874,
+        "name": "container-security",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48740945999,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48740945999/job/149832798874"
+      },
+      {
+        "id": 149832798882,
+        "name": "postgres-concurrency",
+        "status": "completed",
+        "conclusion": "success",
+        "run_id": 48740945999,
+        "url": "https://github.com/tomassalto/pallet-control/actions/runs/48740945999/job/149832798882"
+      }
+    ]
+  },
+  "probe": {
+    "job_id": 149832798874,
+    "evidencia": "Logs de container-security del SHA de merge c6e33c4, no resultados del head previo",
+    "scenarios": [
+      {
+        "id": "S0-sync-sequential",
+        "status": "pass",
+        "detail": "5 GET /ok secuenciales sobre el mismo cliente",
+        "ms": 7.1
+      },
+      {
+        "id": "S1-async-sequential+concurrent",
+        "status": "pass",
+        "detail": "2 async secuenciales + 3 async concurrentes",
+        "ms": 1003.3
+      },
+      {
+        "id": "S2-post-echo-bodies",
+        "status": "pass",
+        "detail": "POST /echo sync x2 + async x1 con integridad sha256",
+        "ms": 1003.1
+      },
+      {
+        "id": "S3-upload-file-stream",
+        "status": "pass",
+        "detail": "POST /upload 256KiB ficticio sync + async, sha256 verificado",
+        "ms": 2003.1
+      },
+      {
+        "id": "S4-transport-failure-recovery",
+        "status": "pass",
+        "detail": "GET /drop (cierre sin respuesta) sync+async; /ok posterior OK en ambos",
+        "ms": 2004.3
+      },
+      {
+        "id": "S5-upload-cut-recovery",
+        "status": "pass",
+        "detail": "POST /upload-drop 256KiB sync+async; /ok y /echo (sha256) posteriores OK por modo",
+        "ms": 2005
+      },
+      {
+        "id": "S6-callback-throw-recovery",
+        "status": "pass",
+        "detail": "progress que lanza excepción centinela sync+async; request posterior OK",
+        "ms": 3003.7
+      },
+      {
+        "id": "S7-final-health",
+        "status": "pass",
+        "detail": "GET /ok final sobre el mismo cliente",
+        "ms": 1001.1
+      }
+    ],
+    "summary": {
+      "probe": "guzzle-transport",
+      "runtime": {
+        "php": "8.4.27",
+        "sapi": "cli",
+        "curl_ext": true,
+        "curl_version": {
+          "version_number": 529920,
+          "age": 11,
+          "features": 1438189197,
+          "feature_list": {
+            "AsynchDNS": true,
+            "CharConv": false,
+            "Debug": false,
+            "GSS-Negotiate": false,
+            "IDN": true,
+            "IPv6": true,
+            "krb4": false,
+            "Largefile": true,
+            "libz": true,
+            "NTLM": false,
+            "NTLMWB": false,
+            "SPNEGO": false,
+            "SSL": true,
+            "SSPI": false,
+            "TLS-SRP": false,
+            "HTTP2": true,
+            "GSSAPI": false,
+            "KERBEROS5": false,
+            "UNIX_SOCKETS": true,
+            "PSL": true,
+            "HTTPS_PROXY": true,
+            "MULTI_SSL": false,
+            "BROTLI": true,
+            "ALTSVC": true,
+            "HTTP3": false,
+            "UNICODE": false,
+            "ZSTD": true,
+            "HSTS": true,
+            "GSASL": false
+          },
+          "ssl_version_number": 0,
+          "version": "8.22.0",
+          "host": "x86_64-alpine-linux-musl",
+          "ssl_version": "OpenSSL/3.5.10",
+          "libz_version": "1.4",
+          "protocols": [
+            "dict",
+            "file",
+            "ftp",
+            "ftps",
+            "gopher",
+            "gophers",
+            "http",
+            "https",
+            "imap",
+            "imaps",
+            "mqtt",
+            "mqtts",
+            "pop3",
+            "pop3s",
+            "rtsp",
+            "smtp",
+            "smtps",
+            "telnet",
+            "tftp",
+            "ws",
+            "wss"
+          ],
+          "ares": "1.34.9",
+          "ares_num": 74249,
+          "libidn": "2.3.8",
+          "iconv_ver_num": 0,
+          "libssh_version": "",
+          "brotli_ver_num": 16785409,
+          "brotli_version": "brotli/1.2.1"
+        },
+        "allow_url_fopen": true,
+        "guzzle": "7.17.4.0",
+        "probe_dir": "tools/guzzle-transport-probe",
+        "curl_transport": {
+          "missing_functions": [],
+          "handlers": [
+            "GuzzleHttp\\Handler\\CurlMultiHandler",
+            "GuzzleHttp\\Handler\\CurlHandler",
+            "GuzzleHttp\\Handler\\StreamHandler"
+          ]
+        }
+      },
+      "fixture_port": 34063,
+      "scenarios": 8,
+      "failed": 0,
+      "result": "pass"
+    }
+  },
+  "referencias_remotas": {
+    "master": "e9af8abc32e1c78c312978101d903c0209d78cd1",
+    "candidata": "c6e33c46d403d5c13c74953f9340c2036173214d",
+    "rama_fuente_conservada": "0f128c087c5875eb33f282ad3e8a4047270cb73a"
+  },
+  "prs_protegidos": [
+    {
+      "number": 14,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "docs/staging-operational-evidence",
+      "head_sha_before": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "head_sha_after": "3de6e2ebbcc2bdafafeba8cf13e8e719cd14e67e",
+      "base": "hardening/remove-dead-email-verification",
+      "automatic_head_advance": false
+    },
+    {
+      "number": 15,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "security/frontend-dependency-security",
+      "head_sha_before": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "head_sha_after": "e06dda60da5feb01d5d8d719f42587c0aff2e6bd",
+      "base": "docs/staging-operational-evidence",
+      "automatic_head_advance": false
+    },
+    {
+      "number": 16,
+      "metadata_unchanged": true,
+      "state": "open",
+      "draft": true,
+      "merged": false,
+      "head": "release/migration-preflight-plan",
+      "head_sha_before": "24f85c0fb0a4c4586d34fdf7111e0c335a5f70ed",
+      "head_sha_after": "c6e33c46d403d5c13c74953f9340c2036173214d",
+      "base": "security/frontend-dependency-security",
+      "automatic_head_advance": true
+    }
+  ],
+  "estado_local": {
+    "rama": "docs/release-readiness-integration",
+    "head": "0f128c087c5875eb33f282ad3e8a4047270cb73a",
+    "checkout_limpio": true,
+    "sin_cambio_de_rama": true
+  },
+  "alcance_integrado": "Runbook y reconciliacion del roadmap; regla permanente de nombres de ramas descriptivos sin referencias a agentes; evidencia del renombrado y pila reemplazada. Diff documental, sin codigo nuevo.",
+  "limites": {
+    "master_modificado": false,
+    "pr_14_16_editados_o_mergeados": false,
+    "deploy": false,
+    "protecciones_modificadas_en_este_merge": false,
+    "borrado_de_ramas": false,
+    "ventana_productiva_autorizada": false,
+    "custodia_claves": "pausada",
+    "backup_y_restauracion_productiva": "no acreditados",
+    "RPO_RTO_retencion_ventana": "pendientes",
+    "otras_entregas": "H-020, propuesta H-049, propuesta OCR y relevamiento H-038 siguen pendientes de integracion; no se aprueban por este merge",
+    "H062": "abierto y separado"
+  },
+  "siguiente_paso": "Retomar el roadmap desde la candidata c6e33c4 y las entregas ya revisadas; usar nombres de ramas descriptivos. Cualquier propagacion de PR #16→#15→#14 o deploy requiere autorizacion independiente. Registrar este resultado en el proximo bloque significativo, sin crear un commit solo para su propio CI."
+}

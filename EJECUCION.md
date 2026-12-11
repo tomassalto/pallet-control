@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-11
 **Entrada obligatoria:** `ROUTER.md`
-**Último bloque:** [integración de preparación de release](docs/bloques/2026-12-11-release-readiness-integration.json).
+**Último bloque:** [integración H-020 de clientes](docs/bloques/2026-12-11-h020-customer-integration.json).
 Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -1970,3 +1970,77 @@ candidata); container-security y PostgreSQL pasan. #16 registra Backend CI
 y Project consistency success en 24f85c0. No se declara verde toda la pila
 ni se propagan cambios sin autorización. La nueva publicación documental
 se verificará sobre su propio SHA. Coherencia local 11/11 y verificador OK.
+
+
+## 2026-12-10 — Validación de clientes a Form Request (H-020, rebanada)
+
+Rama `codex/h020-customer-validation`, creada desde `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(HEAD de `codex/migration-preflight-plan` tras el merge del PR #11), worktree
+propio. Se aplicaron `BE-ARCH`, `BE-VALID`, `BE-ERR`, `SEC-INPUT`, `SEC-AUTHZ`,
+`SEC-LOG`, `QA-INVARIANT`, `QA-LEVELS`, `QA-CONTRACT`, `QA-RISK`, `QA-STATIC`,
+`BE-GATE`, `QA-GATE`, `SEC-GATE`, `DOMINIO.md` y `PRODUCTO.md`. Alcance: sólo
+`CustomerController::store` — extracción de la validación inline a
+`StoreCustomerRequest` con contrato observable idéntico. Sin cambios en
+`index`/`show`, sin tocar H-049 ni H-060, sin frontend ni dependencias.
+**Trabajo:** antes del refactor se congeló el contrato real del endpoint con
+14 tests de caracterización nuevos en `tests/Feature/Customer/
+CustomerStoreContractTest.php` (73 assertions), todos en verde sobre el
+código sin tocar: `401` anónimo (`Unauthenticated.`) e inactivo
+(`Credenciales inválidas.`) aun con cuerpo inválido; `403` de `has.role`
+aun con cuerpo inválido; `422` con cuerpo exacto `{"message","errors"}` y
+orden de claves `name`→`quit`; reglas `name` required/string/max:255 y
+`quit` nullable/string/max:255/unique; `quit` ausente/`null`/`''` → `201`
+con `quit` null (normalización `ConvertEmptyStringsToNull` conservada);
+campos extra ignorados por la allowlist (`validated()` + `$fillable`);
+`201` con el modelo serializado. Después del refactor los mismos 14 tests
+pasaron sin modificación. Defecto encontrado y documentado aparte: `name`
+duplicado pasa la validación (sin regla `unique`) y la constraint `UNIQUE`
+de la tabla produce `500` genérico con `error_id` — registrado como H-060
+abierto, sin corregir por consigna de contrato.
+**Evidencia ejecutada:** `php artisan test --filter=CustomerStoreContractTest`
+14/14 antes y después; suite backend completa 508 passed/2 skipped;
+`pint --test` OK (tras normalizar fin de línea de los archivos nuevos);
+`phpstan analyse` sin errores; `composer audit` reporta 3 advisories
+medias/bajas sobre `league/commonmark` — preexistentes sobre el lock
+intacto, ajenas al bloque y sin actualizar dependencias por consigna;
+grupo `postgres` de CI no ejecutable localmente (sin PostgreSQL ni Docker —
+registrado como pendiente para el CI remoto del HEAD). `node --test
+tools/tests/coherencia.test.mjs`, `verificar-coherencia --base 6e2c126` y
+`git diff --check` OK.
+**Estado:** implementado y verificado localmente; entrega sin
+commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-h020-customer-validation.json).
+**Pendientes:** revisión de Codex del diff, publicación con aprobación,
+CI remoto del HEAD (incluye `composer audit`, que hoy reportaría los
+advisories de `league/commonmark` también sobre la base), H-020 sigue
+parcial por las familias restantes del inventario, H-049 y H-060 abiertos.
+
+## 2026-12-11 — Integración revisada de clientes H-020
+
+Entrega original importada sin modificar sus tres archivos PHP ni su registro,
+desde la base histórica `6e2c126` a `refactor/h020-customer-integration`
+sobre `c6e33c46d403d5c13c74953f9340c2036173214d` (PR #17). Worktree fuente intacto.
+PLAN/AUDITORIA conciliados selectivamente: CommonMark, H-056/D-035, H-062,
+runbook y nombres preservados; inventario H-020 sin recuento antiguo presentado
+como vigente. H-060 abierto, sin corregir el 500 por nombre duplicado. H-049
+mantiene claves validation.*; este test será otro consumidor al implementar traducciones.
+
+Evidencia propia: contrato 14/14 (73 assertions); suite SQLite 508 passed,
+2 skipped, 3262 assertions, sin fallos ni warnings; Pint y PHPStan OK;
+composer validate y audit --locked en 0; build frontend y verify-sw OK.
+Preparación igual que CI: .env.example copiado a .env ignorado y clave local
+generada; APP_LOCALE/APP_FALLBACK_LOCALE es, APP_URL local y SQLite :memory:.
+Las corridas iniciales detectaron diferencias de locale y falta del archivo
+.env de pruebas; se corrigió el entorno sin tocar expectativas ni código.
+El fallo de CommonMark del registro original se conserva como historia,
+resuelto en la base actual por PR #12; composer.lock permanece intacto.
+
+Captura externa del merge PR #17 importada verbatim y hash verificado
+(85ea01e1…10fc): cuatro checks verdes y probe 8/8 de c6e33c4, sin atribuirlos
+al futuro SHA. Grupo PostgreSQL, imagen y CI del cambio pendientes de publicación;
+los 14 tests nuevos no están en el grupo postgres. No se acredita ese contrato
+en PostgreSQL. Coherencia 11/11, verificador contra c6e33c4 y diff --check.
+
+Sin commit/push/PR ni merge/deploy; se presenta propuesta concreta al usuario
+según D-034. Custodia pausada y paquete de backup intacto. Ver
+[registro](docs/bloques/2026-12-11-h020-customer-integration.json).
