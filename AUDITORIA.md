@@ -1114,8 +1114,8 @@ Ubicación:   config/filesystems.php:16 (default `local`) — .env.example (defa
 Referencia:  `DO-INFRA`, `DO-DR`
 ```
 **Qué está pasando:** el contenedor no tiene volumen persistente; si `FILESYSTEM_DISK` en Render no está explícitamente en `r2`, todas las fotos (evidencia central del dominio) se pierden en el próximo deploy.
-**Por qué importa acá:** no verificable desde el repo — depende 100% de una env var externa sin ningún check en código que lo garantice.
-**Estado:** 🔲 abierto — **verificar HOY en el dashboard de Render**
+**Por qué importa acá:** depende de configuración externa y no puede verificarse sólo desde el repositorio.
+**Estado:** 🟡 evidencia favorable en staging — **alcance productivo pendiente**. En `pallet-control-staging` (`srv-dc5r4vp7lnhs73d18op0`, SHA `9a1dbd9`) el dashboard mostró `FILESYSTEM_DISK=r2` y `R2_BUCKET=pallet-control-staging`; además el ensayo `wbswp-20261203T1724Z-k7m2` borró dos objetos ficticios del bucket mediante el runtime real y comprobó su ausencia por API S3 autenticada. Esto no acredita todavía el entorno productivo ni un ciclo completo de fotos por el endpoint; H-038 sigue abierto.
 
 #### H-030 — Contenedor corre como root
 ```
@@ -1189,7 +1189,7 @@ Ubicación:   app/Console/Commands/ResetForProduction.php (tabla `movements`)
 Severidad:   ⚪ bajo · Categoría: calidad
 Ubicación:   nixpacks.toml
 ```
-**Estado:** 🔲 abierto
+**Estado:** 🔲 abierto — el dashboard de staging mostró runtime Docker y logs de supervisord para `web`, `worker` y `file-cleanup`, pero falta resolver formalmente si `nixpacks.toml` sigue vigente en producción u otro entorno.
 
 ---
 
