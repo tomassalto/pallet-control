@@ -1,0 +1,184 @@
+{
+  "id": "2026-12-11-h020-customer-integration",
+  "objetivo": "Integrar la entrega revisada de clientes H-020 sobre la candidata vigente, preservando el contrato y los avances concurrentes; preparar publicación para aprobación.",
+  "alcance": "Tres archivos PHP idénticos a la entrega original; conciliación selectiva de PLAN/AUDITORIA/EJECUCION, registro original intacto, evidencia de PR #17 y este registro. Rama refactor/h020-customer-integration. Sin cambios de dependencias, frontend, esquema, H-049/H-060, paquete backup o worktree fuente; sin publicación ni operaciones productivas.",
+  "base_sha": "c6e33c46d403d5c13c74953f9340c2036173214d",
+  "inicio": "2026-12-11T13:05:23-03:00",
+  "cierre": "2026-12-11T13:05:23-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "parcial",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "pallet-backend/app/Http/Controllers/Api/CustomerController.php",
+    "pallet-backend/app/Http/Requests/StoreCustomerRequest.php",
+    "pallet-backend/tests/Feature/Customer/CustomerStoreContractTest.php",
+    "docs/bloques/2026-12-10-h020-customer-validation.json",
+    "docs/bloques/2026-12-11-h020-customer-integration.json",
+    "docs/evidencia/2026-12-11-pr17-integracion-codex.json"
+  ],
+  "normas": [
+    {
+      "id": "BE-ARCH",
+      "aplicacion": "El controlador queda sólo coordinando HTTP: la forma y límites de la entrada viven en StoreCustomerRequest; authorize() en true porque la autorización real sigue en los middlewares auth:sanctum, user.active y has.role.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "BE-VALID",
+      "aplicacion": "Mismas reglas, orden y semántica que la validación inline (name required|string|max:255; quit nullable|string|max:255|unique:customers,quit); consumo de validated() como allowlist hacia Customer::create; invariante unique de quit verificada en el contrato.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "SEC-INPUT",
+      "aplicacion": "Allowlist de campos verificada: campos extra (role, id, is_active, orders) ignorados; nombre/quit con tipo y largo límite probados; mensajes validation.* sin traducir conservados (H-049 abierto).",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "SEC-AUTHZ",
+      "aplicacion": "Precedencia acreditada por tests: 401 anónimo, 401 usuario inactivo y 403 sin rol ganan a cualquier cuerpo, válido o inválido; la autorización no se movió al Form Request.",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-LEVELS",
+      "aplicacion": "Caracterización feature/HTTP previa al refactor (QA-LEVELS: caracterizar antes de refactorizar comportamiento legacy incierto); los mismos tests pasaron antes y después sin modificación.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Contrato observable fijado: status, forma {message, errors}, orden de claves, cuerpo 201 con el modelo serializado, 500 genérico con error_id para name duplicado (H-060), cero filas nuevas ante 422.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-INVARIANT",
+      "aplicacion": "Rechazo sin filas nuevas verificado con assertDatabaseCount tras cada 422 y tras el 500 por unique de base; allowlist de persistencia verificada sobre el modelo.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-RISK",
+      "aplicacion": "Riesgo acotado: extracción sin cambio de comportamiento sobre endpoint autenticado; los tests de contrato cubren feliz, inválido, límites, permisos y el defecto de unicidad. Defecto encontrado documentado aparte (H-060) sin ampliar alcance.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Pint --test y PHPStan nivel 5 con baseline en verde tras el cambio.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "BE-GATE",
+      "aplicacion": "Pint, PHPStan, suite backend completa y composer audit ejecutados; auditoría npm y build de frontend no aplican al diff (sin cambios frontend/dependencias) aunque el build local se generó para satisfacer ExampleTest como en CI.",
+      "evidencia": "BACKEND-BIBLIA.md"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Comportamiento, evidencia y documentación coherentes; H-020 actualizado sólo por esta familia y mantenido parcial; H-060 registrado abierto; PLAN/EJECUCION/AUDITORIA actualizados y DECISIONES justificado no_aplica.",
+      "evidencia": "QUALITY-BIBLIA.md"
+    },
+    {
+      "id": "SEC-GATE",
+      "aplicacion": "Sin boundary nuevo ni superficie de abuso: mismas reglas y autorización; tests negativos de autenticación/autorización/validación en verde; el 500 por name duplicado queda como hallazgo H-060 con evidencia.",
+      "evidencia": "SECURITY-BIBLIA.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Pint, PHPStan, contrato y suite SQLite ejecutados; audit locked en cero sobre la base con CommonMark corregido. Cuatro checks remotos y probe del futuro SHA pendientes de publicación; el grupo postgres no incluye los 14 tests nuevos.",
+      "evidencia": "DEVOPS-BIBLIA.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Candidata c6e33c4 y PR17 integrados; preparar publicación H-020 sin repetir documentación ya integrada ni dependencias corregidas."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Importación histórica sin reinterpretar gates antiguos y entrada actual con verificaciones propias sobre c6e33c4."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "Avance clientes, H060 abierto, recuento 58 sin alterar H061/H062; alcance SQLite separado de PostgreSQL."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "Refactor de contrato idéntico sin trade-off adoptado; la corrección del defecto H-060 queda como decisión pendiente propia, no decidida en este bloque."
+    }
+  },
+  "checks": [
+    {
+      "comando": "Comparar tres archivos PHP y registro con la entrega fuente",
+      "resultado": "ok",
+      "detalle": "Contenido idéntico. Caracterización pre-refactor 14/14 corresponde a evidencia original de Devin, no a una nueva ejecución pre-refactor."
+    },
+    {
+      "comando": "php artisan test --filter=CustomerStoreContractTest",
+      "resultado": "ok",
+      "detalle": "14 passed, 73 assertions; entorno de prueba preparado como CI, es/es, sin expectativas modificadas."
+    },
+    {
+      "comando": "php artisan test",
+      "resultado": "ok",
+      "detalle": "508 passed, 2 skipped, 3262 assertions en SQLite :memory:, sin fallos ni warnings tras preparar .env local ignorado como CI."
+    },
+    {
+      "comando": "vendor/bin/pint --test y vendor/bin/phpstan analyse --memory-limit=1G",
+      "resultado": "ok",
+      "detalle": "Pint pasó y PHPStan sin errores; baseline existente intacto."
+    },
+    {
+      "comando": "composer validate --no-check-publish y composer audit --locked",
+      "resultado": "ok",
+      "detalle": "Lock válido, 0 advisories; no se alteraron composer.json/lock. CommonMark ya parcheado en la candidata."
+    },
+    {
+      "comando": "npm ci; npm run build; verify-sw",
+      "resultado": "ok",
+      "detalle": "Preparación del artefacto ignorado public/app requerido por ExampleTest; build y verificación PWA verdes, sin cambios frontend."
+    },
+    {
+      "comando": "CI remoto: ci, project-consistency, postgres-concurrency, container-security y probe de imagen",
+      "resultado": "pendiente",
+      "detalle": "No publicados estos cambios. Sin PostgreSQL/Docker local. El grupo postgres existente no ejecuta estos 14 tests de clientes.",
+      "riesgo": "Regresión del cambio en imagen o grupo PostgreSQL no detectada localmente; contrato de clientes acreditado sólo en SQLite.",
+      "responsable": "Codex verifica los cuatro checks y probe del nuevo SHA tras publicación autorizada",
+      "vencimiento": "Antes de cualquier merge; contrato específico PostgreSQL requiere ejecución propia si se amplía la acreditación"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 checks del contrato documental."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base c6e33c46d403d5c13c74953f9340c2036173214d",
+      "resultado": "ok",
+      "detalle": "Cobertura de nueve archivos y referencias; pin de tools/backup-produccion intacto."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "pallet-backend/tests/Feature/Customer/CustomerStoreContractTest.php",
+      "origen": "Entrega Devin sin cambios, ejecutada por Codex sobre c6e33c4",
+      "alcance": "14 tests/73 assertions del contrato real en SQLite; H060 preservado."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/bloques/2026-12-10-h020-customer-validation.json",
+      "origen": "Registro original copiado verbatim",
+      "alcance": "Historia sobre 6e2c126: pre/post refactor y audit CommonMark entonces fallido; no representa el estado actual del lock."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "docs/evidencia/2026-12-11-pr17-integracion-codex.json",
+      "sha256": "85ea01e135cc47df20fb7300efbf29a26365c31cbf744f979e578995307310fc",
+      "origen": "Codex: .worktrees/revision-merge-pr17/RESULTADO.json, copia verbatim verificada",
+      "alcance": "PR17 mergeado en c6e33c4, cuatro checks y probe 8/8 de esa base; no acredita el futuro SHA del refactor."
+    }
+  ],
+  "siguiente_paso": "Presentar propuesta concreta y solicitar aprobación de commit/push/PR draft de refactor/h020-customer-integration contra release/migration-preflight-plan. Verificar cuatro checks y probe del nuevo SHA tras publicación. Merge/deploy independientes. H020 parcial y H049/H060 abiertos; otras tres entregas preservadas."
+}

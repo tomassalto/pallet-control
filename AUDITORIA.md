@@ -286,18 +286,20 @@ Referencia:  `BE-VALID`
 
 **Avance — asociación pedido/pallet:** `OrderController::attachPallet` usa `AttachPalletToOrderRequest` con la misma regla `pallet_id` más `bail` (H-050), `authorize()` en `true` (la autorización sigue en `auth:sanctum`, `user.active` y `has.role`) y el controlador consume `validated()`. La caracterización congeló 16 tests (58 assertions): `401` anónimo e inactivo, `403` de `has.role` aun con payload inválido, `404` de binding antes del `403` y de la validación, `422` con cuerpo exacto, cero pivot y cero activity logs ante validación fallida, `201` con `message`/`pallet`/`pallets`, `409` de asociación repetida y de pedido o pallet `done`, campos extra ignorados y Telegram sólo en el éxito. Todos pasaron sin cambios tras el refactor: el contrato observable no cambió (ver H-050).
 
-**Inventario restante (2026-11-03):** 12 controladores con `$request->validate()` inline, agrupados por familia:
+**Avance — clientes:** `CustomerController::store` usa `StoreCustomerRequest` con las mismas reglas en el mismo orden (`name` → `required|string|max:255`; `quit` → `nullable|string|max:255|unique:customers,quit`), `authorize()` en `true` y el controlador consume `validated()`. La autorización sigue en `auth:sanctum`, `user.active` y `has.role` (POST exige rol), y la validación corre después de todo el middleware como antes. La caracterización congeló 14 tests (73 assertions) que pasaron sin modificaciones antes y después del refactor: `401` anónimo e inactivo con cuerpo inválido, `403` sin rol aun con cuerpo inválido, `422` con cuerpo exacto y orden de claves de `errors` (`name` antes que `quit`), `quit` duplicado → `validation.unique`, `quit` ausente/`null`/`''` → `201` con `quit` null (normalización `ConvertEmptyStringsToNull` conservada), campos extra ignorados por la allowlist, `201` con el modelo serializado y `name`/`quit`/`largo`/`no string` en los límites. La caracterización dejó expuesto un defecto aparte — `name` duplicado pasa la validación (sin regla `unique`) y la constraint `UNIQUE` de la tabla produce `500` genérico; registrado como H-060, sin corregir en este bloque. H-049 sigue abierto: las claves `validation.*` se conservan sin traducir.
+
+**Inventario de origen (2026-11-03), actualizado por avances de familia:** conserva el listado histórico; no constituye un recuento vigente de controladores pendientes:
 - Auth: `AuthController::register`, `login`. Usuarios: `UserController::updateRole`.
 - Pedidos: `OrderController::updateStatus`, `canFinalizeBatch`; `OrderImportController::import`.
 - Pallets: `PalletController::store`, `updateStatus`, `attachOrder`.
 - Tickets y OCR: `OrderTicketController::store`. Su `storePhoto`, igual que `PalletBasePhotoController::store`, aplica a propósito las reglas estáticas de un Form Request después de la pertenencia (D-022).
 - Anotaciones: `PhotoAnnotationController::store`. Productos: `ProductController::store`, `ProductImageController::bulkUpdate`, `checkExisting`.
-- Clientes: `CustomerController::store`.
+- Clientes: `CustomerController::store` — extraído a `StoreCustomerRequest`; integrado y verificado localmente sobre `c6e33c4`, pendiente de publicación.
 - Bot legado: `BotController::uploadPhoto` (fuera de alcance).
 
 Filtros de listados leídos sin validar: `OrderController::index`, `PalletController::index`, `CustomerController::index`, `ActivityLogController::index` y `Admin\StorageController`.
 
-**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). El resto del inventario sigue validando inline.
+**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). Clientes queda verificado localmente, sin publicar; H-020 sigue parcial por el resto del inventario.
 
 #### H-021 — Login inválido devuelve 422 en vez de 401
 ```
@@ -1552,6 +1554,37 @@ saneada en `docs/evidencia/2026-12-10-laravel-guzzle-security-audit.json`.
 Sin commit, push, PR, merge ni deploy; el CI remoto del arreglo y la
 publicación en PR #10 siguen pendientes de la revisión de Codex.
 
+#### H-060 — `POST /customers` con `name` duplicado devuelve `500` por falta de regla `unique`
+```
+Severidad:   🟡 medio · Categoría: calidad / contrato de error
+Ubicación:   pallet-backend/app/Http/Requests/StoreCustomerRequest.php
+             (`name` sin `unique:customers,name`); la constraint
+             `UNIQUE` existe en `database/migrations/0002_create_customers_table.php`
+Referencia:  `BE-VALID`, `BE-ERR`, `SEC-INPUT`, `QA-CONTRACT`
+Origen:      caracterización de H-020 (bloque `h020-customer-validation`,
+             2026-12-10, rama histórica `codex/h020-customer-validation`; actual `refactor/h020-customer-validation`)
+```
+**Qué está pasando:** la validación de `store` exige `required|string|max:255`
+sobre `name` pero no `unique`, mientras la columna `customers.name` es `UNIQUE`
+a nivel de tabla. Un alta con un `name` ya existente pasa la validación, llega
+a `Customer::create()` y la constraint aborta con `QueryException`: el handler
+global responde `500` con `{"message":"Ocurrió un error inesperado.",
+"error_id":"<uuid>"}` y header `X-Error-Id`. `quit` sí tiene regla `unique` y
+responde `422` `validation.unique` — el mismo caso en `name` no.
+**Por qué importa:** entrada de usuario válida según el contrato produce un
+error interno genérico en vez de un `422` de validación; el cliente no puede
+distinguir "nombre repetido" de una falla del servidor. En el caso probado, la constraint impidió crear una fila duplicada; el
+contrato de error es el equivocado (misma familia de criterio que H-021/H-050).
+**Evidencia:** `CustomerStoreContractTest::store_name_duplicado_choca_con_unique_de_base`
+caracteriza el comportamiento vigente (500 + `error_id` + header, sin fila
+nueva) en SQLite. PostgreSQL no fue ejecutado localmente; el gate remoto
+postgres-concurrency no sustituye ejecutar estos 14 tests de contrato en ese motor.
+**Estado:** 🔲 abierto. Detectado durante la extracción a Form Request de
+H-020; **no se corrigió en ese bloque** por consigna de preservar el contrato
+observable. Corregirlo (agregar `unique:customers,name`) cambia el contrato:
+`500` → `422` `validation.unique`, y exige revisar si el frontend maneja el
+caso. Requiere decisión propia.
+
 #### H-061 — `league/commonmark` 2.10.4 con tres advisories de denegación de servicio
 ```
 Severidad:   🟡 medio · Categoría: seguridad / supply chain
@@ -1644,10 +1677,10 @@ order; pendiente de bloque separado.
 | Seguridad | 1 | 3 | 9 | 0 | 13 |
 | Integridad de datos | 7 | 6 | 4 | 2 | 19 |
 | Performance | 0 | 0 | 1 | 0 | 1 |
-| Calidad | 0 | 3 | 13 | 8 | 24 |
-| **Total** | **8** | **12** | **27** | **10** | **57** |
+| Calidad | 0 | 3 | 14 | 8 | 25 |
+| **Total** | **8** | **12** | **28** | **10** | **58** |
 
-*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`; H-062, de la revisión UI/accesibilidad de H-056 del mismo día sobre `b32247a` (PR #13). H-060 queda reservado por la entrega de clientes.)*
+*(H-043 y H-044 provienen de la auditoría posterior sobre `127b828`; H-045 y H-046, de la rebanada de finalización; H-048, de la auditoría de `pallet:archive`; H-051, de la rebanada PWA; H-053 a H-056, del relevamiento acotado de fallos y recuperación del 2026-12-09 sobre `04d442e`; H-057, del saneamiento acotado de logs de Telegram del mismo día sobre `2f8259d`; H-058, del gate de seguridad de PR #8 del mismo día sobre `bd43c901`; H-059, del gate de seguridad de PR #10 del 2026-12-10 sobre `4a43573`; H-061, del bloque `commonmark-security-fix` del 2026-12-11 sobre `6e2c126`; H-062, de la revisión UI/accesibilidad de H-056 del mismo día sobre `b32247a` (PR #13). H-060 proviene de la caracterización de clientes del 2026-12-10, integrada localmente sobre `c6e33c4` el 2026-12-11; permanece abierto.)*
 
 *(algunos hallazgos tocan más de una categoría; se contaron en la categoría dominante — p. ej. H-019 es fuga de información pero se cuenta como seguridad, H-030/H-032 son de Docker/git pero también seguridad)*
 
