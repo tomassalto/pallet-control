@@ -1681,3 +1681,97 @@ assertions. Se corrigieron en PLAN las frases históricas que todavía
 presentaban el probe de PR #11 como no publicado; el CI pendiente es el
 del nuevo árbol CommonMark. Las otras entregas permanecen en sus worktrees.
 Sin commit/push/PR/merge/deploy durante esta revisión.
+
+## 2026-12-10 — Sesión resiliente ante fallos transitorios de /auth/me (H-056)
+
+**Pedido:** bloque `h056-session-resilience` para corregir H-056: un `500`,
+timeout o fallo de red de `GET /auth/me` no debe destruir el token ni
+obligar a re-login; implementación y documentación para revisión de Codex,
+sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
+(`codex/migration-preflight-plan`, merge del PR #11); rama local nueva
+`codex/h056-session-resilience` en worktree propio, creada por Devin con la
+base indicada. Fetch previo; sin rutas ni ramas preexistentes que preservar.
+**Ruta:** FE-SESSION, FE-DATA, FE-STATE, FE-UI, FE-A11Y, SEC-IDENTITY,
+SEC-AUTHZ, BE-API, BE-ERR, QA-CONTRACT, QA-RESILIENCE, FE-GATE, QA-GATE,
+SEC-GATE; D-024, D-030 (adaptación propuesta en D-035); PRODUCTO;
+H-056 y propuesta P3 del relevamiento de fallos.
+**Cambios:** `AuthContext.jsx` — `refreshMe` clasifica el fallo: `401`/`403`
+ejecutan `endSession` (autoridad única, con limpieza de caches y guardia de
+token vigente en el cliente API); `5xx` con respuesta, timeout, corte de red
+sin respuesta y `200` sin usuario válido conservan el token y publican
+`sessionError`. Una sola promesa en vuelo comparte arranque, StrictMode y
+reintento (`retrySession`); las respuestas tardías se descartan si el token
+cambió o la sesión se cerró. `endSession` limpia también `sessionError`;
+`login`/`register` lo reinician al publicar identidad. `RequireAuth.jsx` —
+mientras `booting` muestra spinner; con `user` confirmado monta los hijos;
+con `sessionError` y sin usuario monta `SessionUnavailable` (nuevo
+componente: mensaje + «Reintentar» deshabilitado durante la verificación +
+enlace a `/login`); si no, redirige a `/login` como antes. Sin backend,
+migraciones, persistencia nueva, modo offline ni cambios al service worker.
+**Pruebas:** regresión nueva `src/auth/sessionResilience.test.jsx` con el
+cliente API real y fetch controlado — **9/11 fallaban antes del arreglo**
+reproduciendo H-056 (500 con respuesta, fallo de red, timeout real por
+AbortController a los 15 s con fake timers, reintento inexistente, logout
+durante petición pendiente que restauraba sesión, respuesta tardía que
+pisaba una sesión nueva, 200 sin usuario); **11/11 OK después**, incluidos
+reintento exitoso, reintento→401 con purga de caches, doble envío
+simultáneo (una sola petición en vuelo), 403/401 con semántica conservada.
+`npm test` completo: 13 archivos, **86/86 OK**; `npm run lint`,
+`npm run build`, `node scripts/verify-sw.mjs` y `npm audit
+--audit-level=moderate` (0 vulns) en verde.
+**Documentación:** AUDITORIA (H-056 corregido y verificado localmente),
+DECISIONES (revisiones breves en D-024/D-030 y propuesta D-035 con
+trade-offs, pendiente de aprobación del usuario), PLAN (estado actual) y
+este registro. H-054/H-055 siguen abiertos; P2 sin implementar.
+**Estado:** verificado localmente; entrega sin commit/push/PR/merge/deploy.
+Ver [registro](docs/bloques/2026-12-10-h056-session-resilience.json).
+**Pendientes:** revisión de Codex del diff, publicación autorizada, CI
+remoto del nuevo HEAD, merge y deploy. D-035 queda como propuesta hasta
+aprobación del usuario; revisión manual de accesibilidad del estado
+degradado recomendada (FE-A11Y). Backup/migración conserva sus pendientes.
+**Segunda revisión de Codex:** se reprodujeron dos fallos sobre la primera
+versión —`200` con `{ user: {} }` publicaba identidad y montaba lo privado,
+y `404` caía al estado degradado en lugar de cerrar sesión— con 10 de 13
+casos nuevos fallando antes del ajuste. Correcciones: la excepción quedó
+acotada a los fallos transitorios previstos (`5xx`, sin respuesta HTTP y
+`200` inválido); `401`/`403` y cualquier otro error HTTP vuelven a ejecutar
+`endSession`; la identidad se valida contra el contrato real de
+`AuthController::me` (`user` objeto con `id` numérico, `name` y `email` no
+vacíos) en lugar de aceptar cualquier valor truthy; y el mensaje de
+`SessionUnavailable` ya no afirma que el servidor no respondió cuando hubo
+respuesta HTTP. Se agregaron regresiones para cuerpo inválido (objeto
+vacío, array, string, nulo, campos faltantes, `id` no numérico), `200`
+válido explícito, reintento tras `200` inválido y `400`/`404`/`422` con
+cierre previo; se ajustaron fixtures de `auth-flows.test.jsx` al contrato
+real (`name` siempre presente). Suite completa 99/99 (24 en el archivo
+nuevo), lint, build, verify-sw, audit, coherencia (11/11 y verificador
+contra `6e2c126`) y `git diff --check` en verde.
+
+
+## 2026-12-11 — Preparación de integración H-056 sobre la candidata actual
+
+Codex trasladó el diff revisado de Devin desde `6e2c126` a un worktree separado,
+`codex/h056-session-integration`, base `1d19593c246a6553a5f67ad80de2b5011e0bbdcb`.
+La entrega original queda intacta. Se conserva CommonMark 2.10.9 y se reconcilian
+PLAN/AUDITORIA/EJECUCION sin sustituir los avances del PR #12. El merge de PR #12,
+sus cuatro checks y el probe 8/8 se acreditan con la captura externa de Codex
+versionada en `docs/evidencia/2026-12-11-pr12-integracion-codex.json`.
+D-035 sigue propuesta, pendiente de aprobación del usuario; no se integra ninguna
+otra entrega paralela ni se reanuda la custodia pausada. Sin commit, publicación,
+merge ni deploy de H-056. Validación de esta preparación y límites en
+[registro](docs/bloques/2026-12-11-h056-integration-review.json).
+
+Validación propia de Codex en esta preparación: npm ci, suite frontend 99/99,
+lint, build, verify-sw y npm audit (0 vulnerabilidades); coherencia 11/11,
+verificador contra 1d19593 y git diff --check OK. Código frontend idéntico
+a la entrega revisada de Devin. Revisión visual y de accesibilidad pendiente
+antes de merge; D-035 y publicación pendientes de aprobación.
+
+**Autorización del usuario (2026-12-11T03:06:47-03:00):** aprobó D-035 y el commit,
+push a origin/codex/h056-session-integration y PR draft contra
+codex/migration-preflight-plan del diff propuesto. Codex registra la decisión
+aprobada y ejecuta la publicación. Se verificarán los cuatro checks y el
+probe del nuevo SHA; esos resultados se entregan como evidencia de publicación
+sin fabricar otro commit para registrar su propio CI. Merge y deploy no
+autorizados; revisión visual/accesibilidad pendiente antes de merge.

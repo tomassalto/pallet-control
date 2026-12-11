@@ -689,6 +689,15 @@ El callback registrado en `main.jsx` limpiaba la cache, pero no podía actualiza
 - El cliente ya no navega: `RequireAuth` redirige a `/login` al ver `user = null`, lo que evita navegaciones duplicadas.
 - Un `401` sin token, como el login con contraseña incorrecta, conserva el mensaje del backend y no ejecuta el cierre.
 
+**Revisión aprobada 2026-12-11 — `/auth/me` fallido y `endSession` (H-056)**
+En la implementación aprobada, el disparador «arranque con `/auth/me` fallido» queda acotado: `401`, `403`
+y cualquier otro error HTTP no previsto cierran sesión; sólo los fallos
+transitorios —`5xx` con respuesta, timeout, corte de red sin respuesta y
+`200` con identidad inválida según el contrato— conservan el token y
+muestran un estado recuperable con reintento manual. La autoridad única,
+la limpieza de cache y la protección ante respuestas de un token anterior
+no cambian. Ver D-035 (aprobada por el usuario el 2026-12-11).
+
 **Referencia normativa:** `FE-DATA`, `FE-STATE`, `FE-SESSION`, `SEC-IDENTITY`, `BE-ASYNC`, `QA-RESILIENCE`, `QA-CONTRACT`, `QA-LEVELS`
 
 ---
@@ -905,6 +914,14 @@ La revisión encontró una carrera: la purga era fire-and-forget, así que el mo
 - Las instalaciones que actualizan dejan de depender del JS de la página: `public/sw-cleanup.js` se importa vía `importScripts` de `generateSW` y borra exactamente `api-cache`/`photos-cache` en `activate`, preservando precaches y caches ajenas. `injectManifest` quedó descartado: `importScripts` alcanza y conserva el build mínimo.
 - `verify-sw.mjs` exige ahora el `importScripts` de `sw-cleanup.js` en el artefacto y el archivo con `activate` y ambos nombres.
 
+**Revisión aprobada 2026-12-11 — `/auth/me` fallido transitorio (H-056)**
+En la implementación aprobada, el disparador «`/auth/me` fallido» queda acotado:
+`401`/`403` y el resto de errores HTTP no previstos siguen cerrando sesión;
+sólo los fallos transitorios (`5xx` con respuesta, timeout, corte de red sin
+respuesta y `200` con identidad inválida) conservan token y caches (no hay
+cierre, luego no hay purga). La lista cerrada de caches, la barrera de purga
+y el resto de disparadores no cambian. Ver D-035 (aprobada por el usuario el 2026-12-11).
+
 **Referencia normativa:** `FE-PWA`, `FE-DATA`, `FE-SESSION`, `SEC-DATA`, `SEC-BROWSER`, `SEC-IDENTITY`, `DO-EDGE`, `QA-SEC`, `QA-COMPAT`, `QA-GATE`
 
 ---
@@ -1071,3 +1088,79 @@ PR ni integración. No concede acceso GitHub ni altera configuración de agentes
 explícita, con autorización sobre un resultado revisable; mantienen implementación
 separada de publicación. Consultas sin cambios no generan commits.
 **Evidencia:** docs/bloques/2026-12-09-coordinacion-git.json.
+
+---
+
+## D-035 — Sesión resiliente ante fallos transitorios de `/auth/me` (H-056)
+
+**Fecha:** 2026-12-10
+**Estado:** aprobada por el usuario el 2026-12-11 sobre el diff revisado;
+implementación preparada sobre `1d19593` y publicación autorizada. Vigente
+para esta integración; no acredita merge ni release/deploy.
+
+**Contexto**
+H-056 (relevamiento de fallos y recuperación, Recorrido 1, propuesta P3):
+`refreshMe` trataba todo fallo de `GET /auth/me` como sesión inválida y
+ejecutaba `endSession()`: un `500`, un timeout de 15 s o un corte de red
+destruían el token y obligaban a re-login aunque el token siguiera siendo
+válido en servidor, y el usuario no distinguía «sesión vencida» de «backend
+caído». D-024 definió `endSession` como única autoridad de cierre y D-030 lo
+lista entre sus disparadores («`/auth/me` fallido»); esta adaptación precisa
+ese disparador sin cambiar la autoridad ni la purga de caches.
+
+**Revisión 2026-12-10 (segunda pasada de Codex):** la primera versión aceptaba
+cualquier `user` truthy y degradaba ante cualquier error distinto de
+`401`/`403`. Se acotó la excepción a los fallos transitorios previstos
+(`5xx`, sin respuesta, `200` inválido) —el resto de errores HTTP vuelve a
+cerrar sesión— y se validó la identidad contra el contrato real del backend.
+
+**Opciones evaluadas**
+
+| Opción | A favor | En contra |
+|---|---|---|
+| Seguir cerrando sesión ante cualquier fallo | Un solo camino, sin estados nuevos | Indisponibilidad evitable ante inestabilidad del backend o de la red (cold starts de Render Free); el token válido se descarta sin evidencia de invalidación |
+| Reintento automático con backoff | Recuperación sin acción del usuario | Complejidad nueva, posibles envíos simultáneos y un estado «verificando» prolongado; P3 pedía reintento acotado |
+| Conservar token + estado degradado con reintento manual | Cambio mínimo; el token no se pierde; el usuario decide cuándo reintentar | La app queda en estado degradado hasta la acción del usuario; el token conservado no acredita sesión |
+
+**Decisión aprobada**
+- `refreshMe` clasifica el fallo de `/auth/me` con la excepción acotada a
+  los fallos transitorios previstos: sin respuesta HTTP (red, timeout,
+  abort) o `5xx` con respuesta conservan el token y publican
+  `sessionError`; un `200` con identidad inválida según el contrato hace
+  lo mismo. `401` (que el cliente API ya deriva a `endSession` vía
+  `onUnauthorized`), `403` y cualquier otro error HTTP —incluidos otros
+  `4xx` como `400`, `404` o `422`— ejecutan `endSession`, igual que antes
+  del bloque.
+- La identidad sólo se confirma con la forma real del contrato
+  (`AuthController::me` devuelve `{ user: User }`): `user` debe ser un
+  objeto con `id` numérico, `name` y `email` no vacíos. Un `200` truthy
+  con otra forma (`{}`, array, string, campos faltantes) no publica
+  usuario ni monta pantallas privadas.
+- Mientras `sessionError` está activo y no hay `user`, `RequireAuth` monta
+  `SessionUnavailable` (mensaje + «Reintentar» + enlace a `/login`) en lugar
+  de las pantallas privadas: no se publica identidad ni roles y ninguna
+  query privada se monta.
+- `retrySession` es manual y comparte una única promesa en vuelo: no hay
+  envíos simultáneos, polling ni reintentos automáticos.
+- Un `200` con `user` válido confirma la identidad, limpia `sessionError`
+  y habilita la navegación normal.
+- Las respuestas tardías se descartan comparando el token de la petición con
+  el almacenado: un logout o un re-login durante la verificación no es
+  revertido ni pisado.
+- `endSession` sigue siendo la única autoridad de cierre y ahora también
+  limpia `sessionError`; la purga de caches privadas (D-030) no cambia.
+
+**Trade-off aceptado**
+Conservar el token ante un fallo técnico se justifica por falta de evidencia
+de invalidación, pero traslada al usuario la decisión de reintentar: si el
+backend está caído, la app permanece en el estado degradado hasta pulsar
+«Reintentar» o entrar a `/login` (enlace incluido para cambiar de cuenta sin
+borrar el token a mano). Los errores HTTP no previstos —incluido `403` y
+otros `4xx`— conservan el cierre de sesión previo por alcance: su
+semántica específica no se revisó en este bloque. No hay
+persistencia offline nueva: `GAP-OFFLINE` sigue intacto y no se cachean
+datos privados adicionales.
+
+**Referencia normativa:** `FE-SESSION`, `FE-DATA`, `FE-STATE`, `FE-UI`,
+`FE-A11Y`, `SEC-IDENTITY`, `SEC-AUTHZ`, `BE-API`, `BE-ERR`, `QA-CONTRACT`,
+`QA-RESILIENCE`, `H-056`, `D-024`, `D-030`
