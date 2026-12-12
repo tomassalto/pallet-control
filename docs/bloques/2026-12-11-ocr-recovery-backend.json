@@ -1,0 +1,251 @@
+{
+ "id": "2026-12-11-ocr-recovery-backend",
+ "objetivo": "Implementar y verificar localmente el backend de recuperación OCR H-054/H-055 con el modelo nuevo deshabilitado por defecto, entregando cambios sin commit; el frontend queda como bloque dependiente.",
+ "alcance": "Backend completo del diseño aprobado: migración aditiva de cuatro columnas, estado efectivo único, trigger idempotente con dispatch post-commit, job con UUID de generación y guarda legada, servicio de escritura guardada, recuperación durable 60s/360s con presupuesto 3, control de activación cerrado por defecto, señales operativas saneadas, programa supervisord dedicado y pruebas SQLite + PostgreSQL. Documentación: D-036 (D1–D10 aprobadas, procedimiento D9), PLAN/AUDITORIA/EJECUCION y registro de bloque. Los diez archivos del bloque de integración se trasladaron byte a byte. Sin frontend, backfill, inventario histórico, saneamiento de ocr_log, dependencias nuevas, producción ni commit/push/PR/merge/deploy.",
+ "base_sha": "214eedc4cc16cedc6ce42f62e2062715264037b2",
+ "inicio": "2026-12-11T15:37:31-03:00",
+ "cierre": "2026-12-11T21:14:11-03:00",
+ "zona": "America/Argentina/Buenos_Aires",
+ "estado": "implementado",
+ "desplegado": false,
+ "archivos": [
+  "AUDITORIA.md",
+  "DECISIONES.md",
+  "EJECUCION.md",
+  "PLAN.md",
+  "docs/bloques/2026-12-10-ocr-recovery-design.json",
+  "docs/bloques/2026-12-11-ocr-recovery-backend.json",
+  "docs/bloques/2026-12-11-ocr-recovery-integration.json",
+  "docs/evidencia/2026-12-11-pr18-integracion-codex.json",
+  "docs/relevamientos/ocr-decisiones-propuestas.md",
+  "docs/relevamientos/ocr-recuperacion-propuesta.md",
+  "pallet-backend/.env.example",
+  "pallet-backend/app/Console/Commands/OcrRecoverStale.php",
+  "pallet-backend/app/Http/Controllers/Api/OrderTicketController.php",
+  "pallet-backend/app/Jobs/ProcessTicketOcr.php",
+  "pallet-backend/app/Models/OrderTicketPhoto.php",
+  "pallet-backend/app/Services/OcrRecoveryService.php",
+  "pallet-backend/app/Services/TicketOcrService.php",
+  "pallet-backend/config/ocr.php",
+  "pallet-backend/database/migrations/2026_12_11_000001_add_ocr_state_to_order_ticket_photos_table.php",
+  "pallet-backend/routes/console.php",
+  "pallet-backend/tests/Feature/Ocr/FakeTicketOcrService.php",
+  "pallet-backend/tests/Feature/Ocr/OcrRecoverySweepTest.php",
+  "pallet-backend/tests/Feature/Ocr/OcrTriggerContractTest.php",
+  "pallet-backend/tests/Feature/Ocr/ProcessTicketOcrJobTest.php",
+  "pallet-backend/tests/Feature/Routing/TicketPhotoRouteBindingContractTest.php",
+  "pallet-backend/tests/Feature/Storage/StorageCleanupLifecycleTest.php",
+  "pallet-backend/tests/Integration/Postgres/Concerns/RunsConcurrentRequests.php",
+  "pallet-backend/tests/Integration/Postgres/OcrRecoveryConcurrencyTest.php",
+  "pallet-backend/tests/Integration/Postgres/TicketPhotoRouteBindingContractTest.php",
+  "supervisord.conf",
+  "tools/ocr-state-sim/LEEME.md",
+  "tools/ocr-state-sim/sim.mjs",
+  "docs/evidencia/2026-12-11-ocr-revision-local.json"
+ ],
+ "normas": [
+  {
+   "id": "BE-ASYNC",
+   "aplicacion": "Job ShouldQueue con timeout 110 conservado, tries 2, dispatch post-commit con degradación visible y recuperación durable; sin promesa exactly-once ni tope global de gasto.",
+   "evidencia": "pallet-backend/app/Jobs/ProcessTicketOcr.php"
+  },
+  {
+   "id": "BE-TX",
+   "aplicacion": "Trigger, claim, release, exhausted y cada escritura del servicio dentro de transacciones cortas con lock del pedido FOR SHARE y de la foto FOR UPDATE; proveedores fuera de locks; UPDATE condicional re-verificado.",
+   "evidencia": "pallet-backend/app/Services/TicketOcrService.php"
+  },
+  {
+   "id": "BE-DATA",
+   "aplicacion": "Migración aditiva de cuatro columnas sin backfill; estado efectivo derivado en el modelo; processed_at informado implica completado también en legado.",
+   "evidencia": "pallet-backend/database/migrations/2026_12_11_000001_add_ocr_state_to_order_ticket_photos_table.php"
+  },
+  {
+   "id": "BE-API",
+   "aplicacion": "Contrato trigger-ocr: 200 idempotente con already_queued y estado real, 409 completado/done, 404/429 y autorización intactos, 503 recuperable con control cerrado; ocr-status expone el nuevo estado.",
+   "evidencia": "pallet-backend/app/Http/Controllers/Api/OrderTicketController.php"
+  },
+  {
+   "id": "BE-ERR",
+   "aplicacion": "Errores como códigos saneados (image_missing, provider_unavailable, provider_not_configured, recovery_exhausted, job_exhausted); nunca mensajes crudos del proveedor ni payloads.",
+   "evidencia": "pallet-backend/app/Services/TicketOcrService.php"
+  },
+  {
+   "id": "SEC-AUTHZ",
+   "aplicacion": "Pertenencia order/ticket/photo verificada antes de cualquier trabajo; autoridad del pedido re-leída bajo lock en trigger, job y barrido (D-031).",
+   "evidencia": "pallet-backend/app/Http/Controllers/Api/OrderTicketController.php"
+  },
+  {
+   "id": "SEC-ABUSE",
+   "aplicacion": "Throttle 10,1 vigente sin cambios; reintento manual sólo desde fallido/pendiente; sin nuevo límite vitalicio por foto ni tope global de gasto.",
+   "evidencia": "pallet-backend/routes/api.php"
+  },
+  {
+   "id": "SEC-LOG",
+   "aplicacion": "Logs incrementales y eventos nuevos bajo la misma guarda de generación/estado; ocr_error y señales operativas con códigos e IDs, sin secretos, rutas ni payloads; deuda histórica de ocr_log separada.",
+   "evidencia": "pallet-backend/app/Services/TicketOcrService.php"
+  },
+  {
+   "id": "DO-RELEASE",
+   "aplicacion": "Control ocr.recovery_enabled cerrado por defecto; procedimiento D9 documentado sin ejecutar; jobs ya encolados no se descartan silenciosamente.",
+   "evidencia": "DECISIONES.md"
+  },
+  {
+   "id": "DO-CONTAINER",
+   "aplicacion": "Programa supervisord ocr-cleanup con ocr:recover-stale --watch --interval=60; imagen no construida localmente (sin Docker), gate en CI.",
+   "evidencia": "supervisord.conf"
+  },
+  {
+   "id": "DO-ENV",
+   "aplicacion": "OCR_RECOVERY_ENABLED en .env.example con default false; señales con instancia/SHA/flag sin entorno completo.",
+   "evidencia": "pallet-backend/.env.example"
+  },
+  {
+   "id": "DO-OBS",
+   "aplicacion": "Señal operativa saneada al inicio del barrido: RENDER_INSTANCE_ID como render_instance_id, RENDER_GIT_COMMIT acotado a 12 chars como git_sha, flag recovery_enabled y instance con prefijo local: explícito como fallback; sin entorno completo, secretos ni payloads; no se presenta evidencia incompleta como acreditación D9.",
+   "evidencia": "pallet-backend/app/Console/Commands/OcrRecoverStale.php"
+  },
+  {
+   "id": "QA-CONTRACT",
+   "aplicacion": "OcrTriggerContractTest cubre 200/200-idempotente/409/404/429/503, payloads y estados reales; regresión del flujo legado con activación abierta.",
+   "evidencia": "pallet-backend/tests/Feature/Ocr/OcrTriggerContractTest.php"
+  },
+  {
+   "id": "QA-INVARIANT",
+   "aplicacion": "D-031 verificada: pedido done rechaza trigger y escritura; barrido excluye done y revalida bajo lock; procesados terminales intocables.",
+   "evidencia": "pallet-backend/tests/Feature/Ocr/OcrRecoverySweepTest.php"
+  },
+  {
+   "id": "QA-RESILIENCE",
+   "aplicacion": "Cobertura SQLite y PostgreSQL ejecutada; siete escenarios OCR PG, incluidas transiciones del job frente a finalizacion, cambio de generacion y pedidos done. Cinco reproducciones originales independientes pasan tras la correccion.",
+   "evidencia": "pallet-backend/tests/Integration/Postgres/OcrRecoveryConcurrencyTest.php"
+  },
+  {
+   "id": "QA-GATE",
+   "aplicacion": "Gates de entrega preservados; revision posterior de Codex: SQLite 543 passed/2 skipped, PostgreSQL 90 passed (7 OCR), cinco reproducciones passed, Pint/PHPStan/coherencia OK. Imagen y CI del futuro HEAD pendientes.",
+   "evidencia": "EJECUCION.md"
+  }
+ ],
+ "documentacion": {
+  "PLAN.md": {
+   "estado": "actualizado",
+   "motivo": "OCR pasa de propuesta sin implementar a backend local verificado sin commit; H-054/H-055 siguen abiertos; siguiente paso: revisión/publicación y bloque frontend."
+  },
+  "AUDITORIA.md": {
+   "estado": "actualizado",
+   "motivo": "H-054 y H-055 a parcial con evidencia del backend local; pendientes frontend, publicación, gate PG remoto y operación D9."
+  },
+  "EJECUCION.md": {
+   "estado": "actualizado",
+   "motivo": "Implementacion, correccion y revision posterior con 90 tests PG, suite SQLite aislada y cinco reproducciones independientes."
+  },
+  "DECISIONES.md": {
+   "estado": "actualizado",
+   "motivo": "D-036 registra D1–D8 y D10 aprobadas como diseño, D9 como requisito con procedimiento a–f sin ejecutar, e implementación aprobada como diseño."
+  }
+ },
+ "checks": [
+  {
+   "comando": "composer test (config:clear + php artisan test, SQLite :memory:)",
+   "resultado": "ok",
+   "detalle": "543 passed, 2 skipped, 3488 assertions, 0 fallos tras la corrección. Incluye los tests OCR nuevos más los de la corrección: payload serializado legado sin attemptId, transiciones del job sobre pedido done (nuevo y legado), señal D9 con identificadores ficticios y programa ocr-cleanup en supervisord.conf."
+  },
+  {
+   "comando": "vendor/bin/pint --test",
+   "resultado": "ok",
+   "detalle": "Pint --dirty aplicó fixers de estilo y --test global passed."
+  },
+  {
+   "comando": "vendor/bin/phpstan analyse (memory_limit=1G)",
+   "resultado": "ok",
+   "detalle": "Sin errores; se refactorizó la selección de candidatos del barrido a query builder para tipado estricto."
+  },
+  {
+   "comando": "composer audit",
+   "resultado": "ok",
+   "detalle": "Sin advisories."
+  },
+  {
+   "comando": "npm ci && npm run build (pallet-frontend)",
+   "resultado": "ok",
+   "detalle": "Build integrado a pallet-backend/public/app; repara ExampleTest (GET / 200)."
+  },
+  {
+   "comando": "php -l archivos tocados (servicio, job, comando, console routes, tests PG)",
+   "resultado": "ok",
+   "detalle": "Sintaxis válida; los tests PG no se ejecutan en este entorno por ausencia local de PostgreSQL/Docker."
+  },
+  {
+   "comando": "./vendor/bin/phpunit --configuration phpunit.postgres.xml --group postgres --log-junit postgres-junit.xml",
+   "resultado": "ok",
+   "detalle": "Revision posterior de Codex: 90 tests PostgreSQL, 1828 assertions, sin fallos ni skips; incluye siete escenarios OCR y contrato reparado. Cluster PostgreSQL 17 temporal en 127.0.0.1:5432, datos ficticios, detenido al finalizar. La primera revision de 87 tests con un fallo queda como antecedente; CI del futuro HEAD publicado sigue pendiente."
+  },
+  {
+   "comando": "Build de imagen Docker y verificaciones del workflow container-security",
+   "resultado": "pendiente",
+   "detalle": "Docker no está instalado localmente; supervisord.conf revisado manualmente (programa ocr-cleanup bien formado). El workflow construye la imagen y verifica usuario no-root, healthcheck, debug guard y probe Guzzle en CI.",
+   "riesgo": "Un error de sintaxis INI de supervisord sólo se detectaría en el build/arranque de la imagen.",
+   "responsable": "CI del HEAD publicado",
+   "vencimiento": "Antes de cualquier despliegue del SHA"
+  },
+  {
+   "comando": "node --test tools/tests/coherencia.test.mjs",
+   "resultado": "ok",
+   "detalle": "11/11 checks del contrato documental."
+  },
+  {
+   "comando": "node tools/verificar-coherencia.mjs --base 214eedc4cc16cedc6ce42f62e2062715264037b2",
+   "resultado": "ok",
+   "detalle": "Cobertura de archivos, enlaces/registros y aplicación normativa verificados tras la corrección; se agregó TicketPhotoRouteBindingContractTest.php (Postgres) al registro."
+  },
+  {
+   "comando": "git diff --check",
+   "resultado": "ok",
+   "detalle": "Sin errores de whitespace."
+  },
+  {
+   "comando": "Revision independiente local de Codex sobre la correccion (PHP 8.4.24)",
+   "resultado": "ok",
+   "detalle": "SQLite aislada: 543 passed, 2 skipped, 3488 assertions. Cinco reproducciones originales: 5 passed, 6 assertions. Pint --test y PHPStan --memory-limit=4G sin errores. Primera ejecucion paralela con PG produjo dos fallos de archivos Storage::fake compartidos; la repeticion secuencial completa paso."
+  }
+ ],
+ "evidencias": [
+  {
+   "tipo": "versionada",
+   "ruta": "docs/bloques/2026-12-11-ocr-recovery-integration.json",
+   "origen": "Trasladado byte a byte (SHA-256 verificado) desde docs/ocr-recovery-integration",
+   "alcance": "Registro histórico de la consolidación; no es evidencia de esta implementación."
+  },
+  {
+   "tipo": "versionada",
+   "ruta": "docs/relevamientos/ocr-recuperacion-propuesta.md",
+   "origen": "Trasladada byte a byte; diseño v1.2 aprobado como D1–D10 en D-036",
+   "alcance": "Modelo de estados, contrato y carreras de diseño; el código lo implementa con las guardas documentadas."
+  },
+  {
+   "tipo": "versionada",
+   "ruta": "docs/relevamientos/ocr-decisiones-propuestas.md",
+   "origen": "Trasladada byte a byte; D1–D8 y D10 aprobadas como diseño, D9 como requisito",
+   "alcance": "Las etiquetas D1–D10 no son IDs de DECISIONES.md; la consolidación vigente es D-036."
+  },
+  {
+   "tipo": "versionada",
+   "ruta": "tools/ocr-state-sim/sim.mjs",
+   "origen": "Trasladado byte a byte; modelo determinista 54/54 reejecutado en el bloque de integración",
+   "alcance": "Simulación de diseño, no prueba del código PHP."
+  },
+  {
+   "tipo": "externa",
+   "ruta": "docs/evidencia/2026-12-11-pr18-integracion-codex.json",
+   "sha256": "6943114ed262dc2c21620b81d84b9a57e37168bca41b5c63605832bf5d669b13",
+   "origen": "Copia verbatim del worktree de integración, verificada",
+   "alcance": "Evidencia del merge PR18 en 214eedc (cuatro checks + probe 8/8); base de este bloque, no del OCR nuevo."
+  },
+  {
+   "tipo": "versionada",
+   "ruta": "docs/evidencia/2026-12-11-ocr-revision-local.json",
+   "origen": "Revision local posterior de Codex, con hashes de JUnit externos y archivos revisados antes de consolidar documentos.",
+   "alcance": "Pruebas locales con datos ficticios y revision de las cuatro correcciones; no acredita CI remoto, imagen, frontend, D9 operativa ni produccion."
+  }
+ ],
+ "siguiente_paso": "Codex revisa el diff completo y presenta propuesta concreta de commit/push/PR para autorización del usuario. Después: bloque frontend dependiente del contrato (estados, already_queued, 503 recuperable, guarda de en curso), ejecución del gate postgres y del build de imagen en CI del HEAD publicado, y procedimiento D9 con alcance autorizado antes de cualquier activación OCR. H-054/H-055 no se declaran cerrados por este backend."
+}

@@ -352,13 +352,36 @@ class StorageCleanupLifecycleTest extends TestCase
 
         $this->assertSame(
             1,
-            preg_match('/file-cleanup.*--interval=(\d+)/s', $conf, $m),
+            preg_match('/\[program:file-cleanup\].*?--interval=(\d+)/s', $conf, $m),
             'No se encontró --interval en el programa file-cleanup de supervisord.conf',
         );
         $intervaloBarrido = (int) $m[1];
 
         $this->assertGreaterThan((new DeleteStoredFile(1))->timeout, StorageCleanupService::LEASE_SECONDS);
         $this->assertLessThan($intervaloBarrido, StorageCleanupService::LEASE_SECONDS);
+    }
+
+    public function test_programa_ocr_cleanup_supervisado_cada_60_segundos(): void
+    {
+        // H-054/H-055: el barrido durable OCR corre bajo supervisord
+        // como programa propio, una pasada cada 60 s. La sintaxis INI
+        // se verifica aquí; el arranque real de Supervisor queda
+        // acreditado por la imagen/CI (excepción declarada en el bloque).
+        $conf = file_get_contents(dirname(base_path()) . DIRECTORY_SEPARATOR . 'supervisord.conf');
+        $this->assertIsString($conf);
+
+        $this->assertSame(
+            1,
+            preg_match('/\[program:ocr-cleanup\](.*?)(?=\n\[|\z)/s', $conf, $m),
+            'No se encontró la sección [program:ocr-cleanup] en supervisord.conf',
+        );
+        $seccion = $m[1];
+
+        $this->assertStringContainsString('php artisan ocr:recover-stale --watch --interval=60', $seccion);
+        $this->assertStringContainsString('directory=/app/pallet-backend', $seccion);
+        $this->assertStringContainsString('user=www-data', $seccion);
+        $this->assertStringContainsString('autostart=true', $seccion);
+        $this->assertStringContainsString('autorestart=true', $seccion);
     }
 
     // ── Saneamiento en el camino con lease ───────────────────────────────

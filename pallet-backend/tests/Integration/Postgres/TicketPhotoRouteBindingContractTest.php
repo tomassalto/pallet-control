@@ -267,6 +267,9 @@ class TicketPhotoRouteBindingContractTest extends TestCase
         Sanctum::actingAs($user);
         [$order, $ticket, $photo] = $this->pedidoConTicket();
         Queue::fake();
+        // El modelo nuevo de estado OCR está cerrado por defecto
+        // (H-054/H-055): este test ejerce el flujo con activación abierta.
+        config(['ocr.recovery_enabled' => true]);
 
         $this->getJson("/api/v1/orders/{$order->id}/tickets/{$ticket->id}/photos/{$photo->id}/ocr-status")
             ->assertOk()

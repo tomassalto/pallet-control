@@ -18,19 +18,48 @@ class TicketOcrService
 {
     private const EAN_LENGTH = 13;
 
+    /** Resultado de writePhotoGuarded: la escritura se aplicó. */
+    public const WRITE_WRITTEN = 'written';
+
+    /** Resultado de writePhotoGuarded: pedido cerrado/inexistente o foto inexistente. */
+    public const WRITE_ORDER_FINALIZED = 'order_finalized';
+
+    /** Resultado de writePhotoGuarded: la foto ya no existe. */
+    public const WRITE_PHOTO_MISSING = 'photo_missing';
+
+    /** Resultado de writePhotoGuarded: la guarda de generación/estado rechazó la escritura. */
+    public const WRITE_GUARD_FAILED = 'guard_failed';
+
     public function __construct(
         private readonly FinalizationService $finalizationService,
     ) {}
 
     /**
      * Procesa una foto de ticket: ejecuta OCR y guarda el resultado en el modelo.
-     * Retorna true si se procesó correctamente, false si Tesseract no está disponible.
+     * Retorna true si el proveedor devolvió resultado y se persistió.
+     *
+     * $attemptId distingue los dos modos de escritura:
+     *  - null  → payload legado (job encolado por código viejo): cada
+     *    escritura exige que la fila siga virgen para el modelo nuevo
+     *    (ocr_status NULL y ocr_processed_at NULL) y conserva la
+     *    semántica previa, incluido el processed_at ante fallos.
+     *  - uuid  → modelo nuevo: toda escritura exige que el intento siga
+     *    vigente (mismo UUID, estado 'ejecutando' y processed_at NULL)
+     *    evaluado con la fila bloqueada FOR UPDATE. Éxito con cero
+     *    EANs también es 'completado'; el fallo del proveedor es
+     *    'fallido' con ocr_error saneado y processed_at NULL.
+     *
+     * Los proveedores nunca corren dentro de transacciones ni locks:
+     * las transacciones son cortas y sólo rodean las lecturas con lock
+     * y cada escritura.
+     *
      * $logCallback recibe cada línea de log en tiempo real (para mostrar en UI).
      */
-    public function processPhoto(OrderTicketPhoto $photo, ?callable $logCallback = null): bool
+    public function processPhoto(OrderTicketPhoto $photo, ?string $attemptId = null, ?callable $logCallback = null): bool
     {
         $orderId = $photo->ticket?->order_id;
         $orderFinalized = false;
+        $attemptLost = false;
 
         if ($orderId !== null && ! $this->orderIsWritable($orderId)) {
             Log::info("OCR omitido: el pedido {$orderId} está finalizado (foto {$photo->id}).");
@@ -38,18 +67,21 @@ class TicketOcrService
             return false;
         }
 
-        $log = function (string $msg) use ($photo, $logCallback, &$orderFinalized): void {
+        $log = function (string $msg) use ($photo, $logCallback, $attemptId, &$orderFinalized, &$attemptLost): void {
             $line = '[' . date('H:i:s') . '] ' . $msg;
             Log::info('OCR LOG | ' . $msg);
             // Append al ocr_log en BD para que el frontend pueda hacer
-            // polling. Lock del pedido y escritura en la misma
-            // transacción: si finalizó, no se escribe nada.
-            if ($orderFinalized) {
+            // polling. Lock del pedido, guarda de generación/estado y
+            // escritura en la misma transacción: si el pedido finalizó,
+            // el intento fue superado o la fila ya no admite la guarda,
+            // no se escribe nada (incluidos los logs incrementales).
+            if ($orderFinalized || $attemptLost) {
                 return;
             }
 
-            $written = $this->writePhotoWhileOrderOpen(
+            $result = $this->writePhotoGuarded(
                 $photo,
+                $attemptId,
                 function (OrderTicketPhoto $locked) use ($line): void {
                     $current = $locked->getRawOriginal('ocr_log') ?? '';
                     $locked->ocr_log = $current === '' ? $line : $current . "\n" . $line;
@@ -57,9 +89,16 @@ class TicketOcrService
                 },
             );
 
-            if (! $written) {
+            if ($result === self::WRITE_ORDER_FINALIZED || $result === self::WRITE_PHOTO_MISSING) {
                 $orderFinalized = true;
-                Log::info('OCR abortado a mitad de proceso: el pedido está finalizado.');
+                Log::info('OCR abortado a mitad de proceso: el pedido está finalizado o la foto ya no existe.');
+
+                return;
+            }
+
+            if ($result === self::WRITE_GUARD_FAILED) {
+                $attemptLost = true;
+                Log::info("OCR abortado: la escritura fue rechazada por la guarda vigente (foto {$photo->id}).");
 
                 return;
             }
@@ -87,11 +126,28 @@ class TicketOcrService
 
         if (! file_exists($imagePath)) {
             $log('ERROR: imagen no encontrada en disco. Abortando.');
-            if (! $orderFinalized) {
-                $this->writePhotoWhileOrderOpen(
-                    $photo,
-                    fn (OrderTicketPhoto $locked) => $locked->update(['ocr_processed_at' => now()]),
-                );
+            if (! $orderFinalized && ! $attemptLost) {
+                if ($attemptId !== null) {
+                    // Modelo nuevo: fallo terminal recuperable — 'fallido'
+                    // con error saneado y processed_at NULL (no es un
+                    // completado: la foto puede reintentarse).
+                    $this->writePhotoGuarded(
+                        $photo,
+                        $attemptId,
+                        fn (OrderTicketPhoto $locked) => $locked->update([
+                            'ocr_status' => OrderTicketPhoto::OCR_FAILED,
+                            'ocr_error' => 'image_missing',
+                        ]),
+                    );
+                } else {
+                    // Ruta legada: conserva la semántica previa (marca
+                    // processed_at), ahora bajo la guarda de fila virgen.
+                    $this->writePhotoGuarded(
+                        $photo,
+                        null,
+                        fn (OrderTicketPhoto $locked) => $locked->update(['ocr_processed_at' => now()]),
+                    );
+                }
             }
             if ($tempOcrFile && file_exists($tempOcrFile)) {
                 @unlink($tempOcrFile);
@@ -103,7 +159,7 @@ class TicketOcrService
         $log('Tamaño: ' . number_format(filesize($imagePath) / 1024, 1) . ' KB');
         $log('Proveedor OCR: ' . strtoupper((string) config('ocr.provider', 'tesseract')));
 
-        $result = $orderFinalized ? null : $this->extractEans($imagePath, $log);
+        $result = ($orderFinalized || $attemptLost) ? null : $this->extractEans($imagePath, $log);
 
         if ($result === null) {
             $log('RESULTADO: OCR devolvió null (Tesseract/PaddleOCR no disponible o falló).');
@@ -119,10 +175,21 @@ class TicketOcrService
             }
         }
 
-        // Última escritura: lock del pedido y persistencia del resultado
-        // en la misma transacción. Si finalizó durante el OCR, se descarta.
-        if ($orderFinalized) {
-            Log::info("Resultado de OCR descartado: el pedido {$orderId} está finalizado (foto {$photo->id}).");
+        // Las líneas finales se escriben antes de la transición terminal:
+        // en el modelo nuevo la guarda exige estado 'ejecutando' y un
+        // append posterior a 'completado'/'fallido' sería rechazado.
+        $succeeded = $result !== null;
+        $errorCode = $succeeded ? null : $this->ocrFailureCode();
+        $log('Guardando resultado en BD...');
+        $log($succeeded
+            ? 'Listo.'
+            : "OCR finalizó sin resultado ({$errorCode}). La foto puede reintentarse.");
+
+        // Última escritura: lock del pedido, guarda de generación/estado
+        // y persistencia del resultado en la misma transacción. Si el
+        // pedido finalizó o el intento fue superado, se descarta todo.
+        if ($orderFinalized || $attemptLost) {
+            Log::info("Resultado de OCR descartado: guarda vigente rechazada o proceso abortado (foto {$photo->id}).");
 
             if ($tempOcrFile && file_exists($tempOcrFile)) {
                 @unlink($tempOcrFile);
@@ -131,35 +198,44 @@ class TicketOcrService
             return false;
         }
 
-        $log('Guardando resultado en BD...');
-        $persisted = $this->writePhotoWhileOrderOpen(
+        $writeResult = $this->writePhotoGuarded(
             $photo,
-            function (OrderTicketPhoto $locked) use ($photo, $result): void {
-                $locked->update([
-                    'ocr_data' => $result,
-                    'ocr_processed_at' => now(),
-                    'ocr_log' => $photo->ocr_log,
-                ]);
+            $attemptId,
+            function (OrderTicketPhoto $locked) use ($photo, $result, $errorCode, $attemptId): void {
+                if ($attemptId !== null) {
+                    $locked->update([
+                        'ocr_data' => $result,
+                        'ocr_processed_at' => $result !== null ? now() : null,
+                        'ocr_status' => $result !== null
+                            ? OrderTicketPhoto::OCR_COMPLETED
+                            : OrderTicketPhoto::OCR_FAILED,
+                        'ocr_error' => $errorCode,
+                        'ocr_log' => $photo->ocr_log,
+                    ]);
+                } else {
+                    // Ruta legada: sólo campos históricos; el estado
+                    // efectivo queda 'completado' por processed_at.
+                    $locked->update([
+                        'ocr_data' => $result,
+                        'ocr_processed_at' => now(),
+                        'ocr_log' => $photo->ocr_log,
+                    ]);
+                }
             },
         );
-
-        if (! $persisted) {
-            Log::info("Resultado de OCR descartado: el pedido {$orderId} está finalizado (foto {$photo->id}).");
-
-            if ($tempOcrFile && file_exists($tempOcrFile)) {
-                @unlink($tempOcrFile);
-            }
-
-            return false;
-        }
-        $log('Listo.');
 
         // Limpiar archivo temporal si se creó para R2
         if ($tempOcrFile && file_exists($tempOcrFile)) {
             @unlink($tempOcrFile);
         }
 
-        return $result !== null;
+        if ($writeResult !== self::WRITE_WRITTEN) {
+            Log::info("Resultado de OCR descartado por guarda/estado vigente (foto {$photo->id}).");
+
+            return false;
+        }
+
+        return $succeeded;
     }
 
     /**
@@ -200,6 +276,199 @@ class TicketOcrService
 
             return true;
         });
+    }
+
+    /**
+     * Único camino de escritura del flujo OCR con guarda de generación
+     * y estado (modelo nuevo y ruta legada). En una sola transacción:
+     * bloquea el pedido FOR SHARE, bloquea la foto FOR UPDATE, evalúa
+     * la guarda con la fila ya bloqueada y recién entonces escribe.
+     *
+     * Devuelve WRITE_WRITTEN si la escritura se aplicó; otro código si
+     * la transacción no escribió nada (orden cerrado/inexistente, foto
+     * inexistente o guarda rechazada). El llamador nunca debe asumir
+     * éxito sin WRITE_WRITTEN.
+     */
+    public function writePhotoGuarded(OrderTicketPhoto $photo, ?string $attemptId, callable $write): string
+    {
+        $orderId = $photo->ticket?->order_id;
+
+        return DB::transaction(function () use ($photo, $write, $orderId, $attemptId): string {
+            if ($orderId !== null
+                && is_array($this->finalizationService->lockOrderForWrite($orderId))) {
+                return self::WRITE_ORDER_FINALIZED;
+            }
+
+            $locked = OrderTicketPhoto::query()->lockForUpdate()->find($photo->id);
+            if (! $locked) {
+                return self::WRITE_PHOTO_MISSING;
+            }
+
+            if (! $this->writeGuardPasses($locked, $attemptId)) {
+                return self::WRITE_GUARD_FAILED;
+            }
+
+            $write($locked);
+            $photo->setRawAttributes($locked->getAttributes(), true);
+
+            return self::WRITE_WRITTEN;
+        });
+    }
+
+    /**
+     * Guarda de escritura del modelo OCR. Debe evaluarse con la fila ya
+     * bloqueada FOR UPDATE dentro de la transacción del pedido.
+     *
+     * - Intento nuevo ($attemptId no nulo): mismo UUID de generación,
+     *   estado persistido 'ejecutando' y ocr_processed_at NULL.
+     * - Payload legado (null): la fila sigue virgen para el modelo nuevo
+     *   (ocr_status NULL y ocr_processed_at NULL); nunca escribe sobre
+     *   un intento vigente ni sobre un resultado terminal.
+     */
+    private function writeGuardPasses(OrderTicketPhoto $locked, ?string $attemptId): bool
+    {
+        if ($locked->getRawOriginal('ocr_processed_at') !== null) {
+            return false;
+        }
+
+        $rawStatus = $locked->getRawOriginal('ocr_status');
+        $rawAttempt = $locked->getRawOriginal('ocr_attempt_id');
+
+        if ($attemptId !== null) {
+            return $rawAttempt === $attemptId
+                && $rawStatus === OrderTicketPhoto::OCR_RUNNING;
+        }
+
+        return $rawStatus === null;
+    }
+
+    /**
+     * Autoridad del pedido + bloqueo de la fila para las transiciones
+     * del job (claim/release/agotamiento). Debe llamarse dentro de la
+     * transacción del llamador: lee la foto para ubicar el pedido,
+     * toma el pedido FOR SHARE vía FinalizationService y recién
+     * entonces bloquea la foto FOR UPDATE — el mismo orden que
+     * writePhotoGuarded. Devuelve null cuando el pedido está
+     * done/inexistente o la foto ya no existe: en ese caso ninguna
+     * escritura puede proceder (D-031), ni siquiera timestamps.
+     */
+    private function lockPhotoRowForJobTransition(int $photoId): ?OrderTicketPhoto
+    {
+        $photo = OrderTicketPhoto::query()->find($photoId);
+        if (! $photo) {
+            return null;
+        }
+
+        $orderId = $photo->ticket?->order_id;
+        if ($orderId !== null
+            && is_array($this->finalizationService->lockOrderForWrite((int) $orderId))) {
+            return null;
+        }
+
+        return OrderTicketPhoto::query()->lockForUpdate()->find($photoId);
+    }
+
+    /**
+     * Claim atómico encolado→ejecutando del intento vigente. La
+     * condición viaja en el propio UPDATE: dos workers concurrentes
+     * sobre la misma cola no pueden ejecutar el mismo intento. La
+     * autoridad del pedido se verifica bajo lock: sobre un pedido
+     * done ninguna transición escribe (D-031).
+     */
+    public function claimAttempt(int $photoId, string $attemptId): bool
+    {
+        return DB::transaction(function () use ($photoId, $attemptId): bool {
+            $locked = $this->lockPhotoRowForJobTransition($photoId);
+            if (! $locked) {
+                return false;
+            }
+
+            // Re-verificación con la fila bloqueada: UUID vigente,
+            // estado 'encolado' y sin resultado terminal.
+            if ($locked->getRawOriginal('ocr_attempt_id') !== $attemptId
+                || $locked->getRawOriginal('ocr_status') !== OrderTicketPhoto::OCR_QUEUED
+                || $locked->getRawOriginal('ocr_processed_at') !== null) {
+                return false;
+            }
+
+            return $locked->update(['ocr_status' => OrderTicketPhoto::OCR_RUNNING]);
+        });
+    }
+
+    /**
+     * Libera un intento 'ejecutando' de vuelta a 'encolado' conservando
+     * el mismo UUID (reintento de cola tras excepción). No toca
+     * generaciones posteriores, resultados terminales ni pedidos
+     * finalizados (D-031).
+     */
+    public function releaseAttemptToQueued(int $photoId, string $attemptId): bool
+    {
+        return DB::transaction(function () use ($photoId, $attemptId): bool {
+            $locked = $this->lockPhotoRowForJobTransition($photoId);
+            if (! $locked) {
+                return false;
+            }
+
+            if ($locked->getRawOriginal('ocr_attempt_id') !== $attemptId
+                || $locked->getRawOriginal('ocr_status') !== OrderTicketPhoto::OCR_RUNNING
+                || $locked->getRawOriginal('ocr_processed_at') !== null) {
+                return false;
+            }
+
+            return $locked->update(['ocr_status' => OrderTicketPhoto::OCR_QUEUED]);
+        });
+    }
+
+    /**
+     * Marca 'fallido' por agotamiento de reintentos de la cola.
+     * Modelo nuevo: sólo si el intento sigue vigente y no hay resultado
+     * terminal. Legado: sólo si la fila sigue virgen. En ambos casos la
+     * escritura exige pedido no finalizado bajo lock y condiciones
+     * re-verificadas con la fila bloqueada: una generación posterior,
+     * un completado o un pedido done jamás se pisan (D-031). ocr_error
+     * recibe un código saneado.
+     */
+    public function markAttemptExhausted(int $photoId, ?string $attemptId): void
+    {
+        DB::transaction(function () use ($photoId, $attemptId): void {
+            $locked = $this->lockPhotoRowForJobTransition($photoId);
+            if (! $locked || $locked->getRawOriginal('ocr_processed_at') !== null) {
+                return;
+            }
+
+            $rawStatus = $locked->getRawOriginal('ocr_status');
+
+            if ($attemptId !== null) {
+                if ($locked->getRawOriginal('ocr_attempt_id') !== $attemptId
+                    || ! in_array($rawStatus, [OrderTicketPhoto::OCR_QUEUED, OrderTicketPhoto::OCR_RUNNING], true)) {
+                    return;
+                }
+            } elseif ($rawStatus !== null) {
+                return;
+            }
+
+            $locked->update([
+                'ocr_status' => OrderTicketPhoto::OCR_FAILED,
+                'ocr_error' => 'job_exhausted',
+            ]);
+        });
+    }
+
+    /**
+     * Código saneado del fallo del proveedor para ocr_error: nunca
+     * mensajes crudos, rutas del servidor ni payloads.
+     */
+    private function ocrFailureCode(): string
+    {
+        $provider = strtolower((string) config('ocr.provider', 'tesseract'));
+        $endpoint = trim((string) config('ocr.azure.endpoint', ''));
+        $key = trim((string) config('ocr.azure.key', ''));
+
+        if ($provider === 'azure' && ($endpoint === '' || $key === '')) {
+            return 'provider_not_configured';
+        }
+
+        return 'provider_unavailable';
     }
 
     /**

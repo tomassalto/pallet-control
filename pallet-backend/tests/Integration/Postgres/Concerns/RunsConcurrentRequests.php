@@ -32,7 +32,7 @@ trait RunsConcurrentRequests
         }
     }
 
-    private function startServer(int $port): void
+    private function startServer(int $port, array $env = []): void
     {
         $server = new Process([
             PHP_BINARY,
@@ -41,7 +41,7 @@ trait RunsConcurrentRequests
             '--host=127.0.0.1',
             "--port={$port}",
             '--no-reload',
-        ], base_path());
+        ], base_path(), $env);
         $server->setTimeout(null);
         $server->start();
         $this->servers[] = $server;

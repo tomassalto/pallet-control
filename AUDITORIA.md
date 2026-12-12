@@ -294,12 +294,12 @@ Referencia:  `BE-VALID`
 - Pallets: `PalletController::store`, `updateStatus`, `attachOrder`.
 - Tickets y OCR: `OrderTicketController::store`. Su `storePhoto`, igual que `PalletBasePhotoController::store`, aplica a propósito las reglas estáticas de un Form Request después de la pertenencia (D-022).
 - Anotaciones: `PhotoAnnotationController::store`. Productos: `ProductController::store`, `ProductImageController::bulkUpdate`, `checkExisting`.
-- Clientes: `CustomerController::store` — extraído a `StoreCustomerRequest`; integrado y verificado localmente sobre `c6e33c4`, pendiente de publicación.
+- Clientes: `CustomerController::store` — extraído a `StoreCustomerRequest`; integrado mediante PR #18 en `214eedc`, cuatro checks y probe 8/8 del merge, sin deploy.
 - Bot legado: `BotController::uploadPhoto` (fuera de alcance).
 
 Filtros de listados leídos sin validar: `OrderController::index`, `PalletController::index`, `CustomerController::index`, `ActivityLogController::index` y `Admin\StorageController`.
 
-**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). Clientes queda verificado localmente, sin publicar; H-020 sigue parcial por el resto del inventario.
+**Estado:** 🟡 parcial: subidas de fotos en `e987c13` (Actions run `41028487256`); pendientes en `ac4f871` (Actions run `41186832405`). Clientes quedó integrado mediante PR #18 en `214eedc`; H-020 sigue parcial por el resto del inventario.
 
 #### H-021 — Login inválido devuelve 422 en vez de 401
 ```
@@ -1339,9 +1339,17 @@ visibles en la UI.
 **Impacto:** fotos de ticket —evidencia documental— quedan marcadas como
 escaneadas sin datos y sin vía de reintento; el usuario no puede distinguir
 fallo de "sin resultados".
-**Estado:** 🔲 abierto — documentado en `docs/relevamientos/manejo-fallos.md`
-(Recorrido 3, propuesta P2; requiere decisión D sobre representación del
-estado fallido).
+**Estado:** 🟡 parcial — backend implementado, corregido tras revisión
+Codex y verificado localmente sin commit en `fix/ocr-recovery-backend`
+(rama/worktree propio, base `214eedc`): modelo de cinco estados,
+migración aditiva, trigger idempotente, job con guarda de generación y
+UUID (incluidos payloads legados serializados), claim/release/failed
+con autoridad del pedido D-031, recuperación durable 60 s/360 s,
+control de activación cerrado por defecto y señal D9 con
+`RENDER_INSTANCE_ID` (D-036). Pendientes: integración frontend del
+nuevo contrato, publicación y activación operativa D9. El hallazgo
+sigue abierto: no hay despliegue ni evidencia productiva; las fotos
+históricas ambiguas no se reclasifican (D5 de la propuesta).
 
 #### H-055 — `trigger-ocr` admite disparo duplicado concurrente
 ```
@@ -1364,8 +1372,22 @@ throttle `10,1` limita la tasa pero no impide el par concurrente, y
 No se verificó si el estado persistido final puede quedar inconsistente:
 "mismo cálculo sobre la misma foto" no está probado (dos llamadas al
 proveedor pueden diferir; p.ej. respuesta transitoria distinta).
-**Estado:** 🔲 abierto — puede evaluarse dentro del bloque de H-054 (guarda
-bajo lock o marca "encolado" única) o por separado.
+**Estado:** 🟡 parcial — corregido en backend local sin commit
+(`fix/ocr-recovery-backend`, base `214eedc`, con corrección tras
+revisión Codex): la exclusión es el lock de la foto `FOR UPDATE` +
+UPDATE condicional en el trigger, el claim atómico
+`encolado→ejecutando` por UUID de generación en el job y la guarda de
+intento vigente en todas las escrituras, incluidas las transiciones
+del job bajo autoridad del pedido D-031 (D-036). Pendientes:
+publicación, gate PostgreSQL de concurrencia en CI del futuro HEAD,
+guarda de "en curso" del frontend y verificación en entorno real.
+Revisión local posterior de Codex: 90 tests PG y 1828 assertions en verde,
+incluidos los siete escenarios OCR y el contrato reparado; 543 tests
+SQLite, dos omitidos, y cinco reproducciones independientes en verde.
+La ejecución usó PostgreSQL 17 temporal con datos ficticios y no acredita
+producción ni CI remoto. Evidencia:
+[revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json).
+H-055 sigue abierto hasta completar los pendientes del bloque.
 
 #### H-056 — Un fallo transitorio de `/auth/me` destruye la sesión en el arranque
 ```
