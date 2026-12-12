@@ -1,0 +1,166 @@
+{
+  "id": "2026-12-11-ocr-recovery-integration",
+  "objetivo": "Consolidar OCR v1.2 sobre la candidata actual y presentar decisiones D1–D10 recomendadas, sin implementar ni publicar.",
+  "alcance": "Sólo documentación e importación del modelo original sin modificarlo. Propuesta y decisiones en docs/relevamientos; registro original y evidencia PR18 copiados; PLAN/AUDITORIA/EJECUCION conciliados. Sin migración, backfill, cambios backend/frontend/runtime/cola, dependencias, tests de producto ni llamadas a proveedores. Origen intacto y custodia pausada.",
+  "base_sha": "214eedc4cc16cedc6ce42f62e2062715264037b2",
+  "inicio": "2026-12-11T13:44:55-03:00",
+  "cierre": "2026-12-11T13:52:37-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "PLAN.md",
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "docs/relevamientos/ocr-recuperacion-propuesta.md",
+    "docs/relevamientos/ocr-decisiones-propuestas.md",
+    "docs/bloques/2026-12-10-ocr-recovery-design.json",
+    "docs/bloques/2026-12-11-ocr-recovery-integration.json",
+    "tools/ocr-state-sim/sim.mjs",
+    "tools/ocr-state-sim/LEEME.md",
+    "docs/evidencia/2026-12-11-pr18-integracion-codex.json"
+  ],
+  "normas": [
+    {
+      "id": "BE-ASYNC",
+      "aplicacion": "Estados, reintentos, after-commit, presupuesto e idempotencia propuestos sin asegurar exactly-once externo.",
+      "evidencia": "docs/relevamientos/ocr-decisiones-propuestas.md"
+    },
+    {
+      "id": "BE-TX",
+      "aplicacion": "Guarda de intento/terminal/pedido y carreras SQL como criterios pendientes de probar; no se acredita PostgreSQL por modelo.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "BE-DATA",
+      "aplicacion": "Migración futura separada de filas históricas, sin DDL/backfill ejecutado; no prometer locks cero.",
+      "evidencia": "docs/relevamientos/ocr-decisiones-propuestas.md"
+    },
+    {
+      "id": "DO-RELEASE",
+      "aplicacion": "Topología y salida efectiva de workers viejos como precondición; ninguna operación ni decisión de despliegue acreditada.",
+      "evidencia": "docs/relevamientos/ocr-decisiones-propuestas.md"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "54 checks del modelo original distinguidos de pruebas reales, tiempos y recovery de producto futuros.",
+      "evidencia": "tools/ocr-state-sim/LEEME.md"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "200 idempotente/409 y fallback de consumidor propuestos, sin atribuir compatibilidad a la sola adición de campos.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "SEC-LOG",
+      "aplicacion": "Campos/eventos nuevos saneados propuestos; inventario sin extractos crudos y deuda de ocr_log existente explícita.",
+      "evidencia": "docs/relevamientos/ocr-decisiones-propuestas.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Importación de evidencia externa de PR18 con hash; no reutilizar su verde como ejecución de OCR nuevo.",
+      "evidencia": "docs/evidencia/2026-12-11-pr18-integracion-codex.json"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Cierre del alcance documental; decisiones, implementación y despliegue separados.",
+      "evidencia": "EJECUCION.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Revisión semántica y diff selectivo, sin sustituir archivos de planificación completos ni alterar código.",
+      "evidencia": "PLAN.md"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "PR18 integrado, candidata214eedc, siguiente paso aprobar diseño OCR y resolver D9; H020 no se repite."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H054/H055 enlazan diseño pendiente sin cerrarlos; H020 clientes integrado, recuentos y otros hallazgos preservados."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Entrada histórica importada y continuación de consolidación sobre la base actual."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "El usuario pidió recomendaciones, no aprobó trade-offs. D1–D10 quedan en la propuesta, sin crear una D vigente."
+    }
+  },
+  "checks": [
+    {
+      "comando": "Consulta pública de fuentes PostgreSQL17 y Laravel12",
+      "resultado": "ok",
+      "detalle": "Read Committed/ALTER TABLE y jobs after-commit contrastados para matizar compatibilidad, locks y entrega. Referencias en el informe, sin acceso productivo."
+    },
+    {
+      "comando": "Diff del recorrido OCR entre 6e2c126 y 214eedc",
+      "resultado": "ok",
+      "detalle": "Sin cambios en job, servicio, controlador, modelo, autoridad finalización, rutas, queue, hook, TicketSection y supervisord."
+    },
+    {
+      "comando": "Verificar registro/modelo/LEEME originales y evidencia externa PR18 por SHA256",
+      "resultado": "ok",
+      "detalle": "Registro y modelo importados sin cambios; receipt 6943114ed262dc2c21620b81d84b9a57e37168bca41b5c63605832bf5d669b13. Origen íntegro."
+    },
+    {
+      "comando": "node tools/ocr-state-sim/sim.mjs",
+      "resultado": "ok",
+      "detalle": "54/54 checks del modelo original, T_STALE=300; no prueba SQL, pedidos done, runtime ni valores propuestos 360s/60s."
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 del contrato documental."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 214eedc4cc16cedc6ce42f62e2062715264037b2",
+      "resultado": "ok",
+      "detalle": "Cobertura de diez archivos, enlaces/registros y pin del paquete backup intacto."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace."
+    },
+    {
+      "comando": "PHPUnit/Vitest/build/PG/imagen y OCR real",
+      "resultado": "no_aplica",
+      "detalle": "Sin código de producto, esquema, dependencias o runtime modificados. No se ejecuta ni valida una implementación inexistente.",
+      "riesgo": "Diseño no acredita concurrencia real, compatibilidad ni valores operativos; D9 sigue sin verificar.",
+      "responsable": "Usuario decide; Devin implementa/gates y Codex revisa/publica sólo tras autorización de alcance",
+      "vencimiento": "Antes de declarar corregidos H054/H055 o autorizar release con OCR nuevo"
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/bloques/2026-12-10-ocr-recovery-design.json",
+      "origen": "Registro histórico de Devin conservado verbatim",
+      "alcance": "Diseño v1.2 sobre6e2c126; no ejecución backend ni autoridad de decisiones aprobadas."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "tools/ocr-state-sim/sim.mjs",
+      "origen": "Modelo original de Devin conservado byte a byte y reejecutado",
+      "alcance": "54 comprobaciones deterministas con datos ficticios, sin SQL ni proveedor."
+    },
+    {
+      "tipo": "externa",
+      "ruta": "docs/evidencia/2026-12-11-pr18-integracion-codex.json",
+      "sha256": "6943114ed262dc2c21620b81d84b9a57e37168bca41b5c63605832bf5d669b13",
+      "origen": "Codex: .worktrees/revision-merge-pr18/RESULTADO.json, copia verbatim verificada",
+      "alcance": "PR18 integrado214eedc con cuatro checks/probe8de8; evidencia de la base, no de OCR nuevo."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "docs/relevamientos/ocr-decisiones-propuestas.md",
+      "origen": "Recomendación de revisión de la propuesta existente",
+      "alcance": "D1–D10 no aprobadas; valores concretos propuestos y D9 como precondición no acreditada."
+    }
+  ],
+  "siguiente_paso": "Presentar D1–D10 y recomendar el diseño con D9 como precondición aún no acreditada. Esperar decisiones del usuario antes de registrar trade-off o encargar implementación; no commit/push/PR por instrucción expresa. Preservar custodia pausada, otras entregas y master."
+}

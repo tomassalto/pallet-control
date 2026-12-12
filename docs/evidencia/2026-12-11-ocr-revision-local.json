@@ -1,0 +1,179 @@
+{
+  "fecha": "2026-12-11T21:11:34.9488031-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "origen": "Revision local posterior de Codex sobre la correccion de Devin; datos ficticios, sin servicios de negocio.",
+  "rama": "fix/ocr-recovery-backend",
+  "base_sha": "214eedc4cc16cedc6ce42f62e2062715264037b2",
+  "resultados": {
+    "sqlite": {
+      "total": 545,
+      "passed": 543,
+      "skipped": 2,
+      "assertions": 3488
+    },
+    "postgres": {
+      "total": 90,
+      "passed": 90,
+      "assertions": 1828,
+      "ocr_scenarios": 7
+    },
+    "reproducciones_originales": {
+      "passed": 5,
+      "assertions": 6
+    },
+    "pint": "passed",
+    "phpstan": "sin errores; memory-limit=4G",
+    "coherencia": "11/11; verificador contra base y diff --check OK"
+  },
+  "incidente_de_pruebas": "Primera corrida SQLite simultánea a PG: 2 fallos de archivos Storage::fake ausentes. Se repitió secuencialmente completa: sin fallos. Las suites comparten directorios temporales.",
+  "postgres_temporal": "Cluster PostgreSQL 17 en 127.0.0.1:5432 con datos ficticios; detenido, pg_isready sin respuesta.",
+  "junit_externos": [
+    {
+      "archivo": "ocr-correction-sqlite.xml",
+      "sha256": "abb5d962293bd92413e1c991a60866835138e84f83720ec683c6b4228830e19a"
+    },
+    {
+      "archivo": "ocr-correction-postgres.xml",
+      "sha256": "d738f8cf90dbe5224ed7273bdb3623a56cd515a2a94530f47971381f2f6636cb"
+    },
+    {
+      "archivo": "ocr-correction-review-probes.xml",
+      "sha256": "f4fb7e182e80b256e41a15311cd770ff852548211a72105e23907b1ec77e1727"
+    }
+  ],
+  "archivos_antes_de_consolidar_documentacion": [
+    {
+      "ruta": "AUDITORIA.md",
+      "sha256": "d71af3250868fc6b5fe8215e23e5441ba3fb6750bd7a9adf972e7d27ef54396b"
+    },
+    {
+      "ruta": "DECISIONES.md",
+      "sha256": "e397af687d707347b9f10492658399c73bbc5cf35ccc84ff4954e37df254aff5"
+    },
+    {
+      "ruta": "docs/bloques/2026-12-10-ocr-recovery-design.json",
+      "sha256": "f478a707a6189a926f0edf6320029a537a10a5c8aff629fbf838effc9298f9d5"
+    },
+    {
+      "ruta": "docs/bloques/2026-12-11-ocr-recovery-backend.json",
+      "sha256": "89f257a7f6afb1d40b84b9b4a6950244ed85a2573bd62cee3f1eae7dcbb0404f"
+    },
+    {
+      "ruta": "docs/bloques/2026-12-11-ocr-recovery-integration.json",
+      "sha256": "6c27d86faff75aa58c6c810d1669a643f537f82187cdcfcdc5877641a6b72712"
+    },
+    {
+      "ruta": "docs/evidencia/2026-12-11-pr18-integracion-codex.json",
+      "sha256": "6943114ed262dc2c21620b81d84b9a57e37168bca41b5c63605832bf5d669b13"
+    },
+    {
+      "ruta": "docs/relevamientos/ocr-decisiones-propuestas.md",
+      "sha256": "15a961f39f7c5cd76524171f0dcae5481a8e2ceab76ac6f43dc53bc76559d0f7"
+    },
+    {
+      "ruta": "docs/relevamientos/ocr-recuperacion-propuesta.md",
+      "sha256": "4895fc886ff420e9f7b6f497874d2c5abe1954fed955838ec5b401a120d363f4"
+    },
+    {
+      "ruta": "EJECUCION.md",
+      "sha256": "06115ceba450725755ae839310f2e946d580122bb2eb2fdc74a1883cafa29cce"
+    },
+    {
+      "ruta": "pallet-backend/.env.example",
+      "sha256": "c62cab43a0a93dcda6b386138fdb4a943e116406071f3fad7cecef42710a480b"
+    },
+    {
+      "ruta": "pallet-backend/app/Console/Commands/OcrRecoverStale.php",
+      "sha256": "4306bb4dee21771d76a70f3182d797a96f8999cb7b2487fa885420f38542fbeb"
+    },
+    {
+      "ruta": "pallet-backend/app/Http/Controllers/Api/OrderTicketController.php",
+      "sha256": "5b7e429d3066db98c1b5d272a6df1fd98f18a243325aef7bd9cf007bd53ef339"
+    },
+    {
+      "ruta": "pallet-backend/app/Jobs/ProcessTicketOcr.php",
+      "sha256": "5aa72f8557834fd3270439c0c837a390a06f34cb1f7fb1aacc3666e09d19ff42"
+    },
+    {
+      "ruta": "pallet-backend/app/Models/OrderTicketPhoto.php",
+      "sha256": "07ad03fb130ab2d5e50ac08ec1b629711874ba662e9eeef1a4ddd0737d605ac2"
+    },
+    {
+      "ruta": "pallet-backend/app/Services/OcrRecoveryService.php",
+      "sha256": "5435e5cd764813658088880d4c5624717cbba4aa8dcab000a4a499e7a782acb5"
+    },
+    {
+      "ruta": "pallet-backend/app/Services/TicketOcrService.php",
+      "sha256": "362d5bd5a00a5410cc701ae91ea9380b82d71c3c5a7ca2e0a69cd626801731f8"
+    },
+    {
+      "ruta": "pallet-backend/config/ocr.php",
+      "sha256": "313eb4128074732ca1397c82c703c5462b2d56959dc143198818bdbb8928ea24"
+    },
+    {
+      "ruta": "pallet-backend/database/migrations/2026_12_11_000001_add_ocr_state_to_order_ticket_photos_table.php",
+      "sha256": "14529da4ad6accb07c484d845f1508086c437a4fcad762e9484e169559b5a4eb"
+    },
+    {
+      "ruta": "pallet-backend/routes/console.php",
+      "sha256": "5ba4ef508adc9c0b6e66cc4e1bdedf1a849850f8ccb85df11b1f946f8c5534cd"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Ocr/FakeTicketOcrService.php",
+      "sha256": "ebb47bcaf7ac16ccacf8f0f8bfdee63d0bda8789019c7d6e78178a73d4bfa626"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Ocr/OcrRecoverySweepTest.php",
+      "sha256": "a2053cb4fb3e3092bfc5c476ff99bd12849b1d3d19ba01cda8fd35f38bc5c5d6"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Ocr/OcrTriggerContractTest.php",
+      "sha256": "f27d1c3cad25e436d5ad5ea129d0ad758ed0a2f45d9cc0425e6d6281e5ce4f57"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Ocr/ProcessTicketOcrJobTest.php",
+      "sha256": "8a7c85ef2cb767aa784b48ff5fe85ffa8307f443331d01d911f8431fd187460d"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Routing/TicketPhotoRouteBindingContractTest.php",
+      "sha256": "86db5c102da9d8207feeb37e9d81ec47f37c192ba3f52c1960b3afc187f52997"
+    },
+    {
+      "ruta": "pallet-backend/tests/Feature/Storage/StorageCleanupLifecycleTest.php",
+      "sha256": "1f0df0eeeb6ccb4e16afaac3bee19c5b5943c3f1e48f2d734baa1c16541aaa57"
+    },
+    {
+      "ruta": "pallet-backend/tests/Integration/Postgres/Concerns/RunsConcurrentRequests.php",
+      "sha256": "00b62f38b57dafedd49a3c2f6ee6fd8aec9a718a69578f6f68e543d241447ed6"
+    },
+    {
+      "ruta": "pallet-backend/tests/Integration/Postgres/OcrRecoveryConcurrencyTest.php",
+      "sha256": "03f5d542a3e38489206c42b964857d9658395a0abeb844e7836e3e0905b767a7"
+    },
+    {
+      "ruta": "pallet-backend/tests/Integration/Postgres/TicketPhotoRouteBindingContractTest.php",
+      "sha256": "095e53415015e69ff0df586241f04912bdc428b354da54a1cb4c8885a1b0cf2a"
+    },
+    {
+      "ruta": "PLAN.md",
+      "sha256": "9824f240602053a26c6e6212939b8e96fa72f322d074e8c8d6e08af4ebaf5146"
+    },
+    {
+      "ruta": "supervisord.conf",
+      "sha256": "880c1a62078ef15577c7f0c7bd910f49e4036bbb541f74fb0bec919020f1998a"
+    },
+    {
+      "ruta": "tools/ocr-state-sim/LEEME.md",
+      "sha256": "351116100f7db2e3e58b1bd53c347bd1c8ddb03de37222be2ba5c75ec3760b9a"
+    },
+    {
+      "ruta": "tools/ocr-state-sim/sim.mjs",
+      "sha256": "667b893f9385a520e94cd124f095d7a3a6f26e7b1babfed7c010e41041dbe3b0"
+    }
+  ],
+  "limites": [
+    "Audit y build frontend conservan la evidencia de la entrega de Devin; no se reejecutaron en esta revision.",
+    "Docker, arranque real de Supervisor y CI del futuro HEAD pendientes.",
+    "Sin commit/push/PR/merge/deploy/activacion. H-054/H-055 abiertos; D9 operativa no ejecutada."
+  ]
+}

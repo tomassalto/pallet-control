@@ -25,6 +25,17 @@ return [
     'process_timeout' => env('OCR_PROCESS_TIMEOUT', 120),
 
     /*
+    | Control de activación del modelo nuevo de estado OCR (H-054/H-055).
+    | Cerrado por defecto: si la variable falta o vale false, trigger-ocr no
+    | crea nuevas intenciones (503 recuperable) y el barrido no recupera
+    | estados activos. Los jobs ya encolados y la consulta de estado no se
+    | ven afectados. Sólo se abre tras el procedimiento de transición
+    | documentado en docs/DECISIONES.md (retirada de instancias anteriores
+    | y evidencia correlacionada por SHA).
+    */
+    'recovery_enabled' => env('OCR_RECOVERY_ENABLED', false),
+
+    /*
     | Azure Computer Vision (Image Analysis 4.0).
     | Free tier: 5.000 requests/mes.
     */

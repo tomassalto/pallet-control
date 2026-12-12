@@ -13,8 +13,11 @@ use App\Services\FinalizationService;
 use App\Services\PhotoPersistenceService;
 use App\Services\StorageCleanupService;
 use App\Services\TicketOcrService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class OrderTicketController extends Controller
 {
@@ -138,6 +141,11 @@ class OrderTicketController extends Controller
 
         return response()->json([
             'id' => $photo->id,
+            // Estado efectivo único: processed_at informado implica
+            // 'completado' también en filas legadas (ver modelo).
+            'ocr_status' => $photo->ocr_status,
+            'ocr_attempt_id' => $photo->ocr_attempt_id,
+            'ocr_error' => $photo->ocr_error,
             'ocr_processed_at' => $photo->ocr_processed_at,
             'ocr_log' => $photo->ocr_log,
             'ocr_eans_count' => count(($photo->ocr_data['eans'] ?? [])),
@@ -359,47 +367,166 @@ class OrderTicketController extends Controller
 
     // POST /orders/{order}/tickets/{ticket}/photos/{photo}/trigger-ocr
     // El usuario confirma manualmente que quiere escanear (consume 1 request de Azure).
+    //
+    // Contrato del modelo nuevo (H-054/H-055):
+    //  - 200 + intento nuevo: transición atómica a 'encolado' con UUID
+    //    de generación y dispatch post-commit.
+    //  - 200 idempotente: intento ya en curso ('encolado'/'ejecutando'),
+    //    sin nuevo intento ni job; ocr_status refleja el estado real.
+    //  - 409: foto completada (processed_at informado, también legado)
+    //    o pedido done (autoridad del pedido, D-031).
+    //  - 503: nueva intención bloqueada por el control de activación
+    //    cerrado (ocr.recovery_enabled); respuesta recuperable que
+    //    preserva autenticación, pertenencia y conflictos.
+    //  - 404/429: pertenencia y throttle sin cambios.
     public function triggerOcr(Order $order, OrderTicket $ticket, OrderTicketPhoto $photo)
     {
         if ($ticket->order_id !== $order->id || $photo->ticket_id !== $ticket->id) {
             return response()->json(['message' => 'No encontrado'], 404);
         }
 
-        if ($photo->ocr_processed_at !== null) {
-            return response()->json(['message' => 'Esta foto ya fue escaneada anteriormente.'], 409);
-        }
-
-        $result = DB::transaction(function () use ($order, $photo) {
-            // El estado se relee bajo lock: un pedido finalizado es inmutable.
+        $result = DB::transaction(function () use ($order, $ticket, $photo) {
+            // El estado del pedido se relee bajo lock: un pedido
+            // finalizado es inmutable (D-031).
             $lockedOrder = $this->finalizationService->lockOrderForWrite($order->id);
             if (is_array($lockedOrder)) {
-                return $lockedOrder;
+                return ['kind' => 'error', 'error' => $lockedOrder['error'], 'status' => $lockedOrder['status']];
             }
 
-            // Marcar inmediatamente como "encolado" para que el frontend
-            // pueda distinguir "nunca iniciado" de "en proceso".
-            $photo->ocr_log = '[' . date('H:i:s') . '] Escaneo encolado. Iniciando en breve…';
-            $photo->saveQuietly();
+            // La foto se bloquea FOR UPDATE: dos triggers concurrentes
+            // se serializan aquí y el segundo observa el intento ya
+            // creado en lugar de duplicarlo.
+            $lockedPhoto = OrderTicketPhoto::query()->lockForUpdate()->find($photo->id);
+            if (! $lockedPhoto || $lockedPhoto->ticket_id !== $ticket->id) {
+                return ['kind' => 'error', 'error' => ['message' => 'Foto no encontrada'], 'status' => 404];
+            }
+
+            $effective = $lockedPhoto->ocr_status;
+
+            // Terminal: una foto completada jamás vuelve a escanearse.
+            if ($effective === OrderTicketPhoto::OCR_COMPLETED) {
+                return [
+                    'kind' => 'error',
+                    'error' => [
+                        'message' => 'Esta foto ya fue escaneada anteriormente.',
+                        'ocr_status' => OrderTicketPhoto::OCR_COMPLETED,
+                    ],
+                    'status' => 409,
+                ];
+            }
+
+            // Intento en curso: respuesta idempotente con el estado
+            // real; no crea trabajo nuevo.
+            if (in_array($effective, OrderTicketPhoto::OCR_IN_PROGRESS, true)) {
+                return ['kind' => 'idempotent', 'photo' => $lockedPhoto, 'ocr_status' => $effective];
+            }
+
+            // Nueva intención (pendiente/fallido): el control de
+            // activación cerrado bloquea sólo este camino. La consulta
+            // de estado, los conflictos y los jobs ya encolados no se
+            // ven afectados.
+            if (! config('ocr.recovery_enabled', false)) {
+                Log::info('OCR trigger bloqueado: modelo nuevo deshabilitado', [
+                    'photo_id' => $lockedPhoto->id,
+                    'ocr_status' => $effective,
+                ]);
+
+                return ['kind' => 'disabled', 'ocr_status' => $effective];
+            }
+
+            $attemptId = (string) Str::uuid();
+
+            // Transición atómica: la condición viaja en el UPDATE. Bajo
+            // el FOR UPDATE la fila no puede cambiar, pero si el
+            // rowCount no es 1 nunca se declara éxito para trabajo
+            // inexistente: se relee y se clasifica el estado real.
+            $updated = OrderTicketPhoto::query()
+                ->whereKey($lockedPhoto->id)
+                ->whereNull('ocr_processed_at')
+                ->where(function ($query) {
+                    $query->whereNull('ocr_status')
+                        ->orWhereIn('ocr_status', OrderTicketPhoto::OCR_RETRIGGERABLE);
+                })
+                ->update([
+                    'ocr_status' => OrderTicketPhoto::OCR_QUEUED,
+                    'ocr_attempt_id' => $attemptId,
+                    // Nueva intención manual aceptada: reinicia el
+                    // presupuesto de recuperaciones automáticas.
+                    'ocr_recovery_count' => 0,
+                    'ocr_error' => null,
+                ]);
+
+            if ($updated !== 1) {
+                $lockedPhoto->refresh();
+                $effective = $lockedPhoto->ocr_status;
+
+                if (in_array($effective, OrderTicketPhoto::OCR_IN_PROGRESS, true)) {
+                    return ['kind' => 'idempotent', 'photo' => $lockedPhoto, 'ocr_status' => $effective];
+                }
+
+                return [
+                    'kind' => 'error',
+                    'error' => [
+                        'message' => $effective === OrderTicketPhoto::OCR_COMPLETED
+                            ? 'Esta foto ya fue escaneada anteriormente.'
+                            : 'No se pudo iniciar el escaneo. Reintentá.',
+                        'ocr_status' => $effective,
+                    ],
+                    'status' => 409,
+                ];
+            }
+
+            // Append al ocr_log (antes se sobrescribía): cada intento
+            // queda trazado sin perder el historial.
+            $line = '[' . date('H:i:s') . '] Escaneo encolado. Iniciando en breve…';
+            $current = $lockedPhoto->getRawOriginal('ocr_log') ?? '';
+            $lockedPhoto->ocr_log = $current === '' ? $line : $current . "\n" . $line;
+            $lockedPhoto->saveQuietly();
 
             ActivityLogger::log(
                 action: 'order_ticket_ocr_triggered',
                 entityType: 'order_ticket_photo',
-                entityId: $photo->id,
+                entityId: $lockedPhoto->id,
                 description: "OCR disparado manualmente para foto del ticket del pedido '{$order->code}'",
+                newValues: ['photo_id' => $lockedPhoto->id, 'ocr_attempt_id' => $attemptId],
                 orderId: $order->id,
             );
 
-            return null;
+            return ['kind' => 'accepted', 'photo_id' => $lockedPhoto->id, 'attempt_id' => $attemptId];
         });
 
-        if (is_array($result)) {
-            return response()->json($result['error'], $result['status']);
-        }
+        return match ($result['kind']) {
+            'error' => response()->json($result['error'], $result['status']),
+            'idempotent' => response()->json([
+                'message' => 'OCR ya en curso',
+                'photo' => $result['photo']->fresh(),
+                'ocr_status' => $result['ocr_status'],
+                'already_queued' => true,
+            ]),
+            'disabled' => response()->json([
+                'message' => 'El escaneo OCR no está habilitado en este entorno.',
+                'ocr_status' => $result['ocr_status'],
+            ], 503),
+            'accepted' => $this->respondOcrAccepted($result['photo_id'], $result['attempt_id']),
+        };
+    }
 
-        // El job se despacha después del commit: el estado "encolado" ya es durable.
-        ProcessTicketOcr::dispatch($photo->id);
+    /**
+     * Dispatch post-commit del intento aceptado: el estado 'encolado'
+     * ya es durable y el job nunca corre dentro de la transacción.
+     *
+     * @return JsonResponse
+     */
+    private function respondOcrAccepted(int $photoId, string $attemptId)
+    {
+        ProcessTicketOcr::dispatchSafely($photoId, $attemptId);
 
-        return response()->json(['message' => 'OCR iniciado', 'photo' => $photo->fresh()]);
+        return response()->json([
+            'message' => 'OCR iniciado',
+            'photo' => OrderTicketPhoto::query()->find($photoId),
+            'ocr_status' => OrderTicketPhoto::OCR_QUEUED,
+            'already_queued' => false,
+        ]);
     }
 
     // DELETE /orders/{order}/tickets/{ticket}/photos/{photo}

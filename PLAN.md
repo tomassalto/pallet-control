@@ -4,8 +4,8 @@
 AUDITORIA/EJECUCION; decisiones: DECISIONES. El historial no es una orden de ejecución.
 
 <!-- ESTADO-ACTUAL:INICIO -->
-**Actualización:** 2026-12-11 · candidata remota `c6e33c4` (PR #17 integrado);
-preparación de publicación de la rebanada H-020 de clientes (D-034).
+**Actualización:** 2026-12-11 · candidata remota `214eedc` (PR #18 integrado);
+consolidación documental OCR v1.2 y decisiones propuestas, sin implementar/publicar.
 **Base histórica de los bloques siguientes:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e`
 (merge del PR #11: probe de transporte `3d37450` sobre la candidata
 `597be49`) contiene el parche de Carbon (`4a43573`), el saneamiento de
@@ -48,7 +48,7 @@ Guzzle 7.17.4. El probe quedó publicado e integrado mediante PR #11
 (6e2c126); el árbol con CommonMark quedó verificado por su propio CI remoto
 y el probe dentro de la imagen en `1d19593`. No hubo deploy.
 PR #7 está integrado en la candidata, cuya ref remota se confirmó en
-c6e33c4 el 2026-12-11. Esa rama alimenta el PR #16 (reemplazo de #3 tras renombrado); sigue draft.
+214eedc el 2026-12-11. Esa rama alimenta el PR #16 (reemplazo de #3 tras renombrado); sigue draft.
 La preservación
 histórica quedó documentada en
 [2026-12-07-evidencia-consolidada](docs/evidencia/2026-12-07-evidencia-consolidada.json).
@@ -174,21 +174,43 @@ en 0. H-020 sigue parcial; H-060 (nombre duplicado → 500) queda abierto y
 H-049 sin cambios. La evidencia anterior de audit fallido es histórica:
 CommonMark ya está parcheado en esta base, sin cambios nuevos de dependencias.
 Ver [registro](docs/bloques/2026-12-11-h020-customer-integration.json).
+H-020 clientes quedó publicado en `409ba19` y mergeado mediante PR #18 en
+`214eedc4cc16cedc6ce42f62e2062715264037b2`: cuatro checks verdes y probe 8/8
+del merge, sin deploy. Ver [captura externa](docs/evidencia/2026-12-11-pr18-integracion-codex.json).
+**OCR H-054/H-055:** propuesta v1.2 consolidada en
+`docs/ocr-recovery-integration`; D1–D8 y D10 aprobadas como diseño y D9
+como requisito de transición (D-036). Backend implementado, corregido
+tras revisión Codex y verificado localmente sin commit en
+`fix/ocr-recovery-backend` (worktree propio, base `214eedc`): cinco
+estados, migración aditiva, trigger idempotente, payloads legados
+serializados compatibles, autoridad D-031 en todas las transiciones
+del job, recuperación durable 60 s/360 s, activación cerrada por
+defecto y señal D9 con `RENDER_INSTANCE_ID`. Revisión posterior de Codex:
+90 tests PostgreSQL (7 OCR), 543 tests SQLite y cinco reproducciones
+independientes en verde; dos tests SQLite omitidos. Evidencia:
+[revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json).
+Sin push, PR ni deploy; el frontend es un bloque dependiente y H-054/H-055
+siguen abiertos hasta integración, publicación y operación D9. La
+custodia permanece pausada.
 **Nombres de ramas:** preferencia del usuario aplicada: 21 locales y 13
 remotas renombradas sin modificar commits ni trabajo pendiente. PR #1–#3
 cerrados por GitHub al renombrar sus heads, con autorización expresa;
 reemplazos #14–#16 en borrador y mismos commits. #14/#15 fallan composer
-audit con dependencias antiguas; #16 alcanza la candidata `c6e33c4`, cuyos cuatro checks y probe están verificados. Su corrección
+audit con dependencias antiguas; #16 alcanza la candidata `214eedc`, cuyos cuatro checks y probe están verificados. Su corrección
 por propagación requiere autorización independiente. Ruleset trasladado a
 `release/migration-preflight-plan`, conservando todas las reglas.
-**Siguiente paso:** presentar para aprobación el commit/push/PR draft de
-la integración H-020 en `refactor/h020-customer-integration`, contra
-`release/migration-preflight-plan`. Tras publicación autorizada, verificar
-los cuatro checks y probe del nuevo SHA. Merge requiere permiso independiente.
+**Siguiente paso:** revisión local del backend OCR completada; presentar
+la propuesta concreta de commit/push/PR draft y publicarla sólo con
+autorización del usuario; luego el bloque frontend
+dependiente del nuevo contrato y, antes de cualquier activación, el
+procedimiento D9 con alcance autorizado. Consolidación sin commit ni
+publicación por instrucción del usuario; no repetir H-020 clientes, ya
+integrado. No hay autorización de despliegue.
 Custodia KeePassXC pausada: bóveda y recuperación no acreditadas; sin
 medio externo ni ubicación alternativa elegida. Backup/restauración
-productivos pendientes. H-020 queda preparado para publicación; las otras
-tres entregas (propuesta H-049, propuesta OCR y relevamiento H-038) siguen sin publicar; las propuestas
+productivos pendientes. H-020 clientes ya integrado; propuesta OCR consolidada
+localmente sin publicar. Propuesta H-049 y relevamiento H-038 siguen sin
+publicar; las propuestas
 no son decisiones aprobadas ni implementaciones.
 RPO/RTO, retención, ventana y release final siguen por definir.
 **Abiertos:** H-029 tiene evidencia favorable y env productiva declarada, sin cerrar
@@ -230,9 +252,11 @@ Fase 6 — Presentación          🔲
 
 ## 🔥 PRIORIDAD INMEDIATA
 
-1. Revisar y autorizar la publicación de la integración H-020 de clientes
-   ya entregada. El runbook y la política de nombres están integrados vía
-   PR #17; preservar las otras entregas y no repetir bloques terminados.
+1. Publicar el backend OCR H-054/H-055 tras revisión del diff
+   (`fix/ocr-recovery-backend`, control cerrado por defecto) y encarar el
+   bloque frontend dependiente. Verificar topología y plan de transición
+   D9 con alcance autorizado antes de cualquier activación. H-020
+   clientes y runbook ya integrados; no repetirlos.
 2. Completar preparación recuperable y decisiones de ventana del
    [runbook](RUNBOOK-MIGRACION-PRODUCCION.md); no ejecutar migración por un LIMPIO anterior.
 3. Conservar controles de escritores, respaldo, preflight final, migración,
@@ -307,8 +331,8 @@ Dentro de cada categoría, por severidad (`AUDITORIA.md` §3). El detalle de "qu
 |---|---|---|---|---|
 | H-039 | Red de caracterización incorporada — ✅ cerrado en candidato (AUDITORIA) | 🔴 alto | Alto | 🟡 parcial (scaffolding sí, tests de negocio no) |
 | H-018 | Sin handler global de excepciones — ✅ resuelto | 🟡 medio | Medio | ❌ no |
-| H-031 | CI y cuatro checks vigentes acreditados en la candidata `c6e33c4`; protección efectiva limitada a `release/migration-preflight-plan` | 🟢 bajo | Alto | ✅ sí |
-| H-020 | Controladores validan inline — 🟡 parcial: fotos (D-022), pendientes, solicitudes de faltantes y `attachPallet` migrados; clientes verificado localmente, publicación pendiente; resto del inventario en `AUDITORIA.md` | 🔴 alto (por familias) | Bajo | 🟡 parcial |
+| H-031 | CI y cuatro checks vigentes acreditados en la candidata `214eedc`; protección efectiva limitada a `release/migration-preflight-plan` | 🟢 bajo | Alto | ✅ sí |
+| H-020 | Controladores validan inline — 🟡 parcial: fotos (D-022), pendientes, solicitudes de faltantes y `attachPallet` migrados; clientes integrado vía PR #18; resto del inventario en `AUDITORIA.md` | 🔴 alto (por familias) | Bajo | 🟡 parcial |
 | H-049 | Mensajes de validación devueltos como claves sin traducir (`validation.required`) | 🟢 bajo | Bajo | ❌ no (requiere decisión de texto) |
 | H-050 | Id no tipado en regla `exists` o route binding sobre `bigint` produce `500` en PostgreSQL — ✅ resuelto: `exists` y los bindings `{pendingItem}`/`{user}`/`{missingItemRequest}`/`{order}`/`{pallet}`/`{ticket}`/`{photo}` de tickets/`{base}` de PalletBaseController/`{customer}`/`{item}` corregidos con el trait `RejectsInvalidIntegerRouteBindings` (`D-033`, 56 rutas con binding implícito), las 5 resoluciones manuales `{base}`/`{photo}` de fotos y anotaciones con la API pública del mismo trait y el `{id}` escalar de admin storage con `normalizeRouteId` dentro de la acción. Matriz y plan por familias en `AUDITORIA.md`; la uniformación `bail`/`exists` restante sigue bajo H-020 | 🟡 medio | Medio | ✅ sí |
 | H-052 | Rutas de verificación de email (`/auth/verify/{id}`, `/auth/email/resend`) apuntaban a métodos inexistentes → `500` — ✅ resuelto: rutas, mailable, plantilla, `MustVerifyEmail` y ramas frontend retirados (la verificación ya se había eliminado en `b1b9c17`); el alta conserva su comportamiento efectivo (`email_verified_at` NULL); ambas rutas → `404` | 🟢 bajo | Bajo | ✅ sí |
@@ -485,7 +509,7 @@ Decisiones que necesitan entrada en DECISIONES.md antes de ejecutarse:
 ✅ Code público de pedido: token opaco + límites por IP/recurso      → D-006, H-001, `SEC-ABUSE`
 
 Más adelante (Fase 3+):
-🟡 Migración de controladores a Form Request (fotos, pendientes, faltantes y attachPallet hechos; clientes verificado localmente) → H-020
+🟡 Migración de controladores a Form Request (fotos, pendientes, faltantes y attachPallet hechos; clientes integrado vía PR #18) → H-020
 ✅ Códigos HTTP: pasada de consistencia (422→409/403/401 según caso) → H-021,022,023,027 (D-025)
 ✅ PendingItemController::index con paginación y evidencia             → H-040, D-012
 □ Infraestructura futura                                                → `DO-INFRA`, `DO-EDGE`, `DO-RELEASE`
@@ -525,7 +549,7 @@ No habilitan implementación hasta completar `BIBLIAS-GOBERNANZA.md §8`:
 
 | Tooling | Reemplaza arreglo manual de | Estado |
 |---|---|---|
-| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ Cuatro checks vigentes acreditados en `c6e33c4`, incluido `project-consistency`; no equivale a protección de `master` |
+| **GitHub Actions** (lint+static+test+audit en cada push) | Revisión manual de "¿esto rompe algo?" en cada PR — atrapa regresiones automáticamente | ✅ Cuatro checks vigentes acreditados en `214eedc`, incluido `project-consistency`; no equivale a protección de `master` |
 | **Larastan/PHPStan nivel 5 + baseline** | Errores de tipos y nulls sin bloquear por deuda legacy | ✅ implementado (H-041) |
 | **Pint** | Estilo de código | ✅ ejecutado por CI en modo `--test` |
 | **`composer audit` en CI** | Revisión manual de dependencias PHP vulnerables | ✅ composer audit + npm audit frontend activos; bot legado fuera de gates |

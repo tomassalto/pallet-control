@@ -2,7 +2,7 @@
 
 **Última actualización:** 2026-12-11
 **Entrada obligatoria:** `ROUTER.md`
-**Último bloque:** [integración H-020 de clientes](docs/bloques/2026-12-11-h020-customer-integration.json).
+**Último bloque:** [backend OCR recovery H-054/H-055](docs/bloques/2026-12-11-ocr-recovery-backend.json).
 Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -2044,3 +2044,269 @@ en PostgreSQL. Coherencia 11/11, verificador contra c6e33c4 y diff --check.
 Sin commit/push/PR ni merge/deploy; se presenta propuesta concreta al usuario
 según D-034. Custodia pausada y paquete de backup intacto. Ver
 [registro](docs/bloques/2026-12-11-h020-customer-integration.json).
+
+
+## 2026-12-10 — Propuesta de diseño OCR recovery (H-054/H-055) (D-034)
+
+**Pedido:** bloque `ocr-recovery-design` para dejar una propuesta técnica
+implementable para H-054/H-055 —diseño y evidencia local, sin implementar
+cambios de esquema ni comportamiento productivo— sobre la base exacta
+`6e2c126`, con rama/worktree nuevos autorizados, entrega sin commit.
+**Base/rama:** `6e2c126b973d2fcc84efb5edbbddc7929bf9b80e` (merge del
+PR #11); rama local
+`codex/ocr-recovery-design` en el worktree
+`C:\Users\tomis\.codex\worktrees\ocr-recovery-design\pallet-control`,
+creado con `git worktree add -b` sin reset/rebase/force; worktrees y ramas
+preexistentes preservados.
+**Ruta:** SEC-FILE, BE-ASYNC, BE-TX, BE-DATA, DO-RELEASE, QA-RESILIENCE,
+FE-DATA, FE-MUTATION, BE-API, BE-ERR, QA-CONTRACT, SEC-AUTHZ, DO-INFRA,
+FE-RESPONSIVE, SEC-SECRET, QA-DATA, QA-LEVELS, QA-STATIC, DO-CI, QA-GATE;
+D-017/D-018/D-019/D-024/D-025/D-026/D-027/D-030/D-031/D-034; DOMINIO,
+PRODUCTO, H-054/H-055 y P2 de `docs/relevamientos/manejo-fallos.md`.
+**Cambios:** nuevo
+[docs/relevamientos/ocr-recuperacion-propuesta.md](docs/relevamientos/ocr-recuperacion-propuesta.md)
+con las diez secciones pedidas: mapa del recorrido real
+(trigger-ocr/dispatch/job/proveedor/persistencia/ocr-status/UI-polling con
+referencias archivo:método), comparación de cuatro representaciones con
+recomendación única (`ocr_status` + `ocr_attempt_id` + `ocr_error`),
+máquina de estados y tabla de transiciones, contrato HTTP propuesto
+(consulta, disparo idempotente, duplicado y reintento), resolución de
+H-055 bajo PostgreSQL (UPDATE condicional como punto de exclusión,
+dispatch `afterCommit`, encolado fallido → `encolado` durable para
+barrido), jobs duplicados/atrasados/reintentos/proceso muerto con guarda
+de intento vigente, separación explícita migración aditiva vs. filas
+históricas ambiguas (sin backfill ni inferencia de "falló"),
+compatibilidad de despliegue/workers antiguos/rollback, matriz de
+pruebas backend/PostgreSQL/frontend con archivos que cambiarían, y
+decisiones pendientes (D1–D10), riesgos residuales y alcance recomendado
+del siguiente bloque. Experimento versionado `tools/ocr-state-sim/`
+(`sim.mjs` + `LEEME.md`, sin dependencias ni servicios), rehecho como
+modelo determinista por pasos claim/proveedor/escritura. **Revisión v1.1
+(Codex):** elegibilidad del `UPDATE` unificada con el estado efectivo
+(`processed_at`⇒`completado`, regresión histórica `200`+job→`409`),
+recuperación de `ejecutando` stale especificada (`attempt_id` nuevo por
+generación + `ocr_recovery_count`/`MAX_RECOVERIES` durable), compatibilidad
+legado rehecha con guarda `ocr_status IS NULL` y ventana mixta sin
+supuestos de despliegue, simulador con intercalaciones y 47 checks.
+**Revisión v1.2 (Codex):** `processed_at` informado es terminal de sólo
+lectura para todo el modelo nuevo — claim, escritura terminal, release,
+`failed()` y barrido exigen `processed_at IS NULL`; se cerró la
+contradicción que permitía a un `fallido` nuevo borrar un `processed_at`
+escrito por worker viejo (regresión S18, 54 checks). Tracking mínimo:
+PLAN enlaza la propuesta y aclara que P2 espera
+decisión; AUDITORIA mantiene H-054/H-055 abiertos con enlace; este
+registro en `docs/bloques/`.
+**Evidencia ejecutada:** lectura completa del recorrido OCR
+(`OrderTicketController::triggerOcr`/`photoOcrStatus`, `ProcessTicketOcr`,
+`TicketOcrService::processPhoto`/`writePhotoWhileOrderOpen`/`extractEans`,
+`routes/api.php`, `config/queue.php`, `supervisord.conf`, modelo y
+migraciones de `order_ticket_photos`, `PublicOrderController`,
+`usePhotoOcr.js`, `TicketSection.jsx`, tests existentes y
+`RunsConcurrentRequests`/`phpunit.postgres.xml`/CI `postgres-concurrency`);
+simulación Node aislada y versionada del modelo de estados propuesto en
+`tools/ocr-state-sim/` —54/54 checks OK, exit 0, modelo determinista por
+pasos— (doble trigger→un attempt, duplicado mismo intento→una llamada
+al proveedor, histórico completado/ambiguo→409, job legado sólo en fila
+virgen, fallido→attempt nuevo, zombie/`queue:retry` viejo→no-op,
+excepción→reintento mismo attempt, encolado stale→mismo attempt,
+ejecutando stale con ejecutor vivo→attempt nuevo con escritura vieja
+descartada, presupuesto→`recovery_exhausted`, `processed_at` viejo antes
+del claim→claim rechazado, `processed_at` viejo después del claim→todas
+las escrituras nuevas descartadas y completado efectivo permanente);
+`node tools/contexto-proyecto.mjs`
+(+`--ids`), `node --test tools/tests/coherencia.test.mjs`,
+`node tools/verificar-coherencia.mjs --base 6e2c126…` y `git diff --check`
+al cierre. Gates de componentes no aplicables por alcance (diff
+exclusivamente documental, sin cambios backend/frontend); PHPUnit no
+ejecutado — PHP no instalado en el entorno, evidencia backend por
+lectura declarada.
+**Límites declarados:** la propuesta no está aprobada ni registrada como
+decisión vigente; ninguna de las opciones D1–D10 está adoptada; no se
+ejecutaron migraciones, backfills, borrados ni llamadas OCR reales; no
+se tocaron dependencias, otros hallazgos, `tools/backup-produccion` ni el
+contrato publicado de OCR. La simulación valida la lógica de diseño, no
+el código PHP futuro.
+**Estado:** implementado (documentación) y verificado localmente; H-054 y
+H-055 permanecen abiertos. Sin commit, push, PR, merge ni deploy.
+Ver [registro](docs/bloques/2026-12-10-ocr-recovery-design.json).
+**Pendientes:** Codex revisa el diff v1.1 y presenta propuesta de
+commit/push/PR; el usuario decide D1–D10 (representación, contrato
+idempotente vs 409, re-disparo de "sin EANs", barrido de stale con
+regeneración de attempt y `MAX_RECOVERIES`, filas históricas, borde
+pedido `done`, saneamiento de `ocr_log`, límite de reintentos manuales,
+topología/procedimiento de despliegue mixto, guarda legada obligatoria) y
+aprueba el alcance del bloque de implementación recomendado
+(`ocr-recovery-impl`).
+
+## 2026-12-11 — Consolidación OCR v1.2 sobre PR #18
+
+Pedido: consolidar la propuesta existente y presentar decisiones concretas
+sin implementar ni publicar. Base `214eedc4cc16cedc6ce42f62e2062715264037b2`,
+rama local `docs/ocr-recovery-integration`; origen `docs/ocr-recovery-design`
+sobre `6e2c126` preservado byte a byte, incluidos sus cambios pendientes.
+
+Se importa el registro histórico sin reinterpretarlo y se mantiene el
+simulador/LEEME original. Propuesta v1.2 consolidada con notas de precisión:
+cinco estados, UUID sin contador alternativo, campos aditivos con cambio
+semántico, guardas distintas de trigger/barrido, presupuesto que no se
+reinicia al rotar UUID, fallback UI por processed_at y límites de rollback.
+El modelo usa 300 s; la recomendación operativa propone 360 s/60 s y tres
+recuperaciones, sin afirmar que esos valores fueron ensayados en runtime.
+Se señalan carreras/guardas SQL y escrituras de logs que requieren pruebas
+reales. No se promete exactly-once ni costo agregado acotado.
+
+[D1–D10 propuestas](docs/relevamientos/ocr-decisiones-propuestas.md) no aprobadas; D9 requiere
+verificar topología antes de implementar según el diseño. No se inspecciona
+Render ni se detienen workers. DECISIONES no cambia: ninguna recomendación
+se adopta como vigente. H-054/H-055 siguen abiertos. H-020 clientes ya
+integrado vía PR #18; PLAN/AUDITORIA conciliados sin sustituirlos por las
+versiones antiguas del worktree de origen. H-049/H-060/H-062 preservados.
+
+Evidencia de PR #18 copiada verbatim, SHA256 6943114e…9b13: cuatro checks
+y probe 8/8 de 214eedc, no del diseño OCR. Recorrido OCR sin cambios entre
+bases verificado por diff. Modelo determinista 54/54, coherencia 11/11,
+verificador contra 214eedc y diff --check; no se ejecutan tests de producto
+ni migraciones por alcance documental. Sin commit/push/PR/merge/deploy.
+Custodia pausada y paquete tools/backup-produccion intacto. Ver
+[registro](docs/bloques/2026-12-11-ocr-recovery-integration.json).
+
+## 2026-12-11 — Backend OCR recovery H-054/H-055 con activación cerrada (D-034)
+
+**Pedido:** implementar y verificar localmente el backend de recuperación
+OCR H-054/H-055 con el modelo nuevo deshabilitado por defecto, en rama
+`fix/ocr-recovery-backend` sobre la base exacta `214eedc`, entregando
+cambios sin commit; el frontend queda como bloque dependiente.
+**Base/rama:** `214eedc4cc16cedc6ce42f62e2062715264037b2`
+(`origin/release/migration-preflight-plan`, reverificada); rama local
+`fix/ocr-recovery-backend` en el worktree
+`C:\Users\tomis\.codex\worktrees\ocr-recovery-backend\pallet-control`,
+creado con `git worktree add -b`; los diez archivos documentales del
+worktree `docs/ocr-recovery-integration` se trasladaron byte a byte
+(SHA-256 verificado) y el diff contra la base coincide.
+**Ruta:** BE-ASYNC, BE-TX, BE-DATA, BE-API, BE-ERR, SEC-AUTHZ,
+SEC-SECRET, SEC-ABUSE, SEC-LOG, DO-RELEASE, DO-CONTAINER, DO-ENV,
+DO-OBS, QA-CONTRACT, QA-INVARIANT, QA-RESILIENCE, QA-GATE; D-019,
+D-020, D-025, D-031, D-034; DOMINIO, PRODUCTO, H-054/H-055, P2 de
+`docs/relevamientos/manejo-fallos.md` y RUNBOOK (partes pertinentes).
+**Cambios:** migración aditiva de cuatro columnas
+(`ocr_status`, `ocr_attempt_id`, `ocr_error`, `ocr_recovery_count`) y
+estado efectivo único en `OrderTicketPhoto` (`processed_at` informado ⇒
+`completado`, también en legado); `TicketOcrService` refactorizado con
+`writePhotoGuarded` (lock pedido FOR SHARE + foto FOR UPDATE + guarda de
+generación/estado), `claimAttempt`, `releaseAttemptToQueued`,
+`markAttemptExhausted` y `ocrFailureCode` saneado; `ProcessTicketOcr`
+con `attemptId` opcional (payload legado sólo escribe sobre fila
+virgen), timeout 110 conservado, `dispatchSafely` post-commit;
+`triggerOcr` transaccional con 200 idempotente/409/503-recuperable y
+`photoOcrStatus` con el nuevo contrato; `OcrRecoveryService` + comando
+`ocr:recover-stale` (60 s/360 s/3 recuperaciones, advisory lock PG,
+UPDATE condicional por candidato) supervisado como programa
+`ocr-cleanup` en `supervisord.conf`; control `ocr.recovery_enabled`
+cerrado por defecto en `config/ocr.php` y `.env.example`; comandos de
+prueba `test:ocr-claim`/`test:ocr-sweep` sólo en `APP_ENV=testing`;
+`RunsConcurrentRequests::startServer` admite variables de entorno.
+**Decisiones:** D-036 registra la aprobación de D1–D8 y D10 como diseño
+y D9 como requisito de transición, incluido el procedimiento futuro
+(a–f) sin ejecutar; H-054/H-055 quedan parciales (backend local sin
+commit; pendientes frontend, publicación y operación).
+**Evidencia ejecutada:** `composer test` 539 passed/2 skipped (3449
+assertions) en SQLite `:memory:`; 31 tests nuevos OCR (contrato trigger,
+job, barrido) + `OcrRecoveryConcurrencyTest` (PostgreSQL, 4 escenarios)
+listo para el gate remoto; Pint `--test` passed; PHPStan/Larastan sin
+errores; `composer audit` sin advisories; build frontend integrado
+(`npm ci` + `npm run build` → `public/app`, que además repara
+`ExampleTest`); `php -l` del test PG. Regresiones corregidas en el
+camino: timeout del job restaurado a 110 (contrato StorageCleanup),
+regex del test de supervisord anclado a `[program:file-cleanup]` y
+activación abierta sólo en el test de flujo legado.
+**Límites declarados:** el grupo `postgres` de PHPUnit no es ejecutable
+en este entorno (sin PostgreSQL local ni Docker): queda pendiente para
+el CI del HEAD publicado, igual que el build de imagen del workflow
+(`container-security`). No se ejecutaron migraciones sobre bases reales,
+llamadas OCR reales ni transiciones D9. No hay exactly-once ni tope
+global de gasto. `ocr_log` histórico conserva su deuda de saneamiento
+(bloque separado).
+**Estado:** implementado y verificado localmente; sin commit, push, PR,
+merge ni deploy. Ver [registro](docs/bloques/2026-12-11-ocr-recovery-backend.json).
+**Pendientes:** revisión del diff por Codex y propuesta de publicación;
+bloque frontend dependiente del contrato; ejecución del gate
+`phpunit.postgres.xml --group postgres` y del build de imagen en CI;
+procedimiento D9 antes de cualquier activación.
+
+## 2026-12-11 — Corrección del backend OCR tras revisión Codex (D-034)
+
+**Pedido:** corregir la entrega `ocr-recovery-backend` en su rama y
+worktree actuales, conservando los cambios pendientes y sin commit.
+Alcance exclusivo: compatibilidad de payloads legados serializados,
+autoridad D-031 en claim/release/agotamiento, contrato PostgreSQL del
+flujo 200 y señal operativa D9 con `RENDER_INSTANCE_ID`.
+**Identidad reverificada:** rama `fix/ocr-recovery-backend`, HEAD
+`214eedc4cc16cedc6ce42f62e2062715264037b2`, sin drift; no se creó otra
+rama ni se incorporó trabajo ajeno.
+**Cambios de la corrección:**
+- `ProcessTicketOcr`: `__wakeup` inicializa `attemptId`
+  a `null` en payloads serializados sin la propiedad; `handle()` y
+  `failed()` recorren sin error de propiedad no inicializada y la
+  guarda legada de fila virgen se mantiene, incluidos logs
+  incrementales.
+- `TicketOcrService`: `claimAttempt`, `releaseAttemptToQueued` y
+  `markAttemptExhausted` ahora resuelven el pedido y ejecutan
+  `lockOrderForWrite` (FOR SHARE en PG) antes de `lockPhotoRowForJobTransition`
+  (FOR UPDATE), revalidando estado del pedido, UUID vigente y guarda
+  terminal antes de cada escritura; ningún campo ni timestamp de la
+  foto cambia sobre pedido `done`. La escritura del resultado
+  (`writePhotoGuarded`) conserva la misma autoridad.
+- `tests/Integration/Postgres/TicketPhotoRouteBindingContractTest`:
+  `ids_validos_conservan_el_flujo_normal` habilita
+  `ocr.recovery_enabled` explícitamente para acreditar el flujo 200;
+  el default cerrado y las pruebas de 503 no se tocaron.
+- Señal operativa D9 (`OcrRecoverStale`): `render_instance_id` desde
+  `RENDER_INSTANCE_ID`, `git_sha` acotado desde `RENDER_GIT_COMMIT`,
+  flag `recovery_enabled` y `instance` con prefijo `local:` explícito
+  cuando no hay ID de Render; sin API de Render, credenciales ni
+  activación automática.
+- Comandos de testing `test:ocr-release`/`test:ocr-fail` en
+  `routes/console.php` (sólo `APP_ENV=testing`) para ejercitar las
+  transiciones del job en PG.
+**Pruebas nuevas:** payload serializado sin `attemptId` sin ejecutar
+el constructor (`handle`, `failed`, fila virgen y fila reclamada);
+transiciones del job sobre pedido `done` sin escrituras (modelo nuevo
+y legado); señal D9 con identificadores ficticios y fallback local;
+programa `ocr-cleanup` en `supervisord.conf`; y en PG tres escenarios
+nuevos: claim del job vs finalización bajo gate de lock, rotación de
+generación por barrido con rechazo de transiciones viejas y del
+intento vigente, y transiciones sobre pedido `done` (7 escenarios OCR
+en total en `OcrRecoveryConcurrencyTest`).
+**Evidencia ejecutada (corrección):** `composer test` 543 passed,
+2 skipped, 3488 assertions en SQLite `:memory:`; Pint `--test` passed
+(tras fix `concat_space` en el test del job); PHPStan/Larastan sin
+errores (`--memory-limit=4G`); `composer audit` sin advisories;
+`npm run build` integrado OK; `php -l` de los archivos tocados;
+`node --test tools/tests/coherencia.test.mjs` 11/11;
+`verificar-coherencia --base 214eedc` OK tras agregar el test de
+contrato PG al registro; `git diff --check` limpio.
+**Límites declarados (corrección):** este entorno sigue sin
+PostgreSQL local ni Docker; Codex ejecutó el grupo postgres con 87
+tests localmente, un fallo de contrato (corregido con la habilitación
+explícita del flujo 200) y los cuatro escenarios OCR iniciales en
+verde. Los tres escenarios OCR nuevos y el contrato reparado quedan
+pendientes de la misma ejecución PG local/CI del HEAD; el arranque
+real de Supervisor sólo lo acredita la imagen en CI (el workflow por
+sí solo no lo demuestra). Sin llamadas OCR reales, sin migraciones
+sobre bases reales, sin operaciones Render/Neon/staging/producción.
+**Estado:** corrección aplicada y verificada localmente; sin commit,
+push, PR, merge, deploy ni activación. H-054/H-055 siguen abiertos y
+D9 operativa sin ejecutar.
+**Pendientes:** misma lista del bloque (revisión/publicación del diff,
+bloque frontend, gates PG e imagen en CI, procedimiento D9).
+
+
+## 2026-12-11 — Revisión local de la corrección OCR por Codex (D-034)
+
+**Fecha de consolidación:** 2026-12-11T21:14:11.205-03:00 (`America/Argentina/Buenos_Aires`).
+**Identidad:** `fix/ocr-recovery-backend`, base/HEAD `214eedc4cc16cedc6ce42f62e2062715264037b2`; candidata remota reverificada en el mismo SHA.
+**Revisión:** las cuatro correcciones comprobadas en archivos y pruebas, sin nuevos bloqueantes identificados en ese alcance. No se modificó código durante la revisión; sólo se consolidó su evidencia documental.
+**Ejecución independiente:** PostgreSQL 17 temporal: 90 tests, 1828 assertions, sin fallos ni skips, incluidos siete escenarios OCR. SQLite aislada: 543 passed, 2 skipped, 3488 assertions; cinco reproducciones originales: 5 passed, 6 assertions. Pint --test y PHPStan --memory-limit=4G pasan. Coherencia 11/11, verificador contra base y diff --check OK antes de consolidar; se repiten tras la consolidación.
+**Interferencia corregida:** la primera ejecución simultánea de SQLite y PG produjo dos fallos por archivos ausentes de Storage::fake. Comparten directorios temporales; se repitió SQLite completa sin PG ejecutándose y pasó. No atribuir esos fallos al producto ni ejecutar ambas suites a la vez sobre ese mismo storage.
+**Límites:** datos ficticios y conexiones locales; cluster detenido y puerto sin respuesta. Audit y build frontend conservan la evidencia de Devin, no se reejecutaron en esta revisión. Imagen, arranque efectivo de Supervisor y CI del futuro HEAD pendientes. D9 operativa sin ejecutar, frontend pendiente y H-054/H-055 abiertos. Sin commit/push/PR/merge/deploy/activación.
+**Evidencia:** [revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json), asociada al [registro del bloque](docs/bloques/2026-12-11-ocr-recovery-backend.json). Siguiente paso: propuesta Git concreta para autorización del usuario.

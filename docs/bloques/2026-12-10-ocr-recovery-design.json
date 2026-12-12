@@ -1,0 +1,203 @@
+{
+  "id": "2026-12-10-ocr-recovery-design",
+  "objetivo": "Dejar una propuesta técnica implementable para H-054/H-055 (estado fallido de OCR y doble disparo de trigger-ocr): diseño y evidencia local con mapa del recorrido real, comparación de representaciones, máquina de estados, contrato HTTP, resolución de concurrencia PostgreSQL, matriz de pruebas y decisiones pendientes; sin implementar cambios de esquema ni comportamiento",
+  "alcance": "Sólo documentación: nuevo docs/relevamientos/ocr-recuperacion-propuesta.md (v1.2 tras dos revisiones de Codex: v1.1 unificó elegibilidad con estado efectivo, especificó recuperación de ejecutando stale con attempt_id nuevo y presupuesto durable, rehechó compatibilidad legado y el simulador por pasos; v1.2 cerró la contradicción processed_at-escribible-fuera-de-completado: regla terminal de sólo lectura en toda escritura del modelo nuevo), enlace mínimo en PLAN/AUDITORIA, experimento aislado versionado en tools/ocr-state-sim/ (54/54 checks) y este registro. Sin cambios de runtime, esquema, migraciones, backfills, dependencias, configuración, protecciones ni tests de producto. Sin llamadas OCR reales ni servicios pagos. Git: worktree y rama local codex/ocr-recovery-design creados desde la base exacta indicada; sin commit, push, PR, merge ni deploy. Gates de componentes no aplicables por alcance (diff documental); PHPUnit no ejecutado — PHP no instalado, evidencia backend por lectura declarada.",
+  "base_sha": "6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+  "inicio": "2026-12-10T19:03:00-03:00",
+  "cierre": "2026-12-11T01:28:00-03:00",
+  "zona": "America/Argentina/Buenos_Aires",
+  "estado": "verificado",
+  "desplegado": false,
+  "archivos": [
+    "AUDITORIA.md",
+    "EJECUCION.md",
+    "PLAN.md",
+    "docs/bloques/2026-12-10-ocr-recovery-design.json",
+    "docs/relevamientos/ocr-recuperacion-propuesta.md",
+    "tools/ocr-state-sim/LEEME.md",
+    "tools/ocr-state-sim/sim.mjs"
+  ],
+  "normas": [
+    {
+      "id": "SEC-FILE",
+      "aplicacion": "Uploads y ciclo de vida del archivo de foto relevados (compensación D-017, storage R2/local); la propuesta no toca validación ni storage, sólo el estado OCR persistido.",
+      "evidencia": "pallet-backend/app/Services/PhotoPersistenceService.php"
+    },
+    {
+      "id": "BE-ASYNC",
+      "aplicacion": "Ciclo de vida del job OCR relevado (tries/backoff/timeout vs retry_after y worker) y propuesta de estado fallido explícito, idempotencia por attempt_id y dispatch afterCommit; base de la máquina de estados.",
+      "evidencia": "pallet-backend/app/Jobs/ProcessTicketOcr.php"
+    },
+    {
+      "id": "BE-TX",
+      "aplicacion": "Orden de locks D-020/D-031 respetado en la propuesta: lockOrderForWrite FOR SHARE antes del UPDATE condicional sobre la foto; escrituras de resultado dentro de writePhotoWhileOrderOpen.",
+      "evidencia": "pallet-backend/app/Services/TicketOcrService.php"
+    },
+    {
+      "id": "BE-DATA",
+      "aplicacion": "Migración propuesta estrictamente aditiva (4 columnas: 3 nullable + ocr_recovery_count default 0 sin backfill, down() funcional); filas históricas tratadas sólo en lectura con estado efectivo derivado, sin inferencia de 'falló'.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "DO-RELEASE",
+      "aplicacion": "Compatibilidad expand/contract rehecha tras revisión: migración aditiva previa, payload de job con attemptId opcional, ruta legada con guarda ocr_status IS NULL, ventana de despliegue mixta analizada honestamente (topología no verificada, decisión D9 pendiente) y rollback con salvedades manuales acotadas.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "QA-RESILIENCE",
+      "aplicacion": "Escenarios de fallo cubiertos en la propuesta: proveedor caído, imagen faltante, excepción de job, proceso muerto, dispatch perdido, jobs duplicados/atrasados y queue:retry; recuperación por barrido de stale patrón D-018/D-019.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "FE-DATA",
+      "aplicacion": "Polling ocr-status relevado y propuesta de término por ocr_status (completado/fallido) además de processed_at; caches privadas y GAP-OFFLINE intactos.",
+      "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+    },
+    {
+      "id": "FE-MUTATION",
+      "aplicacion": "Doble envío y respuesta idempotente evaluados: trigger-ocr duplicado propone 200 idempotente (decisión pendiente) y guarda de envío único en confirmScan.",
+      "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+    },
+    {
+      "id": "BE-API",
+      "aplicacion": "Contrato propuesto aditivo: campos nuevos en ocr-status y respuestas 200/409/404/429 documentadas; reintento reutiliza trigger-ocr sin endpoint nuevo.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "BE-ERR",
+      "aplicacion": "ocr_error propuesto como código saneado (sin mensaje crudo del proveedor ni path), coherente con el saneamiento vigente de failed() y SEC-LOG; 409 reservado a conflicto terminal según D-025.",
+      "evidencia": "pallet-backend/app/Jobs/ProcessTicketOcr.php"
+    },
+    {
+      "id": "QA-CONTRACT",
+      "aplicacion": "Compatibilidad de contrato analizada para frontend viejo/nuevo y workers antiguos; matriz de tests de contrato propuesta en la sección 9 de la propuesta.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "SEC-AUTHZ",
+      "aplicacion": "Precedencia auth:sanctum→bindings→user.active→has.role→throttle relevada en trigger-ocr/ocr-status; la propuesta no agrega rutas ni cambia autorización.",
+      "evidencia": "pallet-backend/routes/api.php"
+    },
+    {
+      "id": "DO-INFRA",
+      "aplicacion": "Worker supervisado y program file-cleanup relevados; la recuperación de stale propuesta reutiliza el patrón de programa supervisado (opción, decisión pendiente).",
+      "evidencia": "supervisord.conf"
+    },
+    {
+      "id": "FE-RESPONSIVE",
+      "aplicacion": "Superficies de UI afectadas relevadas (OcrBadge, OcrTerminal, modales de escaneo en TicketCard y AddTicketModal); propuesta de estados visuales sin cambio de layout.",
+      "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+    },
+    {
+      "id": "SEC-SECRET",
+      "aplicacion": "Credenciales OCR (Azure endpoint/key, tesseract path) no leídas ni expuestas; ocr_error propuesto saneado para no filtrar detalle de proveedor.",
+      "evidencia": "pallet-backend/config/ocr.php"
+    },
+    {
+      "id": "QA-DATA",
+      "aplicacion": "Datos ficticios en la simulación; filas históricas explícitamente excluidas de mutación automática; inventario de sólo lectura propuesto como opción.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "QA-LEVELS",
+      "aplicacion": "Separación explícita lectura/experimento/propuesta: código leído, simulación Node determinista ejecutada por pasos (47/47, sin claim de locks/concurrencia/exactly-once) y tests PHPUnit existentes citados como evidencia por lectura (PHP no instalado).",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "QA-STATIC",
+      "aplicacion": "Ningún test modificado ni agregado; los existentes (TicketPhotoRouteBindingContractTest, FinalizedEntityImmutabilityTest, usePhotoOcr.test.jsx, integración Postgres) se usaron como evidencia de diseño.",
+      "evidencia": "docs/relevamientos/ocr-recuperacion-propuesta.md"
+    },
+    {
+      "id": "DO-CI",
+      "aplicacion": "Sin cambios de CI ni workflows; job postgres-concurrency existente identificado como hogar del test de concurrencia propuesto.",
+      "evidencia": ".github/workflows/backend-ci.yml"
+    },
+    {
+      "id": "QA-GATE",
+      "aplicacion": "Registro de bloque creado para cubrir el diff documental completo; coherencia mecánica ejecutada al cierre.",
+      "evidencia": "docs/bloques/2026-12-10-ocr-recovery-design.json"
+    }
+  ],
+  "documentacion": {
+    "PLAN.md": {
+      "estado": "actualizado",
+      "motivo": "Enlazada la propuesta P2 con estado (diseño entregado, H-054/H-055 abiertos, pendiente de decisión); párrafo de siguiente paso aclara que P2 espera decisión D y aprobación de alcance."
+    },
+    "EJECUCION.md": {
+      "estado": "actualizado",
+      "motivo": "Nueva entrada del bloque con pedido, base/rama, ruta, cambios documentales, evidencia, límites y pendientes."
+    },
+    "AUDITORIA.md": {
+      "estado": "actualizado",
+      "motivo": "H-054 y H-055 permanecen abiertos; se enlaza la propuesta de diseño en cada uno sin cambiar severidad ni estado."
+    },
+    "DECISIONES.md": {
+      "estado": "no_aplica",
+      "motivo": "La propuesta lista decisiones D1–D10 pendientes de aprobación; ninguna se adopta ni registra como vigente en este bloque."
+    }
+  },
+  "checks": [
+    {
+      "comando": "node tools/contexto-proyecto.mjs (+ --ids SEC-FILE,BE-ASYNC,BE-TX,BE-DATA,DO-RELEASE,QA-RESILIENCE,FE-DATA,FE-MUTATION,BE-API,BE-ERR,QA-CONTRACT,SEC-AUTHZ,DO-INFRA,FE-RESPONSIVE,SEC-SECRET,QA-DATA)",
+      "resultado": "ok",
+      "detalle": "Apertura en worktree ocr-recovery-design, rama codex/ocr-recovery-design, HEAD 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e, árbol limpio; normas seleccionadas cargadas por ID."
+    },
+    {
+      "comando": "git worktree add -b codex/ocr-recovery-design <worktree> 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Rama local nueva sobre la base exacta; worktrees/ramas preexistentes preservados (lista verificada antes y después); sin reset, rebase ni force."
+    },
+    {
+      "comando": "node tools/ocr-state-sim/sim.mjs",
+      "resultado": "ok",
+      "detalle": "54/54 checks, exit 0 (v1.2, modelo determinista por pasos claim/proveedor/escritura): doble trigger→un attempt; duplicado mismo attempt→un claim/una llamada; histórico completado y ambiguo→409; histórico virgen→ciclo completo; job legado sólo escribe en fila virgen; fallido→re-disparo con attempt nuevo; zombie/queue:retry viejo→no-op; excepción→reintento mismo attempt (2 llamadas=tries=2); encolado stale→mismo attempt; ejecutando stale con ejecutor vivo→attempt_id nuevo y escritura vieja descartada (2 llamadas contadas); presupuesto recovery_count/MAX→recovery_exhausted y reset manual; processed_at viejo antes del claim→claim rechazado; processed_at viejo DESPUÉS del claim (regresión Codex v1.2)→writeTerminal/release/failed() todos descartados, completado efectivo permanente. No prueba locks PostgreSQL, concurrencia real ni exactly-once. Artefacto versionado en tools/ocr-state-sim/."
+    },
+    {
+      "comando": "composer test / php artisan test / vendor/bin/phpunit",
+      "resultado": "no_aplica",
+      "detalle": "No aplicable por alcance: diff exclusivamente documental (sin cambios backend). Además PHP no está instalado en este entorno ('php: command not found'); los tests backend citados (TicketPhotoRouteBindingContractTest, FinalizedEntityImmutabilityTest, integración Postgres) se leyeron como evidencia de diseño. La ejecución queda como gate obligatorio del bloque de implementación.",
+      "riesgo": "El comportamiento real de locks/UPDATE condicional en PostgreSQL no se ejecutó; la propuesta lo sustenta por lectura y por la simulación del modelo, pendiente de los tests de la matriz sección 9.",
+      "responsable": "Bloque ocr-recovery-impl (o CI del repositorio)",
+      "vencimiento": "2026-12-24"
+    },
+    {
+      "comando": "npm test / npm run lint / npm run build (pallet-frontend)",
+      "resultado": "no_aplica",
+      "detalle": "No aplicable por alcance: sin cambios de código frontend; la propuesta describe tests Vitest futuros sin modificarlos.",
+      "riesgo": "Ninguno adicional al propio de un diff documental.",
+      "responsable": "Bloque ocr-recovery-impl",
+      "vencimiento": "2026-12-24"
+    },
+    {
+      "comando": "node --test tools/tests/coherencia.test.mjs",
+      "resultado": "ok",
+      "detalle": "11/11 tests del contrato ejecutados al cierre (pass 11, fail 0, duration ~1.3 s)."
+    },
+    {
+      "comando": "node tools/verificar-coherencia.mjs --base 6e2c126b973d2fcc84efb5edbbddc7929bf9b80e",
+      "resultado": "ok",
+      "detalle": "Primera pasada detectó normas no canónicas (DOMINIO.md/PRODUCTO.md en 'normas') y checks marcados pendiente con estado verificado; corregido el registro y segunda pasada sin errores sobre el diff documental."
+    },
+    {
+      "comando": "git diff --check",
+      "resultado": "ok",
+      "detalle": "Sin errores de whitespace en el árbol de trabajo al cierre."
+    }
+  ],
+  "evidencias": [
+    {
+      "tipo": "versionada",
+      "ruta": "docs/relevamientos/ocr-recuperacion-propuesta.md",
+      "origen": "Redacción de este bloque a partir de lectura de código en 6e2c126 y simulación Node aislada",
+      "alcance": "Propuesta de diseño v1.2 para H-054/H-055 con mapa archivo:método, máquina de estados con estado efectivo unificado y regla terminal processed_at de sólo lectura, contrato HTTP, concurrencia PostgreSQL, recuperación stale especificada, compatibilidad legado rehecha con tres órdenes de escritura mixta, matriz de pruebas y decisiones D1–D10 pendientes; sin implementación ni aprobación."
+    },
+    {
+      "tipo": "versionada",
+      "ruta": "tools/ocr-state-sim/sim.mjs",
+      "origen": "Experimento aislado ejecutado en este bloque (Node 24, datos ficticios, sin PHP/red/DB); rehecho como modelo determinista por pasos tras revisión de Codex",
+      "alcance": "Simulación del modelo de estados propuesto: 54/54 checks OK; modelo determinista que no prueba locks PostgreSQL, concurrencia real ni exactly-once en el proveedor. Artefacto de experimento, no gate ni código del producto. Documentado en tools/ocr-state-sim/LEEME.md."
+    }
+  ],
+  "siguiente_paso": "Codex revisa el diff v1.1 y presenta propuesta concreta de commit/push/PR para aprobación del usuario. El usuario decide D1–D10 de la propuesta (representación ocr_status+attempt_id+ocr_error+recovery_count vs alternativas, 200 idempotente vs 409 en curso, re-disparo de 'sin EANs', barrido de stale con regeneración de attempt y MAX_RECOVERIES, filas históricas, borde pedido done, saneamiento de ocr_log, límite de reintentos manuales, topología/procedimiento de despliegue mixto, obligatoriedad de la guarda legada) y aprueba el alcance del bloque de implementación recomendado (ocr-recovery-impl: migración aditiva + backend + frontend + matriz de pruebas). H-054/H-055 permanecen abiertos hasta implementación y evidencia."
+}

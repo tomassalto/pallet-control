@@ -1178,3 +1178,124 @@ datos privados adicionales.
 **Referencia normativa:** `FE-SESSION`, `FE-DATA`, `FE-STATE`, `FE-UI`,
 `FE-A11Y`, `SEC-IDENTITY`, `SEC-AUTHZ`, `BE-API`, `BE-ERR`, `QA-CONTRACT`,
 `QA-RESILIENCE`, `H-056`, `D-024`, `D-030`
+
+## D-036 — Modelo de estado OCR con recuperación durable y activación cerrada (H-054/H-055)
+
+**Fecha:** 2026-12-11
+**Estado:** D1–D8 y D10 de la propuesta aprobadas como diseño y D9 aprobada
+como requisito de transición por el usuario en el chat del bloque
+`ocr-recovery-backend`, sobre la base `214eedc`. La aprobación es de
+diseño: no acredita implementación verificada, merge, despliegue ni
+activación. El modelo nuevo queda detrás del control
+`ocr.recovery_enabled`, cerrado por defecto.
+
+**Contexto**
+H-054 documenta que un fallo del proveedor OCR (o imagen ausente) persiste
+`ocr_processed_at` igual que un éxito: la foto queda "completada" sin datos
+y `trigger-ocr` responde `409` para siempre. H-055 documenta que dos
+triggers concurrentes pasan el chequeo sin lock y despachan dos jobs
+pagos. La propuesta `docs/relevamientos/ocr-recuperacion-propuesta.md`
+(v1.2) y `docs/relevamientos/ocr-decisiones-propuestas.md` (etiquetas
+D1–D10, distintas de los IDs de este archivo) definieron el modelo; el
+usuario aprobó D1–D8 y D10 como diseño y D9 como requisito de transición.
+
+**Decisión aprobada (consolidación de D1–D10)**
+- **D1 — Modelo de estado:** cinco estados efectivos (`pendiente`,
+  `encolado`, `ejecutando`, `completado`, `fallido`), UUID de generación
+  por intento (`ocr_attempt_id`), error saneado (`ocr_error`) y contador
+  durable de recuperaciones (`ocr_recovery_count`): cuatro columnas
+  aditivas, sin backfill ni reclasificación. `ocr_processed_at`
+  informado implica `completado` siempre, también en filas legadas.
+- **D2 — Trigger idempotente:** `200` con `already_queued=true` y estado
+  real cuando el intento sigue en curso; `409` para completado y pedido
+  `done`; `404`/`429` y autorización sin cambios. El `200` no crea
+  intento ni job nuevo.
+- **D3 — Éxito vacío:** un OCR exitoso con cero EANs es `completado`,
+  sin error y sin nuevo escaneo por esta ruta.
+- **D4 — Barrido durable:** pasada cada 60 s mientras el servicio corre
+  (programa supervisord dedicado), umbral inicial 360 s sin progreso,
+  runner único por advisory lock de PostgreSQL y máximo 3
+  recuperaciones automáticas por intención manual. `encolado` stale
+  conserva el UUID; `ejecutando` stale recibe UUID nuevo sin reiniciar
+  el presupuesto. Agotamiento deja `fallido`/`recovery_exhausted`
+  visible con señal técnica saneada.
+- **D5 — Sin backfill:** las fotos históricas no se modifican ni
+  reclasifican; las completadas ambiguas quedan `409`. El inventario
+  histórico opcional queda fuera de este bloque.
+- **D6 — D-031 intacta:** ninguna escritura OCR sobre pedidos `done`;
+  el barrido los excluye y la autoridad se revalida bajo lock por
+  candidato.
+- **D7 — Escrituras saneadas:** todos los campos y eventos nuevos usan
+  códigos controlados, IDs y clase de excepción cuando corresponde;
+  nunca mensaje crudo del proveedor, secretos, rutas, headers ni
+  payloads. El saneamiento integral del `ocr_log` histórico es un
+  bloque separado.
+- **D8 — Reintento manual:** sólo desde `fallido`/`pendiente`, con el
+  throttle `10,1` vigente y la advertencia de costo existente; sin
+  nuevo límite vitalicio por foto. Una nueva intención manual aceptada
+  reinicia el presupuesto automático.
+- **D9 — Transición (precondición operativa):** el modelo nuevo no se
+  activa hasta acreditar la retirada efectiva de todas las instancias
+  anteriores. Procedimiento futuro — **no ejecutado**:
+  a. Revalidar consumidores y capturar IDs de instancias anteriores.
+  b. Desplegar el SHA revisado con `OCR_RECOVERY_ENABLED` ausente o
+     `false`.
+  c. Correlacionar las instancias nuevas con el SHA desplegado y el
+     control cerrado (señal operativa saneada: instancia, SHA, flag).
+  d. Acreditar la retirada de todas las instancias anteriores y la
+     ausencia de consumidores antiguos conocidos. Un badge Live, un
+     contador de conexiones en cero o esperar un tiempo fijo no
+     sustituyen evidencia.
+  e. Sólo después, mediante autorización independiente, activar OCR.
+  f. Si la lectura de instancias no está disponible, la evidencia es
+     incompleta o el despliegue falla, mantener cerrado y abortar la
+     activación.
+  Hechos de la inspección (2026-12-11): producción Render
+  `srv-d7hjl3rbc2fs73dihndg` (Docker Free, `master`, `e9af8ab`,
+  auto-deploy Off, endpoint Neon `ep-wandering-smoke-aqeojm0u`, base
+  `neondb`); staging `srv-dc5r4vp7lnhs73d18op0` (Docker Free, `9a1dbd9`,
+  auto-deploy On Commit, base `pallet_control_staging_db`). La API
+  pública de instancias devuelve ID y fecha de creación, no SHA: no
+  atribuirle una comprobación de versión que no realiza. El plan Free
+  no provee Shell/SSH; el usuario declara aplicar cambios de entorno
+  mediante build/redeploy y sólo conoce su PC y Render — no afirmar
+  ausencia universal de otros consumidores. Un rollback a código viejo
+  requiere controlar nuevamente los escritores: ese código no respeta
+  el control nuevo. No integrar credenciales de Render ni activación
+  automática al producto.
+- **D10 — Guarda legada obligatoria:** un payload sin UUID de generación
+  (job encolado por código viejo) sólo escribe con `ocr_status` y
+  `ocr_processed_at` NULL, bajo la misma autoridad de pedido, incluidos
+  los logs incrementales; si la fila ya fue reclamada por el modelo
+  nuevo el job es no-op. Esto no convierte al worker viejo en seguro ni
+  prueba una sola llamada externa de jobs legados: D9 sigue vigente.
+
+**Implementación aprobada como diseño**
+Migración aditiva de cuatro columnas en `order_ticket_photos`; estado
+efectivo único derivado en el modelo; trigger transaccional con lock del
+pedido `FOR SHARE` y de la foto `FOR UPDATE`, UPDATE condicional y
+dispatch post-commit con degradación visible; claim atómico
+`encolado→ejecutando` por UUID; escrituras del resultado siempre bajo
+lock de pedido + guarda de generación/estado; `failed()` y `release()`
+condicionados al intento vigente; `OcrRecoveryService` + comando
+`ocr:recover-stale` supervisado cada 60 s; control
+`ocr.recovery_enabled` cerrado por defecto que bloquea nuevas
+intenciones (503 recuperable) y recuperaciones sin descartar jobs ya
+encolados.
+
+**Trade-off aceptado**
+Sin exactly-once ni máximo global de gasto: la exclusión es por fila y
+por intento, no por llamada al proveedor; un despacho duplicado externo
+a la cola sigue siendo posible y cuesta como máximo un intento por
+generación. El `503` del trigger con el control cerrado es deliberado:
+preserva autenticación, pertenencia y conflictos, y permite reintentar
+cuando el entorno se habilite. Las fotos `ejecutando`/`encolado` sobre
+pedidos `done` pueden quedar sin terminar hasta una reapertura
+auditada (D-031).
+
+**Referencia normativa:** `BE-ASYNC`, `BE-TX`, `BE-DATA`, `BE-API`,
+`BE-ERR`, `SEC-AUTHZ`, `SEC-SECRET`, `SEC-ABUSE`, `SEC-LOG`, `DO-RELEASE`,
+`DO-CONTAINER`, `DO-ENV`, `DO-OBS`, `QA-CONTRACT`, `QA-INVARIANT`,
+`QA-RESILIENCE`, `D-019`, `D-020`, `D-025`, `D-031`, `D-034`, `H-054`,
+`H-055`, `docs/relevamientos/ocr-recuperacion-propuesta.md`,
+`docs/relevamientos/ocr-decisiones-propuestas.md`
