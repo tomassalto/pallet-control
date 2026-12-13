@@ -149,6 +149,7 @@ export default function OrderDetail() {
                 key={ticket.id}
                 ticket={ticket}
                 orderId={orderId}
+                orderDone={order?.status === "done"}
                 highlightsReady={highlightsReady}
                 onUpdate={load}
               />
@@ -368,6 +369,7 @@ export default function OrderDetail() {
       {openAddTicket && (
         <AddTicketModal
           orderId={orderId}
+          orderDone={order?.status === "done"}
           onClose={() => setOpenAddTicket(false)}
           onSuccess={() => {
             setOpenAddTicket(false);

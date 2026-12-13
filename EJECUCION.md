@@ -1,8 +1,8 @@
 # Ejecución de la modernización
 
-**Última actualización:** 2026-12-11
+**Última actualización:** 2026-12-13
 **Entrada obligatoria:** `ROUTER.md`
-**Último bloque:** [backend OCR recovery H-054/H-055](docs/bloques/2026-12-11-ocr-recovery-backend.json).
+**Último bloque:** [frontend OCR recovery H-054/H-055](docs/bloques/2026-12-11-ocr-recovery-frontend.json).
 Las próximas sesiones indicadas en entradas antiguas son historia; estado actual: PLAN.
 
 Una sesión aborda una tarea acotada en una rama/worktree propio. Antes de planear se combinan todas las rutas del router. Al cerrar se ejecutan gates y se actualizan evidencia, decisiones y plan.
@@ -2310,3 +2310,180 @@ bloque frontend, gates PG e imagen en CI, procedimiento D9).
 **Interferencia corregida:** la primera ejecución simultánea de SQLite y PG produjo dos fallos por archivos ausentes de Storage::fake. Comparten directorios temporales; se repitió SQLite completa sin PG ejecutándose y pasó. No atribuir esos fallos al producto ni ejecutar ambas suites a la vez sobre ese mismo storage.
 **Límites:** datos ficticios y conexiones locales; cluster detenido y puerto sin respuesta. Audit y build frontend conservan la evidencia de Devin, no se reejecutaron en esta revisión. Imagen, arranque efectivo de Supervisor y CI del futuro HEAD pendientes. D9 operativa sin ejecutar, frontend pendiente y H-054/H-055 abiertos. Sin commit/push/PR/merge/deploy/activación.
 **Evidencia:** [revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json), asociada al [registro del bloque](docs/bloques/2026-12-11-ocr-recovery-backend.json). Siguiente paso: propuesta Git concreta para autorización del usuario.
+
+## 2026-12-11 — Frontend OCR recovery H-054/H-055 sobre backend PR #19 draft (D-034)
+
+**Pedido:** adaptar la experiencia OCR del frontend al backend
+publicado en PR #19 draft (`fix/ocr-recovery-backend`, CI 4/4 verde,
+sin merge), cubriendo `usePhotoOcr`, `TicketSection` (TicketCard y
+AddTicketModal) y sus tests, sin cambios backend, runtime ni
+activación; entrega sin commit.
+**Base/rama:** `0aafc99f46a2bb879b8171db1db30ecca4a4a970`; rama local
+`fix/ocr-recovery-frontend` en el worktree
+`C:\Users\tomis\.codex\worktrees\ocr-recovery-frontend\pallet-control`,
+creado con `git worktree add -b` desde ese SHA exacto; los demás
+worktrees y la rama del backend quedaron intactos.
+**Ruta:** FE-ARCH, FE-STATE, FE-DATA, FE-MUTATION, FE-A11Y, FE-UI,
+FE-RESPONSIVE, FE-GATE, QA-STATIC, QA-CONTRACT, QA-INVARIANT,
+QA-A11Y, QA-COMPAT, QA-RESILIENCE, QA-GATE, SEC-FILE, BE-API, BE-ERR,
+BE-ASYNC; D-024, D-031, D-036; contrato real en
+`OrderTicketController::triggerOcr`/`photoOcrStatus`.
+**Cambios:** `usePhotoOcr` reescrito — `effectiveOcrStatus` (timestamp
+⇒ completado también en legado; sin timestamp, estado recibido o
+pendiente; nunca desde `ocr_log`), estados `pendiente`/`encolado`/
+`ejecutando`/`completado`/`fallido`, guarda de doble POST por sesión
+(`postingRef`), seguimiento del 200 `already_queued` sin error ni
+reintentos, terminal `fallido` recuperable con `canRetry`/`error`
+saneado y `retryScan` que vuelve a la confirmación con la advertencia
+de costo, límites D-024 conservados (2 s, 5 min, 5 errores) sin
+declarar fallo en servidor, sesión incremental que descarta respuestas
+tardías de fotos/sesiones reemplazadas y seguimiento de la rotación
+vigente de `ocr_attempt_id`. `TicketSection`: badge de cinco estados,
+contador de completadas por estado efectivo, acción de escaneo sólo
+desde pendiente/fallido ("Reintentar" en fallido), `orderDone` oculta
+la acción, completado con cero EANs como éxito neutro "Sin
+coincidencias", y reconciliación de la foto en AddTicketModal con
+`ocr_status`/`ocr_processed_at`/`ocr_error` del estado terminal.
+`OrderDetail` pasa `orderDone` a `TicketCard` (prop estrictamente
+necesaria para la restricción D-031).
+**Decisiones:** no_aplica — el frontend aplica el contrato aprobado en
+D-036 y los límites de D-024 sin trade-off nuevo.
+**Evidencia ejecutada:** `npm ci`; `npm test` 124/124 (14 archivos);
+`npm run lint` sin errores; `npm run build` OK; `verify-sw` OK;
+`npm audit --audit-level=moderate` 0 vulnerabilidades; coherencia
+11/11, verificador contra `0aafc99` y `git diff --check` OK tras crear
+el registro. Tests nuevos: 10 casos de hook del modelo nuevo + 3 de
+`effectiveOcrStatus` + 8 de componente (badges, contador, acciones,
+`orderDone`, modal de confirmación, ambos flujos).
+**Límites declarados:** API simulada en todos los tests — la
+convergencia real con el backend queda para integración (PR #19 sigue
+en borrador sin merge). Recorrido de teclado en navegador, lector de
+pantalla real, zoom y verificación visual responsive NO ejecutados:
+se declara no acreditado (sólo elementos nativos agregados). No se
+repetirá verificación de CI remota: corresponde al futuro commit.
+**Estado:** implementado y verificado localmente; sin commit, push, PR,
+merge, deploy ni activación. H-054/H-055 siguen abiertos; D9 operativa
+sin ejecutar.
+**Pendientes:** revisión del diff por Codex y propuesta de publicación;
+merge del backend (PR #19) y del frontend; gates remotos del futuro
+SHA; integración real con `OCR_RECOVERY_ENABLED` y procedimiento D9
+antes de cualquier activación.
+
+### Seguimiento 2026-12-13 — corrección asíncrona y camino de consulta GET
+
+**Pedido:** corregir en la misma rama/worktree el seguimiento
+asíncrono de `usePhotoOcr` (consultas solapadas no deben retroceder la
+generación vigente, sobrescribir terminales ni eliminar el reintento;
+invalidar respuestas pendientes al terminar, cortar, cerrar,
+desmontar o reemplazar; sin deducir antigüedad por UUID; conservar
+límites D-024 y terminales únicos) y agregar un camino de consulta
+para `encolado`/`ejecutando` en `TicketCard` y `AddTicketModal` —
+retomar seguimiento tras cerrar, recargar o agotar el sondeo, sólo
+GET, sin POST ni nueva intención; disparo manual sigue exclusivo de
+pendiente/fallido y la restricción `done` se mantiene. Reproducciones
+independientes en
+`frontend-review/ocr-review.test.jsx` (4 casos). Entrega sin commit.
+**Identidad reverificada:** rama `fix/ocr-recovery-frontend`, HEAD/base
+`0aafc99f46a2bb879b8171db1db30ecca4a4a970`; los nueve archivos
+pendientes del bloque se preservaron; sin rama nueva ni descarte.
+**Hallazgo:** la sesión incremental descartaba respuestas tardías por
+sesión, pero no ordenaba las consultas solapadas de la misma sesión:
+un GET viejo podía resolver después que uno nuevo y retroceder el
+estado, y una respuesta antigua `activo` podía pisar un terminal
+reciente perdiendo `canRetry`/`error`. Además no existía camino para
+retomar el seguimiento de una foto `encolado`/`ejecutando` tras
+cerrar la vista o agotar el sondeo.
+**Cambios:** `usePhotoOcr` — correlativo local por consulta + época de
+invalidación (`invalidateRef`/`bumpEpoch`); toda respuesta o error se
+aplica sólo si su correlativo es el vigente dentro de la época, así
+que el orden de resolución no importa y ninguna pendiente sobrevive a
+completado/fallido/5 min/5 errores/cierre/desmontaje/reemplazo; la
+antigüedad nunca se deduce de UUIDs. Nuevo `resumeScan`: sólo
+`GET ocr-status` (mismo endpoint de sondeo), sin POST ni
+confirmación; abre el seguimiento directo en `scanning` y, si el
+estado recibido es terminal, aplica la reconciliación normal; si
+sigue no terminal continúa el sondeo con la época vigente.
+`TicketSection` — botón "Ver estado" (GET) en `TicketCard` para
+`encolado`/`ejecutando` y en `AddTicketModal` mientras el espejo de
+estado no terminal está visible; al cerrar un seguimiento que terminó
+sin estado terminal (corte local D-024) `TicketCard` refresca el
+ticket vía `onUpdate` para que el badge refleje el estado real y
+ofrezca el camino GET en lugar de una nueva intención manual.
+**Decisiones:** no_aplica — mismo contrato D-036 y límites D-024;
+`GET ocr-status` es lectura permitida incluso sobre pedidos `done`
+(sólo el POST de escaneo queda vedado por D-031/D-036).
+**Evidencia ejecutada:** reproducción independiente 4/4 en rojo
+antes y 4/4 en verde después (copia temporal eliminada; escenarios
+portados a los tests del repo); `npm test` 140/140 (14 archivos);
+`npm run lint` sin errores; `npm run build` OK (salida en
+`pallet-backend/public/app`, ignorada por Git); `verify-sw` OK;
+`npm audit --audit-level=moderate` 0 vulnerabilidades; coherencia
+11/11, verificador contra `0aafc99` y `git diff --check` OK tras
+actualizar el registro.
+**Límites declarados:** API simulada — integración real pendiente
+(PR #19 en borrador). Recorrido de teclado en navegador, lector de
+pantalla real, zoom y verificación visual responsive NO ejecutados:
+limitación explícita, no acreditada por el markup. Checks remotos del
+futuro commit no aplican aún.
+**Estado:** implementado y verificado localmente; sin commit, push, PR,
+merge, deploy ni activación. H-054/H-055 siguen abiertos; D9 operativa
+sin ejecutar.
+**Pendientes:** revisión del diff corregido por Codex y propuesta de
+publicación; merge del backend (PR #19) y del frontend; gates remotos
+del futuro SHA; integración real con `OCR_RECOVERY_ENABLED` y
+procedimiento D9 antes de cualquier activación.
+
+### Seguimiento 2026-12-13 (2) — corrección P2 D-031 en el modal de seguimiento
+
+**Pedido:** corregir el hallazgo P2 de la revisión independiente de
+Codex: `TicketSection.jsx` permitía reintentar OCR desde el modal de
+seguimiento en pedidos `done` (orderDone → foto ejecutando → "Ver
+estado" → GET `fallido` → "Reintentar" → "Sí, escanear" → POST
+`trigger-ocr`). Alcance: conservar "Ver estado" como GET en done,
+impedir toda intención manual OCR en done incluido el reintento del
+modal, proteger la confirmación si el pedido pasa a done con el modal
+abierto, mantener visible el resultado fallido y el cierre, preservar
+el reintento legítimo en pedidos abiertos. Reproducción independiente
+`frontend-review/done.test.jsx`. Entrega sin commit.
+**Identidad reverificada:** rama `fix/ocr-recovery-frontend`, HEAD/base
+`0aafc99f46a2bb879b8171db1db30ecca4a4a970`; los nueve archivos
+pendientes preservados; sin rama nueva.
+**Cambios:** `usePhotoOcr` acepta `orderDone` y lo refleja en
+`orderDoneRef`; `confirmScan` no emite POST sobre pedido done y deja
+un terminal local con mensaje "El pedido está finalizado…" — cubre
+también la confirmación invocada con el modal ya abierto cuando el
+pedido se finaliza (la UI oculta el botón y el hook es la última
+línea de defensa). `resumeScan` no cambia: sigue siendo sólo GET.
+`TicketCard`: pasa `orderDone` al hook; en el modal, paso
+`confirm` muestra la nota de pedido finalizado sin "Sí, escanear" y
+el terminal `fallido` conserva el mensaje de error y "Cerrar" pero no
+ofrece "Reintentar". `AddTicketModal`: nuevo prop `orderDone` (la
+vista ya no puede abrirse sobre done, pero el pedido puede finalizarse
+con el modal abierto), mismo gateo en filas (`canScan`), confirmación
+y reintento; `OrderDetail` le pasa `orderDone` igual que a
+`TicketCard`.
+**Decisiones:** no_aplica — aplica D-031/D-036 sin trade-off nuevo;
+el backend ya responde 409, el frontend deja de ofrecer la intención.
+**Evidencia ejecutada:** reproducciones independientes 5/5 en verde
+(4 de `ocr-review.test.jsx` + 1 de `done.test.jsx` vía
+`review.config.mjs`); `npm test` 147/147 (14 archivos); `npm run lint`
+sin errores; `npm run build` OK; `verify-sw` OK;
+`npm audit --audit-level=moderate` 0 vulnerabilidades; coherencia
+11/11, verificador contra `0aafc99` y `git diff --check` OK tras
+actualizar el registro. Regresiones nuevas: 4 de componente (fallido
+por GET en done sin reintento ni POST, paso a done con confirmación
+abierta, reintento legítimo en abierto, GET de activas en done) + 3 de
+hook (guarda orderDone, activación con confirmación abierta, resumeScan
+sólo GET en done).
+**Límites declarados:** API simulada — integración real pendiente
+(PR #19 en borrador). Recorrido de teclado en navegador, lector de
+pantalla real, zoom y verificación visual responsive NO ejecutados:
+limitación explícita, no acreditada por el markup. Checks remotos del
+futuro commit no aplican aún.
+**Estado:** implementado y verificado localmente; sin commit, push, PR,
+merge, deploy ni activación. H-054/H-055 siguen abiertos; D9 operativa
+sin ejecutar.
+**Pendientes:** revisión del diff corregido por Codex y propuesta de
+publicación; merge del backend (PR #19) y del frontend; gates remotos
+del futuro SHA; integración real con `OCR_RECOVERY_ENABLED` y
+procedimiento D9 antes de cualquier activación.

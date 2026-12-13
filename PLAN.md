@@ -179,19 +179,23 @@ H-020 clientes quedó publicado en `409ba19` y mergeado mediante PR #18 en
 del merge, sin deploy. Ver [captura externa](docs/evidencia/2026-12-11-pr18-integracion-codex.json).
 **OCR H-054/H-055:** propuesta v1.2 consolidada en
 `docs/ocr-recovery-integration`; D1–D8 y D10 aprobadas como diseño y D9
-como requisito de transición (D-036). Backend implementado, corregido
-tras revisión Codex y verificado localmente sin commit en
-`fix/ocr-recovery-backend` (worktree propio, base `214eedc`): cinco
-estados, migración aditiva, trigger idempotente, payloads legados
-serializados compatibles, autoridad D-031 en todas las transiciones
-del job, recuperación durable 60 s/360 s, activación cerrada por
-defecto y señal D9 con `RENDER_INSTANCE_ID`. Revisión posterior de Codex:
-90 tests PostgreSQL (7 OCR), 543 tests SQLite y cinco reproducciones
-independientes en verde; dos tests SQLite omitidos. Evidencia:
-[revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json).
-Sin push, PR ni deploy; el frontend es un bloque dependiente y H-054/H-055
-siguen abiertos hasta integración, publicación y operación D9. La
-custodia permanece pausada.
+como requisito de transición (D-036). Backend corregido tras revisión
+Codex y verificado (90 tests PostgreSQL, 543 SQLite, cinco
+reproducciones; evidencia
+[revisión local](docs/evidencia/2026-12-11-ocr-revision-local.json)),
+publicado como PR #19 en borrador con CI 4/4 verde sobre `0aafc99`,
+sin merge ni deploy. Frontend adaptado al contrato y verificado
+localmente sin commit en `fix/ocr-recovery-frontend` (worktree propio,
+misma base `0aafc99`): cinco estados efectivos en badges/terminal/
+contadores/acciones, reintento manual sólo desde pendiente/fallido,
+sondeo D-024 con correlativo/época que impide que respuestas
+solapadas pisen terminales o retrocedan la generación, guarda de
+doble envío, camino de consulta GET ("Ver estado") para
+encolado/ejecutando en ambas vistas y bloqueo D-031 de toda intención
+manual OCR sobre pedidos done (incluido el reintento del modal y la
+confirmación con el modal abierto); 147 tests Vitest en verde.
+H-054/H-055 siguen abiertos hasta merge de ambos PR, despliegue y
+operación D9. La custodia permanece pausada.
 **Nombres de ramas:** preferencia del usuario aplicada: 21 locales y 13
 remotas renombradas sin modificar commits ni trabajo pendiente. PR #1–#3
 cerrados por GitHub al renombrar sus heads, con autorización expresa;
@@ -199,11 +203,11 @@ reemplazos #14–#16 en borrador y mismos commits. #14/#15 fallan composer
 audit con dependencias antiguas; #16 alcanza la candidata `214eedc`, cuyos cuatro checks y probe están verificados. Su corrección
 por propagación requiere autorización independiente. Ruleset trasladado a
 `release/migration-preflight-plan`, conservando todas las reglas.
-**Siguiente paso:** revisión local del backend OCR completada; presentar
-la propuesta concreta de commit/push/PR draft y publicarla sólo con
-autorización del usuario; luego el bloque frontend
-dependiente del nuevo contrato y, antes de cualquier activación, el
-procedimiento D9 con alcance autorizado. Consolidación sin commit ni
+**Siguiente paso:** presentar la propuesta concreta de commit/push/PR
+del frontend OCR y publicarla sólo con autorización del usuario;
+gestionar el merge del backend (PR #19 draft) y del frontend, y antes
+de cualquier activación ejecutar el procedimiento D9 con alcance
+autorizado. Consolidación sin commit ni
 publicación por instrucción del usuario; no repetir H-020 clientes, ya
 integrado. No hay autorización de despliegue.
 Custodia KeePassXC pausada: bóveda y recuperación no acreditadas; sin
@@ -252,9 +256,10 @@ Fase 6 — Presentación          🔲
 
 ## 🔥 PRIORIDAD INMEDIATA
 
-1. Publicar el backend OCR H-054/H-055 tras revisión del diff
-   (`fix/ocr-recovery-backend`, control cerrado por defecto) y encarar el
-   bloque frontend dependiente. Verificar topología y plan de transición
+1. Gestionar la publicación del backend OCR H-054/H-055 (PR #19 draft,
+   `fix/ocr-recovery-backend`, control cerrado por defecto) y del frontend
+   adaptado (`fix/ocr-recovery-frontend`, pendiente de commit), y encarar
+   la integración de ambos. Verificar topología y plan de transición
    D9 con alcance autorizado antes de cualquier activación. H-020
    clientes y runbook ya integrados; no repetirlos.
 2. Completar preparación recuperable y decisiones de ventana del
