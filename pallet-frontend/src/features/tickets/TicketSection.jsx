@@ -8,31 +8,42 @@
 
 import { useEffect, useRef, useState } from "react";
 import { apiPost, apiDelete } from "../../api/client";
-import { usePhotoOcr } from "../../hooks/usePhotoOcr";
+import { usePhotoOcr, effectiveOcrStatus } from "../../hooks/usePhotoOcr";
 import { toastSuccess, toastError } from "../../ui/toast";
 import PhotoViewer from "../../ui/PhotoViewer";
 import HighlightOverlay from "./HighlightOverlay";
 
 // ── OCR Badge ────────────────────────────────────────────────────────────────
 
+// Los cinco estados efectivos del modelo (D-036): pendiente, encolado,
+// ejecutando, completado y fallido. El estado se deriva con
+// effectiveOcrStatus: ocr_processed_at informado implica completado
+// también en legado; nunca se infiere desde ocr_log.
+const OCR_BADGE_STYLES = {
+  completado: "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400",
+  encolado:   "bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-400",
+  ejecutando: "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400",
+  fallido:    "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400",
+  pendiente:  "bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500",
+};
+
+const OCR_BADGE_LABELS = {
+  completado: "✓ Escaneado",
+  encolado:   "En cola…",
+  ejecutando: "Procesando…",
+  fallido:    "Falló",
+  pendiente:  "Sin escanear",
+};
+
 function OcrBadge({ photo }) {
-  if (photo.ocr_processed_at) {
-    return (
-      <span className="inline-flex items-center bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-        ✓ Escaneado
-      </span>
-    );
-  }
-  if (photo.ocr_log) {
-    return (
-      <span className="inline-flex items-center gap-1 bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-        <span className="animate-pulse">●</span> Procesando…
-      </span>
-    );
-  }
+  const status = effectiveOcrStatus(photo);
+  const style = OCR_BADGE_STYLES[status] ?? OCR_BADGE_STYLES.pendiente;
+  const label = OCR_BADGE_LABELS[status] ?? OCR_BADGE_LABELS.pendiente;
+  const pulsing = status === "encolado" || status === "ejecutando";
   return (
-    <span className="inline-flex items-center bg-gray-100 dark:bg-gray-700 text-gray-400 dark:text-gray-500 text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
-      Sin escanear
+    <span className={`inline-flex items-center gap-1 ${style} text-[10px] font-semibold px-1.5 py-0.5 rounded-full`}>
+      {pulsing && <span className="animate-pulse">●</span>}
+      {label}
     </span>
   );
 }
@@ -57,12 +68,14 @@ function OcrTerminal({ log, done, eansCount, photoId }) {
             <span className="animate-pulse">●</span> procesando…
           </span>
         ) : eansCount !== null ? (
+          // Completado con cero EANs es éxito sin coincidencias, no un
+          // fallo: se muestra neutro, no en rojo.
           <span
-            className={`text-xs font-semibold ${eansCount > 0 ? "text-green-600" : "text-red-500"}`}
+            className={`text-xs font-semibold ${eansCount > 0 ? "text-green-600" : "text-gray-500 dark:text-gray-400"}`}
           >
             {eansCount > 0
               ? `✓ ${eansCount} EAN(s) encontrado(s)`
-              : "✗ Sin coincidencias"}
+              : "Sin coincidencias"}
           </span>
         ) : null}
       </div>
@@ -102,7 +115,7 @@ function OcrTerminal({ log, done, eansCount, photoId }) {
 
 // ── TicketCard ────────────────────────────────────────────────────────────────
 
-export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
+export function TicketCard({ ticket, orderId, orderDone = false, highlightsReady, onUpdate }) {
   const [expanded, setExpanded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -113,9 +126,10 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
   const [highlightPhoto, setHighlightPhoto] = useState(null);
 
   // Modal de escaneo (estado gestionado por hook)
-  const { scanState: scanModal, openScan: openScanById, confirmScan, closeScan: closeScanModal } = usePhotoOcr({
+  const { scanState: scanModal, openScan: openScanById, confirmScan, retryScan, resumeScan: resumeScanById, closeScan: closeScanModal } = usePhotoOcr({
     orderId,
     ticketId: ticket.id,
+    orderDone,
     onDone:   onUpdate,
   });
 
@@ -192,9 +206,25 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
     openScanById(photo.id);
   }
 
+  function handleCloseScanModal() {
+    // Si el seguimiento terminó sin estado terminal del servidor
+    // (corte local de D-024), refrescar el ticket para que el badge
+    // refleje el estado real y ofrezca el camino de consulta GET
+    // ("Ver estado") en lugar de una nueva intención manual.
+    const status = scanModal?.status;
+    closeScanModal();
+    if (status && status !== "completado" && status !== "fallido") {
+      onUpdate?.();
+    }
+  }
+
   const totalPhotos = ticket.photos?.length ?? 0;
   const scannedCount =
-    ticket.photos?.filter((p) => p.ocr_processed_at).length ?? 0;
+    ticket.photos?.filter((p) => effectiveOcrStatus(p) === "completado").length ?? 0;
+  // Reintento manual sólo si el servidor lo permite y el pedido no
+  // está finalizado (D-031/D-036); el resultado fallido sigue
+  // visible y se puede cerrar. resumeScan es sólo GET: no aplica.
+  const canRetryScan = !!(scanModal?.canRetry && !orderDone);
 
   return (
     <div className="relative bg-white dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700/50 rounded-2xl overflow-hidden shadow-sm">
@@ -250,7 +280,19 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
             {ticket.photos?.map((photo) => {
               const photoUrl = getPhotoUrl(photo);
-              const isUnscanned = !photo.ocr_processed_at && !photo.ocr_log;
+              const ocrStatus = effectiveOcrStatus(photo);
+              // Intención manual sólo desde pendiente/fallido y nunca
+              // sobre un pedido finalizado (D-031; el backend además
+              // responde 409).
+              const canScan =
+                (ocrStatus === "pendiente" || ocrStatus === "fallido") &&
+                !orderDone;
+              // Consulta de sólo lectura (GET) para fotos ya en curso:
+              // permitida también sobre pedidos done, porque D-031 sólo
+              // prohíbe escrituras y D-036 admite encolado/ejecutando
+              // sin terminar hasta una reapertura auditada.
+              const canTrack =
+                ocrStatus === "encolado" || ocrStatus === "ejecutando";
               return (
                 <div
                   key={photo.id}
@@ -294,8 +336,8 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
                   <div className="px-2 py-1.5 bg-white dark:bg-gray-800 flex items-center justify-between gap-1 border-t border-gray-100 dark:border-gray-700">
                     <OcrBadge photo={photo} />
                     <div className="flex items-center gap-1">
-                      {/* Botón "Ver mapa" — visible solo cuando highlightsReady Y foto escaneada */}
-                      {highlightsReady && photo.ocr_processed_at && (
+                      {/* Botón "Ver mapa" — visible solo cuando highlightsReady Y foto completada */}
+                      {highlightsReady && ocrStatus === "completado" && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
@@ -306,12 +348,20 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
                           🗺 Mapa
                         </button>
                       )}
-                      {isUnscanned && (
+                      {canTrack && (
+                        <button
+                          onClick={() => resumeScanById(photo.id)}
+                          className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-sky-600 text-white font-semibold hover:bg-sky-700 transition-colors"
+                        >
+                          Ver estado
+                        </button>
+                      )}
+                      {canScan && (
                         <button
                           onClick={() => openScanModal(photo)}
                           className="shrink-0 text-[10px] px-2 py-0.5 rounded-md bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors"
                         >
-                          Escanear
+                          {ocrStatus === "fallido" ? "Reintentar" : "Escanear"}
                         </button>
                       )}
                     </div>
@@ -453,7 +503,7 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
               </h3>
               {(scanModal.done || scanModal.step === "confirm") && (
                 <button
-                  onClick={closeScanModal}
+                  onClick={handleCloseScanModal}
                   className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 text-xl"
                 >
                   ✕
@@ -463,30 +513,41 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
 
             {scanModal.step === "confirm" ? (
               <>
-                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl p-4 space-y-1.5">
-                  <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                    ⚠ Esto consume un crédito de Azure Computer Vision
-                  </p>
-                  <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
-                    Cada escaneo realiza una llamada a la API de Azure (plan
-                    gratuito: 5.000/mes). Asegurate de que el pallet esté
-                    organizado antes de escanear. Una vez escaneada, una foto no
-                    puede volver a escanearse.
-                  </p>
-                </div>
+                {orderDone ? (
+                  <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+                    <p className="text-sm text-gray-700 dark:text-gray-300">
+                      El pedido está finalizado: no se puede iniciar un
+                      nuevo escaneo OCR.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl p-4 space-y-1.5">
+                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                      ⚠ Esto consume un crédito de Azure Computer Vision
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
+                      Cada escaneo realiza una llamada a la API de Azure (plan
+                      gratuito: 5.000/mes). Asegurate de que el pallet esté
+                      organizado antes de escanear. Una vez escaneada, una foto no
+                      puede volver a escanearse.
+                    </p>
+                  </div>
+                )}
                 <div className="flex gap-2 pt-1">
                   <button
-                    onClick={closeScanModal}
-                    className="flex-1 rounded-xl py-3 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    onClick={handleCloseScanModal}
+                    className={`${orderDone ? "w-full" : "flex-1"} rounded-xl py-3 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
                   >
                     Cancelar
                   </button>
-                  <button
-                    onClick={confirmScan}
-                    className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
-                  >
-                    Sí, escanear
-                  </button>
+                  {!orderDone && (
+                    <button
+                      onClick={confirmScan}
+                      className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                    >
+                      Sí, escanear
+                    </button>
+                  )}
                 </div>
               </>
             ) : (
@@ -498,12 +559,29 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
                   photoId={scanModal.photoId}
                 />
                 {scanModal.done && (
-                  <button
-                    onClick={closeScanModal}
-                    className="w-full rounded-xl py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors"
-                  >
-                    Cerrar
-                  </button>
+                  <div className="space-y-2">
+                    {scanModal.error && (
+                      <p className="text-sm text-red-600 dark:text-red-400">
+                        {scanModal.error.message}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      {canRetryScan && (
+                        <button
+                          onClick={retryScan}
+                          className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                        >
+                          Reintentar
+                        </button>
+                      )}
+                      <button
+                        onClick={handleCloseScanModal}
+                        className={`${canRetryScan ? "flex-1" : "w-full"} rounded-xl py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors`}
+                      >
+                        Cerrar
+                      </button>
+                    </div>
+                  </div>
                 )}
               </>
             )}
@@ -516,7 +594,7 @@ export function TicketCard({ ticket, orderId, highlightsReady, onUpdate }) {
 
 // ── AddTicketModal ────────────────────────────────────────────────────────────
 
-export function AddTicketModal({ orderId, onClose, onSuccess }) {
+export function AddTicketModal({ orderId, orderDone = false, onClose, onSuccess }) {
   const [code, setCode] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -527,17 +605,47 @@ export function AddTicketModal({ orderId, onClose, onSuccess }) {
   const [uploadedPhotos, setUploadedPhotos] = useState([]);
 
   // Estado de escaneo (gestionado por hook)
-  const { scanState, openScan: openScanConfirm, confirmScan: startScan, closeScan: closeScanState } = usePhotoOcr({
+  const { scanState, openScan: openScanConfirm, confirmScan: startScan, retryScan, resumeScan, closeScan: closeScanState } = usePhotoOcr({
     orderId,
     ticketId,
+    orderDone,
     onDone: (photoId, data) => {
+      // Reconciliar la foto con el estado terminal informado por el
+      // servidor (completado o fallido): no conservar resultados,
+      // errores ni contadores de un intento anterior.
       setUploadedPhotos((prev) =>
         prev.map((p) =>
-          p.id === photoId ? { ...p, ocr_processed_at: data.ocr_processed_at } : p,
+          p.id === photoId
+            ? {
+                ...p,
+                ocr_status:        effectiveOcrStatus(data),
+                ocr_processed_at:  data?.ocr_processed_at ?? null,
+                ocr_error:         data?.ocr_error ?? null,
+              }
+            : p,
         ),
       );
     },
   });
+
+  // Refleja en la fila el estado no terminal que informa el
+  // seguimiento: si el modal de escaneo se cierra a mitad de camino
+  // o el sondeo se agota, la foto conserva su estado real y el botón
+  // "Ver estado" permite retomarlo sólo con GET. Los estados
+  // terminales los reconcilia onDone con los datos completos.
+  const scanPhotoId = scanState?.photoId;
+  const scanStatus = scanState?.status;
+  useEffect(() => {
+    if (!scanPhotoId || !scanStatus) return;
+    if (scanStatus === "completado" || scanStatus === "fallido") return;
+    setUploadedPhotos((prev) =>
+      prev.map((p) =>
+        p.id === scanPhotoId && p.ocr_status !== scanStatus
+          ? { ...p, ocr_status: scanStatus }
+          : p,
+      ),
+    );
+  }, [scanPhotoId, scanStatus]);
 
   async function handleCreateTicket(e) {
     e.preventDefault();
@@ -667,7 +775,17 @@ export function AddTicketModal({ orderId, onClose, onSuccess }) {
             {uploadedPhotos.length > 0 && (
               <div className="space-y-2">
                 {uploadedPhotos.map((photo) => {
-                  const alreadyScanned = !!photo.ocr_processed_at;
+                  const ocrStatus = effectiveOcrStatus(photo);
+                  // Intención manual sólo desde pendiente/fallido y
+                  // nunca sobre un pedido finalizado (D-031); el
+                  // pedido puede pasar a done con el modal abierto.
+                  const canScan =
+                    (ocrStatus === "pendiente" || ocrStatus === "fallido") &&
+                    !orderDone;
+                  // Misma consulta de sólo lectura que en TicketCard:
+                  // retoma el sondeo de fotos en curso sin POST.
+                  const canTrack =
+                    ocrStatus === "encolado" || ocrStatus === "ejecutando";
                   return (
                     <div
                       key={photo.id}
@@ -678,18 +796,28 @@ export function AddTicketModal({ orderId, onClose, onSuccess }) {
                         <span className="text-sm text-gray-700 dark:text-gray-300 font-mono truncate">
                           Foto #{photo.id}
                         </span>
-                        {alreadyScanned && (
-                          <span className="text-[10px] bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 px-1.5 py-0.5 rounded-full font-semibold shrink-0">
-                            ✓ Escaneada
+                        {ocrStatus !== "pendiente" && (
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-full font-semibold shrink-0 ${OCR_BADGE_STYLES[ocrStatus] ?? OCR_BADGE_STYLES.pendiente}`}
+                          >
+                            {OCR_BADGE_LABELS[ocrStatus] ?? OCR_BADGE_LABELS.pendiente}
                           </span>
                         )}
                       </div>
-                      {!alreadyScanned && (
+                      {canTrack && (
+                        <button
+                          onClick={() => resumeScan(photo.id)}
+                          className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-sky-600 text-white font-semibold hover:bg-sky-700 transition-colors"
+                        >
+                          Ver estado
+                        </button>
+                      )}
+                      {canScan && (
                         <button
                           onClick={() => openScanConfirm(photo.id)}
                           className="shrink-0 text-xs px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-colors"
                         >
-                          Escanear con OCR
+                          {ocrStatus === "fallido" ? "Reintentar" : "Escanear con OCR"}
                         </button>
                       )}
                     </div>
@@ -768,30 +896,41 @@ export function AddTicketModal({ orderId, onClose, onSuccess }) {
 
             {scanState.step === "confirm" ? (
               <>
-                <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl p-4 space-y-1.5">
-                  <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
-                    ⚠ Esto consume un crédito de Azure Computer Vision
-                  </p>
-                  <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
-                    Cada escaneo realiza una llamada a la API de Azure (plan
-                    gratuito: 5.000/mes). Asegurate de que el pallet esté
-                    organizado antes de escanear. Una vez escaneada, una foto no
-                    puede volver a escanearse.
-                  </p>
-                </div>
+                {orderDone ? (
+                  <div className="bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-4">
+                    <p className="text-sm text-gray-700 dark:text-gray-300">
+                      El pedido está finalizado: no se puede iniciar un
+                      nuevo escaneo OCR.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-xl p-4 space-y-1.5">
+                    <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">
+                      ⚠ Esto consume un crédito de Azure Computer Vision
+                    </p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 leading-relaxed">
+                      Cada escaneo realiza una llamada a la API de Azure (plan
+                      gratuito: 5.000/mes). Asegurate de que el pallet esté
+                      organizado antes de escanear. Una vez escaneada, una foto no
+                      puede volver a escanearse.
+                    </p>
+                  </div>
+                )}
                 <div className="flex gap-2 pt-1">
                   <button
                     onClick={closeScanState}
-                    className="flex-1 rounded-xl py-3 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                    className={`${orderDone ? "w-full" : "flex-1"} rounded-xl py-3 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-semibold hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors`}
                   >
                     Cancelar
                   </button>
-                  <button
-                    onClick={startScan}
-                    className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
-                  >
-                    Sí, escanear
-                  </button>
+                  {!orderDone && (
+                    <button
+                      onClick={startScan}
+                      className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                    >
+                      Sí, escanear
+                    </button>
+                  )}
                 </div>
               </>
             ) : (
@@ -803,12 +942,29 @@ export function AddTicketModal({ orderId, onClose, onSuccess }) {
                   photoId={scanState.photoId}
                 />
                 {scanState.done && (
-                  <button
-                    onClick={closeScanState}
-                    className="w-full rounded-xl py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors"
-                  >
-                    Cerrar
-                  </button>
+                  <div className="space-y-2">
+                    {scanState.error && (
+                      <p className="text-sm text-red-600 dark:text-red-400">
+                        {scanState.error.message}
+                      </p>
+                    )}
+                    <div className="flex gap-2">
+                      {scanState.canRetry && !orderDone && (
+                        <button
+                          onClick={retryScan}
+                          className="flex-1 rounded-xl py-3 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors"
+                        >
+                          Reintentar
+                        </button>
+                      )}
+                      <button
+                        onClick={closeScanState}
+                        className={`${scanState.canRetry && !orderDone ? "flex-1" : "w-full"} rounded-xl py-3 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold hover:bg-gray-700 dark:hover:bg-gray-100 transition-colors`}
+                      >
+                        Cerrar
+                      </button>
+                    </div>
+                  </div>
                 )}
               </>
             )}

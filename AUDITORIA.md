@@ -1339,17 +1339,22 @@ visibles en la UI.
 **Impacto:** fotos de ticket —evidencia documental— quedan marcadas como
 escaneadas sin datos y sin vía de reintento; el usuario no puede distinguir
 fallo de "sin resultados".
-**Estado:** 🟡 parcial — backend implementado, corregido tras revisión
-Codex y verificado localmente sin commit en `fix/ocr-recovery-backend`
-(rama/worktree propio, base `214eedc`): modelo de cinco estados,
-migración aditiva, trigger idempotente, job con guarda de generación y
-UUID (incluidos payloads legados serializados), claim/release/failed
-con autoridad del pedido D-031, recuperación durable 60 s/360 s,
-control de activación cerrado por defecto y señal D9 con
-`RENDER_INSTANCE_ID` (D-036). Pendientes: integración frontend del
-nuevo contrato, publicación y activación operativa D9. El hallazgo
-sigue abierto: no hay despliegue ni evidencia productiva; las fotos
-históricas ambiguas no se reclasifican (D5 de la propuesta).
+**Estado:** 🟡 parcial — backend corregido tras revisión Codex, publicado
+como PR #19 en borrador con CI 4/4 verde sobre `0aafc99` (sin merge ni
+deploy); frontend adaptado al contrato y verificado localmente sin
+commit en `fix/ocr-recovery-frontend` (misma base): cinco estados
+efectivos en badges/terminal/contadores/acciones de TicketCard y
+AddTicketModal, reintento manual sólo desde pendiente/fallido con
+advertencia de costo, sondeo D-024 con correlativo/época que impide
+que consultas solapadas retrocedan la generación o pisen terminales,
+guarda de doble envío, reconciliación
+de fotos, camino de consulta GET para encolado/ejecutando en ambas
+vistas y bloqueo de toda escritura OCR sobre pedidos done también
+dentro del modal de seguimiento (D-031/D-036). Pendientes:
+merge/publicación de ambos PR, despliegue
+y activación operativa D9. El hallazgo sigue abierto: no hay despliegue
+ni evidencia productiva; las fotos históricas ambiguas no se
+reclasifican (D5 de la propuesta).
 
 #### H-055 — `trigger-ocr` admite disparo duplicado concurrente
 ```
@@ -1378,9 +1383,13 @@ revisión Codex): la exclusión es el lock de la foto `FOR UPDATE` +
 UPDATE condicional en el trigger, el claim atómico
 `encolado→ejecutando` por UUID de generación en el job y la guarda de
 intento vigente en todas las escrituras, incluidas las transiciones
-del job bajo autoridad del pedido D-031 (D-036). Pendientes:
-publicación, gate PostgreSQL de concurrencia en CI del futuro HEAD,
-guarda de "en curso" del frontend y verificación en entorno real.
+del job bajo autoridad del pedido D-031 (D-036). El frontend ya tiene la
+guarda de "en curso" (doble envío bloqueado durante el POST y acciones
+por estado efectivo) y el camino de consulta GET para fotos en curso,
+ambos verificados localmente sin commit en
+`fix/ocr-recovery-frontend`. Pendientes: publicación/merge de ambos PR,
+gates remotos del futuro HEAD, verificación en entorno real y
+activación operativa D9.
 Revisión local posterior de Codex: 90 tests PG y 1828 assertions en verde,
 incluidos los siete escenarios OCR y el contrato reparado; 543 tests
 SQLite, dos omitidos, y cinco reproducciones independientes en verde.

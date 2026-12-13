@@ -1,0 +1,199 @@
+{
+ "id": "2026-12-11-ocr-recovery-frontend",
+ "objetivo": "Adaptar la experiencia OCR del frontend al contrato del backend publicado en PR #19 draft (fix/ocr-recovery-backend, CI 4/4 verde, sin merge): cinco estados efectivos, reintento manual sólo desde pendiente/fallido, seguimiento idempotente del 200 already_queued, terminal recuperable en fallido, límites de sondeo D-024 y reconciliación de fotos en TicketCard y AddTicketModal. Seguimiento del mismo bloque (2026-12-13): corregir el seguimiento asíncrono de usePhotoOcr para que consultas solapadas no retrocedan la generación vigente, no sobrescriban terminales ni eliminen el reintento, invalidando respuestas pendientes al terminar o cortar, y agregar el camino de consulta GET (resumeScan) para fotos encolado/ejecutando en ambas vistas, sin POST ni nueva intención. Segundo seguimiento (2026-12-13): corregir el hallazgo P2 de D-031 — el modal de seguimiento permitía reintentar OCR (y confirmar) sobre pedidos done; ahora ninguna intención manual escribe sobre done, incluido el caso de confirmar con el modal abierto cuando el pedido se finaliza, mientras 'Ver estado' sigue siendo sólo GET. Sin cambios backend, runtime ni activación.",
+ "alcance": "pallet-frontend/src/hooks/usePhotoOcr.js (estado efectivo único, máquina de estados, guarda de doble POST, sesión/rotación de intento, correlativo local y época de invalidación de respuestas pendientes, manejo 503/409/429/404, reintento, resumeScan sólo-GET y guarda D-031 orderDone en confirmScan), pallet-frontend/src/features/tickets/TicketSection.jsx (badges, terminal, contadores y acciones de TicketCard y AddTicketModal, botón 'Ver estado', espejo de estado no terminal en el modal, refresco al cerrar un seguimiento no terminal y bloqueo D-031 de toda intención manual sobre done en ambas vistas), pallet-frontend/src/pages/OrderDetail.jsx (props orderDone a TicketCard y AddTicketModal, estrictamente necesarias para la restricción de pedido finalizado), tests Vitest del hook y del componente, y documentación de seguimiento. Sin backend, migraciones, dependencias, proveedores, jobs/colas, Docker/Supervisor, Render/Neon, producción, commit, push, PR, merge, deploy ni activación OCR.",
+ "base_sha": "0aafc99f46a2bb879b8171db1db30ecca4a4a970",
+ "inicio": "2026-12-11T21:26:00-03:00",
+ "cierre": "2026-12-13T03:53:00-03:00",
+ "zona": "America/Argentina/Buenos_Aires",
+ "estado": "implementado",
+ "desplegado": false,
+ "archivos": [
+  "AUDITORIA.md",
+  "EJECUCION.md",
+  "PLAN.md",
+  "docs/bloques/2026-12-11-ocr-recovery-frontend.json",
+  "pallet-frontend/src/features/tickets/TicketSection.jsx",
+  "pallet-frontend/src/features/tickets/TicketSection.test.jsx",
+  "pallet-frontend/src/hooks/usePhotoOcr.js",
+  "pallet-frontend/src/hooks/usePhotoOcr.test.jsx",
+  "pallet-frontend/src/pages/OrderDetail.jsx"
+ ],
+ "normas": [
+  {
+   "id": "FE-ARCH",
+   "aplicacion": "La lógica OCR permanece en el hook compartido usePhotoOcr; TicketSection sólo presenta estados. effectiveOcrStatus se exporta desde el hook por cohesión con el dominio OCR; sin nuevos barriles ni dependencias.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+  },
+  {
+   "id": "FE-STATE",
+   "aplicacion": "El estado del escaneo vive en el hook (efímero de UI); los datos remotos de la foto se reconcilian vía onDone/onUpdate sin duplicar estado de servidor en la vista.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+  },
+  {
+   "id": "FE-DATA",
+   "aplicacion": "El sondeo cada 2 s conserva los límites D-024 (5 min totales, 5 errores consecutivos); los estados loading/done/error se representan en el modal; las respuestas de consultas solapadas se ordenan por correlativo local (nunca por UUID) y se invalidan por sesión al cerrar, desmontar o reemplazar, y por época al terminar o cortar, de modo que ninguna respuesta pendiente pisa el estado vigente.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+  },
+  {
+   "id": "FE-MUTATION",
+   "aplicacion": "Guarda efectiva durante el POST trigger-ocr (postingRef por sesión) que bloquea el doble envío incluso antes del siguiente render; orderDone bloquea confirmScan en el hook y oculta 'Sí, escanear'/'Reintentar' en ambas vistas, cubriendo el pedido que pasa a done con el modal abierto; 200 idempotente already_queued continúa el seguimiento sin error ni reintento automático; 409/503/429/404 se muestran como errores recuperables del modal.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.js"
+  },
+  {
+   "id": "FE-A11Y",
+   "aplicacion": "Sólo se agregan elementos semánticos nativos (button/span/p); los badges informan estado con texto, no sólo color; la acción deshabilitada por estado simplemente no se renderiza. No se agregan elementos clickeables no semánticos ni cambios de foco.",
+   "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+  },
+  {
+   "id": "FE-UI",
+   "aplicacion": "Los cinco estados usan el mismo patrón visual de badge existente (variantes de color Tailwind); completado con cero EANs se muestra como éxito neutro 'Sin coincidencias', no como error rojo; el fallo recuperable ofrece Reintentar + Cerrar conservando la advertencia de costo al reintentar.",
+   "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+  },
+  {
+   "id": "FE-RESPONSIVE",
+   "aplicacion": "Sin cambios de layout ni breakpoints; los badges inline-flex y botones conservan las clases existentes.",
+   "evidencia": "pallet-frontend/src/features/tickets/TicketSection.jsx"
+  },
+  {
+   "id": "QA-CONTRACT",
+   "aplicacion": "El frontend consume el contrato real de OrderTicketController: ocr_status efectivo (processed_at ⇒ completado), ocr_attempt_id, ocr_error, ocr_eans_count, already_queued y 503 recuperable; campos ausentes/null degradan a pendiente sin romper.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.test.jsx"
+  },
+  {
+   "id": "QA-INVARIANT",
+   "aplicacion": "D-031: ninguna escritura OCR sobre pedido done — ni acción de escaneo/reintento por foto, ni 'Sí, escanear' ni 'Reintentar' dentro del modal de seguimiento (incluido el paso a done con el modal abierto, por prop orderDone + guarda en confirmScan), y el 409 del backend sigue cubierto; el camino 'Ver estado' es sólo GET —lectura permitida sobre done porque D-036 admite encolado/ejecutando sin terminar— y ninguna escritura nueva del cliente saltea la autoridad del servidor.",
+   "evidencia": "pallet-frontend/src/features/tickets/TicketSection.test.jsx"
+  },
+  {
+   "id": "QA-RESILIENCE",
+   "aplicacion": "Doble clic durante el POST, already_queued, 503 sin bucle, 409 completado con reconciliación, fallido con reintento manual, límites de sondeo que no declaran fallo, desmontaje sin cancelar el job, cambio de foto con respuestas tardías, rotación de ocr_attempt_id, dos GET pendientes resueltos en orden inverso, generación nueva activa/fallida frente a respuestas antiguas, respuestas pendientes tras los cortes locales (5 min y 5 errores), cierre, reemplazo, terminal único sin onDone duplicado y resumeScan sólo-GET cubiertos en Vitest con API simulada.",
+   "evidencia": "pallet-frontend/src/hooks/usePhotoOcr.test.jsx"
+  },
+  {
+   "id": "QA-A11Y",
+   "aplicacion": "Revisión de markup: sólo elementos nativos; teclado operativo por botón nativo; estados anunciados por texto. Recorrido con lector de pantalla real y verificación visual manual NO acreditados en este bloque.",
+   "evidencia": "docs/bloques/2026-12-11-ocr-recovery-frontend.json"
+  },
+  {
+   "id": "QA-GATE",
+   "aplicacion": "npm ci, lint, suite Vitest completa, build, verify-sw, audit y gates de coherencia ejecutados; checks remotos del futuro commit quedan separados.",
+   "evidencia": "EJECUCION.md"
+  }
+ ],
+ "documentacion": {
+  "PLAN.md": {
+   "estado": "actualizado",
+   "motivo": "OCR: backend en PR #19 draft con CI verde (sin merge); frontend adaptado y verificado localmente sin commit; H-054/H-055 siguen abiertos hasta merge, integración y operación D9."
+  },
+  "AUDITORIA.md": {
+   "estado": "actualizado",
+   "motivo": "H-054/H-055: el pendiente frontend queda implementado localmente (cinco estados, reintento, sondeo D-024); siguen abiertos por falta de merge/deploy y operación D9."
+  },
+  "EJECUCION.md": {
+   "estado": "actualizado",
+   "motivo": "Entrada del bloque con cambios, evidencia, límites y pendientes."
+  },
+  "DECISIONES.md": {
+   "estado": "no_aplica",
+   "motivo": "No cambia ninguna decisión: el frontend aplica el contrato aprobado en D-036 y los límites de sondeo de D-024; no hay trade-off nuevo que registrar."
+  }
+ },
+ "checks": [
+  {
+   "comando": "npm ci (pallet-frontend)",
+   "resultado": "ok",
+   "detalle": "Dependencias instaladas; 0 vulnerabilidades reportadas por npm ci."
+  },
+  {
+   "comando": "npm test (Vitest, suite completa)",
+   "resultado": "ok",
+   "detalle": "14 archivos, 147/147 pruebas. Incluye usePhotoOcr.test.jsx (modelo nuevo, consultas solapadas con correlativo/época, invalidación tras cortes/cierre/reemplazo, terminal único, resumeScan sólo-GET y guarda D-031 orderDone) y TicketSection.test.jsx (badges, contador, acciones, orderDone, modal de confirmación, 'Ver estado' en ambas vistas, espejo de estado, refresco al cerrar y regresiones D-031: fallido por GET en done sin reintento ni POST, paso a done con confirmación abierta, reintento legítimo en pedido abierto, GET de activas en done)."
+  },
+  {
+   "comando": "npm run lint",
+   "resultado": "ok",
+   "detalle": "ESLint sin errores."
+  },
+  {
+   "comando": "npm run build",
+   "resultado": "ok",
+   "detalle": "Vite/PWA build a pallet-backend/public/app; salida ignorada por Git."
+  },
+  {
+   "comando": "node scripts/verify-sw.mjs",
+   "resultado": "ok",
+   "detalle": "Service worker sin caches privadas, precache del shell y manifest presentes."
+  },
+  {
+   "comando": "npm audit --audit-level=moderate",
+   "resultado": "ok",
+   "detalle": "0 vulnerabilidades."
+  },
+  {
+   "comando": "Revisión teclado/responsive manual en navegador",
+   "resultado": "no_aplica",
+   "detalle": "Sólo elementos nativos button/span/p agregados; sin nuevos puntos de foco ni layouts. La verificación con lector de pantalla real, teclado en navegador y viewport no se ejecutó en este bloque; queda declarada como no acreditada.",
+   "riesgo": "Un detalle de foco o de anuncio de estado podría no detectarse sin recorrido manual.",
+   "responsable": "Revisión UI del diff por Codex/usuario",
+   "vencimiento": "Antes de merge del frontend"
+  },
+  {
+   "comando": "Reproducciones independientes frontend-review (ocr-review.test.jsx 4 casos + done.test.jsx 1 caso)",
+   "resultado": "ok",
+   "detalle": "5/5 en verde: orden inverso de GETs, generación nueva activa/fallida frente a respuestas antiguas, corte de 5 min con pendientes, botón de seguimiento en TicketCard y pedido done sin POST tras consultar (fallido por GET no ofrece reintento). Los escenarios quedaron portados a los tests versionados del repo."
+  },
+  {
+   "comando": "Integración real contra backend con OCR_RECOVERY_ENABLED",
+   "resultado": "pendiente",
+   "detalle": "Las pruebas usan API simulada; el contrato se verificó contra OrderTicketController del SHA base. El backend está en PR #19 draft sin merge: la convivencia real y la activación D9 son bloques/operación posteriores.",
+   "riesgo": "Una divergencia de contrato no detectada por el mock sólo aparecería en integración.",
+   "responsable": "CI del futuro SHA y operación D9 autorizada",
+   "vencimiento": "Antes de merge del frontend y de cualquier activación"
+  },
+  {
+   "comando": "node --test tools/tests/coherencia.test.mjs",
+   "resultado": "ok",
+   "detalle": "11/11 checks del contrato documental."
+  },
+  {
+   "comando": "node tools/verificar-coherencia.mjs --base 0aafc99f46a2bb879b8171db1db30ecca4a4a970",
+   "resultado": "ok",
+   "detalle": "Cobertura de archivos, enlaces/registros y aplicación normativa verificados tras crear este registro."
+  },
+  {
+   "comando": "git diff --check",
+   "resultado": "ok",
+   "detalle": "Sin errores de whitespace."
+  }
+ ],
+ "evidencias": [
+  {
+   "tipo": "versionada",
+   "ruta": "docs/bloques/2026-12-11-ocr-recovery-backend.json",
+   "origen": "Registro del bloque backend en la base 0aafc99 (PR #19 draft)",
+   "alcance": "Contrato y límites del backend que este frontend consume; no es evidencia de ejecución del frontend."
+  },
+  {
+   "tipo": "versionada",
+   "ruta": "DECISIONES.md",
+   "origen": "Decisiones vigentes en la base",
+   "alcance": "Modelo de cinco estados, trigger idempotente, reintento manual y autoridad del pedido."
+  },
+  {
+   "tipo": "externa",
+   "ruta": "C:/Users/tomis/.codex/visualizations/2026/12/11/01a26611-7886-7ca3-ae00-3fb0748b708e/frontend-review/ocr-review.test.jsx",
+   "origen": "Revisión independiente de Codex del 2026-12-11",
+   "alcance": "Cuatro reproducciones del seguimiento asíncrono y del botón de consulta; ejecutadas 4/4 en rojo antes de la corrección y 4/4 en verde después, con imports absolutos al worktree.",
+   "sha256": "aff22b8b46a78b36aeeb7beea0aa88cbc4a8a816b674339fca41c966c9df7fac"
+  },
+  {
+   "tipo": "externa",
+   "ruta": "C:/Users/tomis/.codex/visualizations/2026/12/11/01a26611-7886-7ca3-ae00-3fb0748b708e/frontend-review/done.test.jsx",
+   "origen": "Revisión independiente de Codex del 2026-12-13 (hallazgo P2 D-031)",
+   "alcance": "Un caso: pedido done con foto ejecutando → 'Ver estado' → GET fallido → el modal no debe ofrecer reintento ni enviar POST trigger-ocr; ejecutado en verde tras la corrección.",
+   "sha256": "3b6273e62a010519ed753986c470f108cf16daebce334be5b8e1f381353d6687"
+  }
+ ],
+ "siguiente_paso": "Codex revisa el diff corregido (seguimiento asíncrono + camino GET) y presenta propuesta concreta de commit/push/PR para autorización del usuario. Después: merge del backend (PR #19) y del frontend, ejecución del procedimiento D9 con alcance autorizado antes de cualquier activación OCR. H-054/H-055 no se declaran cerrados: faltan merge, despliegue y operación."
+}
